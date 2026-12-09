@@ -236,44 +236,25 @@ ayrı kapatılabilir.
 Örnek, yalnız 4. düzeltme kapalı:
 `PG_CROP_TOP=250 PG_CROP_BOTTOM=320 PG_CROP_LEFT=70 PG_CROP_RIGHT=10 ./scripts/citrusfarm_run.sh`
 
-### Ölçüm: saklanan LiDAR halkalarıyla derinlik doğruluğu
+### Denetim: her düzeltme işini yapıyor mu
 
-Kaydın 40–100. saniyeleri, 117 kare. Her karede LiDAR halkalarının dörtte biri 10 taramanın hepsinden
-saklanır, kalan LiDAR düğümün kendi koduna (`fuse_depth`) verilir. Yayınlanan derinlik görüntüsü, odometrinin
-yorumladığı gibi kamera görüntüsü sayılıp kalibrasyonla LiDAR'ın bakışına taşınır ve saklanan halkaların en
-yeni taramadaki noktalarıyla karşılaştırılır; kameranın göremediği noktalar böylece doğru cevabı bozmaz.
-Hata: bütün ayarların değer verdiği 249 125 noktada medyan mutlak fark. Tez (hepsi kapalı) 0.249 m, hepsi
-açık 0.239 m.
+Kayıtlı karelerde (kaydın 40–100. saniyeleri) her düzeltmenin yapması gerekeni yaptığı denetlendi. Bunlar
+doğru cevap (ground truth) gerektirmeyen ölçümler:
 
-| Düzeltme | Yalnız o açık | Hepsi açıkken yalnız o kapalı |
+| # | Düzeltmeden önce | Sonra |
 |---|---|---|
-| 1 son adımda LiDAR | 0.241 m | 0.237 m |
-| 2 LiDAR'ı silmeme | 0.249 m | 0.238 m |
-| 3 boşluk dolgusu | 0.243 m | **0.336 m** |
-| 4 720p bant | **0.378 m** | 0.227 m |
-| 5 kalibrasyon | 0.292 m | **0.337 m** |
-| 6 pikselde en yakın | 0.243 m | 0.239 m |
-| 7 kenar sarması yok | 0.247 m | 0.244 m |
+| 1 | LiDAR piksellerinde çıktı LiDAR'dan medyan 0.2–0.9 m farklı | fark 0 |
+| 2 | bantta LiDAR'ı olan piksellerin %26–57'si yayında siliniyor | hiçbiri silinmiyor |
+| 3 | ZED'in ölçmediği bant piksellerinin %69–81'i 0.5 m'nin altında başlıyor | hiçbiri; en yakın LiDAR'dan başlıyor |
+| 4 | LiDAR piksellerinin %37'si bantta | %81'i (kalibrasyonla %87'si) |
+| 5 | LiDAR piksellerinin %1–14'ü kalibrasyonun gösterdiği piksele düşüyor | hepsi; dönüşüm TF'ten |
+| 6 | piksellerin %1–6'sında en eski nokta kalıyor, en yakından 0.5 m'den fazla farklı | en yakın nokta kalıyor |
+| 7 | bandın üst kenarına konan 50 m, 10 adımda alt kenarı 24.7 m yükseltiyor | etkisi yok |
 
-Yalnız LiDAR ile LiDAR + stereo, aynı noktalarda:
+Hepsi açıkken LiDAR piksellerinin yayında kendi değerini (5 cm içinde) koruyan payı %5'ten %88'e çıkıyor.
 
-| Yöntem | Medyan hata | %10 içinde | Kapsama |
-|---|---|---|---|
-| Yalnız LiDAR: doğrusal ara değerleme, LiDAR'ın bakışında yapılıp kameraya taşınır | 0.208 m | %66.0 | %79 |
-| Yalnız LiDAR: doğrusal ara değerleme, kamera görüntüsünde | 0.301 m | %54.5 | %81 |
-| LiDAR + ZED: PG, hepsi açık | 0.239 m | %64.6 | %59 |
-| Tanı: LiDAR + ZED, süzgeçsiz (PG yineleme sayısı 0) | 0.209 m | %70.3 | %57 |
-
-- Düzeltmelerle LiDAR yayına giriyor: LiDAR piksellerinin değerini 5 cm içinde koruyan pay %5'ten %88'e çıkıyor.
-- Boşluklardaki doğruluğu belirleyen 3 ve 5: hepsi açıkken birini kapatmak hatayı ~0.10 m artırıyor.
-  5 tek başına kötüleştiriyor; 3'le birlikte gerekli.
-- 1, 2, 6, 7 boşluklarda belirgin fark yaratmıyor (1 ve 2 yalnız LiDAR piksellerini değiştiriyor).
-- PG'nin süzgeç adımları ZED'in ölçtüğü yerlerde hatayı artırıyor (süzgeçsiz 0.209 m, süzgeçli 0.239 m).
-  4 bu yüzden kötüleştiriyor: bandın eklenen satırlarında eskiden ZED'in ham değeri yayınlanıyordu.
-- Küçük boşluklarda (girdi LiDAR'a ≤10 piksel) stereo, büyük boşluklarda LiDAR'ın kendi bakışındaki ara
-  değerleme daha doğru. PG yalnız ZED'in ölçtüğü yerde yayın yaptığı için kapsaması daha düşük.
-
-Ölçüm betiği repoda değil (`results/lidar_olcum/duzeltme_olcum.py`). Odometri (APE) bu dalda henüz ölçülmedi.
+Bu veride derinlik için doğru cevap yok; düzeltmelerin doğruluğa etkisi ancak odometri hatasıyla (APE,
+GPS-RTK referansı) ölçülebilir. Odometri bu dalda henüz ölçülmedi.
 
 ## Çalışma düzeni
 
