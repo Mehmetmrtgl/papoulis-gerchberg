@@ -127,9 +127,9 @@ RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 
 | `LU_HISTORY` | H, LU kayan pencere boyu | 10 |
 | `PG_ITER` | I, PG yineleme sayısı | 10 |
 | `PG_FILTER`, `PG_NCUTOFF` | PG alçak geçiren süzgeci | gaussian, 0.16 |
-| `PG_CROP_TOP/BOTTOM/LEFT/RIGHT` | PG'nin kırptığı kenar payları (piksel); tezin 1080p değerleri 250, 320, 70, 10 | 167, 213, 47, 7 |
+| `PG_CROP_TOP/BOTTOM/LEFT/RIGHT` | PG'nin kırptığı kenar payları (piksel); tezin 1080p değerleri 250, 320, 70, 10. `PG_AUTO_CROP` açıkken yalnız LiDAR'sız karede kullanılır | 167, 213, 47, 7 |
 | `PG_DIFF_MAX` | ZED ile LiDAR arasında izin verilen en büyük fark (m) | 50 |
-| `PG_FINAL_FORCE`, `PG_KEEP_LIDAR`, `PG_HOLE_FILL`, `PG_EXTRINSIC`, `PG_NEAREST`, `PG_LPF_PAD` | PG düzeltmeleri, [aşağıda](#pg-düzeltmeleri-pg-duzeltmeleri-dalı) | hepsi açık |
+| `PG_FINAL_FORCE`, `PG_KEEP_LIDAR`, `PG_HOLE_FILL`, `PG_EXTRINSIC`, `PG_NEAREST`, `PG_LPF_PAD`, `PG_AUTO_CROP` | PG düzeltmeleri, [aşağıda](#pg-düzeltmeleri-pg-duzeltmeleri-dalı) | hepsi açık |
 | `BAG_RATE` | oynatma hızı | 0.5 |
 | `BAG_DURATION` | yalnız ilk N saniye | bütün kayıt |
 | `BEKLE` | `1`: betik hat bitene kadar bekler (art arda koşular için) | 0 |
@@ -198,7 +198,10 @@ Algoritma değiştirilmedi. Değişiklikler hattın uçtan uca çalışması iç
    noktayı değil buluttaki ilk noktayı, yani en eski taramayı tutuyor. **`pg-duzeltmeleri` dalında
    düzeltildi** (`lidar_nearest`).
 4. **Kırpma payları 1080p'ye göre.** 720p görüntüde (ör. CitrusFarm) LiDAR'ın yarısı kırpma dışında kalıyor.
-   **`pg-duzeltmeleri` dalında düzeltildi** (`citrusfarm.yaml`).
+   Sabit bir bant da yetmiyor: kamera LiDAR'dan ~16 cm aşağıda ve ~20 cm önde olduğu için LiDAR'ın aynı ışını
+   nesne yaklaştıkça görüntüde yukarı kayıyor (+15° ışını 20 m'de satır 206, 1 m'de satır 63), LU'nun
+   biriktirdiği eski taramaların zemin noktaları da görüntünün altına iniyor. **`pg-duzeltmeleri` dalında
+   düzeltildi:** bant her karede LiDAR'ın düştüğü alan (`pg_auto_crop`).
 5. **`lu.cpp` büyük taramaların sonunu atıyor.** Tarama başına tampon boyu (P) ilk gelen taramanın nokta
    sayısıyla sabitleniyor; sonraki taramaların P'den fazla noktası atılıyor. CitrusFarm'ın ilk taraması
    21022 nokta, sonrakiler ~25000: tam koşuda her taramanın ortalama %16'sı atılıyor, bunların ~%30'u
@@ -219,7 +222,7 @@ Algoritma değiştirilmedi. Değişiklikler hattın uçtan uca çalışması iç
 
 Bu dal `lu-hareket-telafisi` üstüne kurulu. İlk commit PG'nin çekirdeğini `fuse_depth()` ve `zed_preproc()`
 fonksiyonlarına ayırır ki çevrimdışı ölçüm düğümle aynı kodu çağırsın; davranış aynıdır (58 kayıtlı karede
-canlı `/islam/pg_depth` ile bit bit aynı). Sonraki yedi commit'in her biri bir düzeltme ve bir parametredir.
+canlı `/islam/pg_depth` ile bit bit aynı). Sonraki commit'lerin her biri bir düzeltme ve bir parametredir.
 Parametrelerin varsayılanı tezin davranışıdır; `citrusfarm.yaml` hepsini açar, her biri ortam değişkeniyle
 ayrı kapatılabilir.
 
@@ -232,6 +235,7 @@ ayrı kapatılabilir.
 | 5 | LiDAR kameraya TF'teki kalibrasyonla düşer | `lidar_extrinsic` (`none` / `tf`) | `PG_EXTRINSIC=tf` | 8 |
 | 6 | Bir piksele düşen LiDAR noktalarından en yakını kalır | `lidar_nearest` | `PG_NEAREST=true` | 3 |
 | 7 | Süzgeçte kenar sarması yok (kenarlardan yansıtmalı pay) | `pg_lpf_pad` | `PG_LPF_PAD=32` | 9 |
+| 8 | Bant her karede LiDAR'ın düştüğü alan (LiDAR piksellerini çevreleyen dikdörtgen) | `pg_auto_crop` | `PG_AUTO_CROP=true` | 4 |
 
 Örnek, yalnız 4. düzeltme kapalı:
 `PG_CROP_TOP=250 PG_CROP_BOTTOM=320 PG_CROP_LEFT=70 PG_CROP_RIGHT=10 ./scripts/citrusfarm_run.sh`
@@ -250,8 +254,11 @@ doğru cevap (ground truth) gerektirmeyen ölçümler:
 | 5 | LiDAR piksellerinin %1–14'ü kalibrasyonun gösterdiği piksele düşüyor | hepsi; dönüşüm TF'ten |
 | 6 | piksellerin %1–6'sında en eski nokta kalıyor, en yakından 0.5 m'den fazla farklı | en yakın nokta kalıyor |
 | 7 | bandın üst kenarına konan 50 m, 10 adımda alt kenarı 24.7 m yükseltiyor | etkisi yok |
+| 8 | 720p'ye ölçekli sabit bantta bile LiDAR piksellerinin %13.5'i bandın dışında | hepsi bantta |
 
-Hepsi açıkken LiDAR piksellerinin yayında kendi değerini (5 cm içinde) koruyan payı %5'ten %88'e çıkıyor.
+Hepsi açıkken LiDAR piksellerinin yayında kendi değerini (5 cm içinde) koruyan payı %5'ten %99.9'a çıkıyor
+(kalan %0.1: ZED'le farkı `zed_vlp_diff_max`'ı aşan, kodun attığı noktalar). Canlı hatta PG kare başına
+medyan 6.3 ms sürüyor, kare düşmüyor.
 
 Bu veride derinlik için doğru cevap yok; düzeltmelerin doğruluğa etkisi ancak odometri hatasıyla (APE,
 GPS-RTK referansı) ölçülebilir. Odometri bu dalda henüz ölçülmedi.
