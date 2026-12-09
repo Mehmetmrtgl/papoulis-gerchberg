@@ -25,6 +25,7 @@ environment:
   PG_HOLE_FILL: lidar      # ZED'in ölçmediği yerde PG nereden başlar: inpaint (tez, ~0 m) | lidar (en yakın LiDAR)
   PG_EXTRINSIC: tf         # LiDAR'ı kameraya düşürürken: none (tez: kamera LiDAR'ın merkezinde) | tf (kalibrasyon)
   PG_NEAREST: "true"       # bir piksele birden çok LiDAR noktası düşerse en yakını (tez: buluttaki ilk, en eski)
+  PG_LPF_PAD: "32"         # süzgeçten önce kenarlardan yansıtma payı, piksel (0: tez; FFT üst/alt kenarı karıştırır)
   BAG_RATE: "0.5"       # oynatma hızı (tezin ROS 1 koşuları 0.5)
   BAG_DURATION: ""      # boş: bütün kayıt (1287 s). Kısa deneme için örn. 200
   CITRUS_BAG: /citrus/01_13B_Jackal
@@ -62,6 +63,7 @@ windows:
           -p pg_hole_fill:=$PG_HOLE_FILL \
           -p lidar_extrinsic:=$PG_EXTRINSIC \
           -p lidar_nearest:=$PG_NEAREST \
+          -p pg_lpf_pad:=$PG_LPF_PAD \
           -p zed_h_angle:=102.0 -p zed_v_angle:=56.0 -p zed_max:=20.0 -p lidar_max:=40.0 \
           -p publish_pc:=false \
           -p sync_slop:=0.1

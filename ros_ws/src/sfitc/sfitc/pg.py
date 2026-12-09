@@ -192,13 +192,20 @@ class LPFCache:
 
 
 def pg(zed_depth, vlp_depth, lpf_cache: LPFCache, filter_type, ncutoff, butter_order, threshold, logger,
-       final_force=False):
+       final_force=False, pad=0):
     mask = ~cp.isnan(vlp_depth)
     filtered = zed_depth
 
     while threshold > 0:
         filtered[mask] = vlp_depth[mask]
-        filtered = lpf_cache.lpf(filtered, filter_type, ncutoff, butter_order, logger)
+        if pad > 0:
+            # [pg-duzeltmeleri] FFT görüntüyü dönemli sayar: süzgeç üst kenarı alt kenarla, sol kenarı
+            # sağ kenarla karıştırıyordu. Görüntü kenarlarından yansıtılarak pad piksel genişletilir,
+            # süzülür, sonra kırpılır.
+            padded = cp.pad(filtered, pad, mode="reflect")
+            filtered = lpf_cache.lpf(padded, filter_type, ncutoff, butter_order, logger)[pad:-pad, pad:-pad]
+        else:
+            filtered = lpf_cache.lpf(filtered, filter_type, ncutoff, butter_order, logger)
         threshold -= 1
 
     # [pg-duzeltmeleri] Döngü süzgeçle bitiyor; LiDAR pikselleri süzülmüş (komşularla ortalanmış)
@@ -248,7 +255,7 @@ def zed_preproc(zed_depth_original, zed_max):
 
 def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cache: LPFCache,
                filter_type, ncutoff, butter_order, threshold, logger, final_force=False,
-               keep_lidar=False, hole_fill="inpaint"):
+               keep_lidar=False, hole_fill="inpaint", lpf_pad=0):
     """PG füzyonunun çekirdeği: kırp, ZED'le çelişen LiDAR'ı at, PG, ham ZED'in üstüne yerleştir, ZED'in
     ölçmediği pikselleri sil. synchronized_callback'ten ayrıldı ki çevrimdışı ölçüm aynı kodu çağırsın.
 
@@ -285,6 +292,7 @@ def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cac
         int(threshold),
         logger,
         final_force=final_force,
+        pad=lpf_pad,
     )
 
     h, w = pg_depth_cropped.shape
@@ -447,6 +455,7 @@ class SensorFusionNode(Node):
         # LiDAR'ı kameraya nasıl düşürmeli: none (tez: kamera LiDAR'ın merkezinde) | tf (TF'teki kalibrasyon)
         self.declare_parameter("lidar_extrinsic", "none")
         self.declare_parameter("lidar_nearest", False)  # pikselde en yakın LiDAR noktası (tez: buluttaki ilk nokta)
+        self.declare_parameter("pg_lpf_pad", 0)  # süzgeçten önce kenarlardan yansıtma payı, piksel (0: tez, sarma var)
 
         # ---- Read params ----
         self.ZED_DEPTH_TOPIC = self.get_parameter("zed_depth_topic").value
@@ -493,6 +502,7 @@ class SensorFusionNode(Node):
             raise ValueError(f"pg_hole_fill: 'inpaint' ya da 'lidar' olmalı, '{self.PG_HOLE_FILL}' verildi")
         self.LIDAR_EXTRINSIC = str(self.get_parameter("lidar_extrinsic").value)
         self.LIDAR_NEAREST = bool(self.get_parameter("lidar_nearest").value)
+        self.PG_LPF_PAD = int(self.get_parameter("pg_lpf_pad").value)
         if self.LIDAR_EXTRINSIC not in ("none", "tf"):
             raise ValueError(f"lidar_extrinsic: 'none' ya da 'tf' olmalı, '{self.LIDAR_EXTRINSIC}' verildi")
 
@@ -769,6 +779,7 @@ class SensorFusionNode(Node):
             final_force=self.PG_FINAL_FORCE,
             keep_lidar=self.PG_KEEP_LIDAR,
             hole_fill=self.PG_HOLE_FILL,
+            lpf_pad=self.PG_LPF_PAD,
         )
 
         zed_depth = cp.pad(
