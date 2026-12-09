@@ -11,11 +11,13 @@ import message_filters
 import numpy as np
 import os
 import rclpy
+import tf2_ros
 import time
 from cv_bridge import CvBridge
 from datetime import datetime
 # from nav_msgs.msg import Odometry
 from rclpy.node import Node
+from rclpy.time import Time
 from sensor_msgs.msg import CameraInfo, Image, PointCloud2, PointField
 
 # ----------------------------
@@ -98,6 +100,17 @@ def msg2pts(msg: PointCloud2):
     np_pts = np.frombuffer(msg.data, dtype=structured_dtype, count=msg.width * msg.height)
     xyz = np.stack([np_pts[name].astype(np.float32) for name in wanted_fields], axis=-1)
     return cp.asarray(xyz)
+
+
+def quat_to_rot(x, y, z, w):
+    """Kuaterniyondan (x, y, z, w) 3x3 dönme matrisi."""
+    q = np.array([x, y, z, w], dtype=np.float64)
+    x, y, z, w = q / np.linalg.norm(q)
+    return np.array([
+        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+    ])
 
 
 def remap(old_value, old_min, old_max, new_min, new_max):
@@ -293,15 +306,30 @@ def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cac
 # ----------------------------
 # Projection (unchanged)
 # ----------------------------
-def cart_pts_to_depth_image(cart_pts, camera_info_msg, image_shape):
+def cart_pts_to_depth_image(cart_pts, camera_info_msg, image_shape, T_cam_lidar=None):
+    """LiDAR noktalarını kameranın derinlik görüntüsüne düşürür.
+
+    T_cam_lidar: (R, t) CuPy dizileri, noktaları kamera optik çerçevesine taşır (p_kamera = R p + t).
+    None ise tezdeki gibi yalnız eksenler değiştirilir (Z = x, X = -y, Y = -z): kamera LiDAR'ın
+    merkezinde ve ona hizalı varsayılır.
+    """
     fx = camera_info_msg.k[0]
     fy = camera_info_msg.k[4]
     cx = camera_info_msg.k[2]
     cy = camera_info_msg.k[5]
 
-    Z = cart_pts[:, 0]
-    X = -cart_pts[:, 1]
-    Y = -cart_pts[:, 2]
+    if T_cam_lidar is None:
+        Z = cart_pts[:, 0]
+        X = -cart_pts[:, 1]
+        Y = -cart_pts[:, 2]
+    else:
+        # [pg-duzeltmeleri] Kamera LiDAR'ın ~20 cm önünde, ~16 cm altında ve ~1.5° dönük; bunu yok
+        # saymak LiDAR'ı görüntüde onlarca piksel kaydırıyordu. Noktalar kalibrasyonla taşınır.
+        R_cl, t_cl = T_cam_lidar
+        cam_pts = cart_pts @ R_cl.T + t_cl
+        X = cam_pts[:, 0]
+        Y = cam_pts[:, 1]
+        Z = cam_pts[:, 2]
 
     u = cp.round((X * fx) / Z + cx).astype(cp.int32)
     v = cp.round((Y * fy) / Z + cy).astype(cp.int32)
@@ -409,6 +437,8 @@ class SensorFusionNode(Node):
         self.declare_parameter("pg_final_force", False)  # PG'den çıkarken LiDAR'ı bir kez daha yerine koy
         self.declare_parameter("pg_keep_lidar", False)  # ZED'in ölçmediği ama LiDAR'ın ölçtüğü pikselleri silme
         self.declare_parameter("pg_hole_fill", "inpaint")  # ZED boşlukları: inpaint (tez) | lidar (en yakın LiDAR)
+        # LiDAR'ı kameraya nasıl düşürmeli: none (tez: kamera LiDAR'ın merkezinde) | tf (TF'teki kalibrasyon)
+        self.declare_parameter("lidar_extrinsic", "none")
 
         # ---- Read params ----
         self.ZED_DEPTH_TOPIC = self.get_parameter("zed_depth_topic").value
@@ -453,6 +483,9 @@ class SensorFusionNode(Node):
         self.PG_HOLE_FILL = str(self.get_parameter("pg_hole_fill").value)
         if self.PG_HOLE_FILL not in ("inpaint", "lidar"):
             raise ValueError(f"pg_hole_fill: 'inpaint' ya da 'lidar' olmalı, '{self.PG_HOLE_FILL}' verildi")
+        self.LIDAR_EXTRINSIC = str(self.get_parameter("lidar_extrinsic").value)
+        if self.LIDAR_EXTRINSIC not in ("none", "tf"):
+            raise ValueError(f"lidar_extrinsic: 'none' ya da 'tf' olmalı, '{self.LIDAR_EXTRINSIC}' verildi")
 
         # ---- Runtime state ----
         self.bridge = CvBridge()
@@ -465,6 +498,12 @@ class SensorFusionNode(Node):
         self.pc_to_msg_time_ms = 0.0
 
         self.lpf_cache = LPFCache()
+
+        # [pg-duzeltmeleri] LiDAR → kamera dönüşümü TF'ten bir kez alınır (sabit kalibrasyon)
+        self.T_cam_lidar_cache = {}
+        if self.LIDAR_EXTRINSIC == "tf":
+            self.tf_buffer = tf2_ros.Buffer()
+            self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
 
         # ---- CSV logging ----
         log_dir = os.path.expanduser("./logs")
@@ -570,6 +609,26 @@ class SensorFusionNode(Node):
         finally:
             super().destroy_node()
 
+    def lookup_cam_lidar(self, lidar_frame, cam_frame):
+        """[pg-duzeltmeleri] LiDAR çerçevesinden kamera optik çerçevesine dönüşüm (R, t); TF'te yoksa None."""
+        key = (lidar_frame, cam_frame)
+        if key not in self.T_cam_lidar_cache:
+            try:
+                tf = self.tf_buffer.lookup_transform(cam_frame, lidar_frame, Time())
+            except tf2_ros.TransformException as e:
+                self.get_logger().warning(f"TF yok ({lidar_frame} -> {cam_frame}), kare atlandı: {e}",
+                                          throttle_duration_sec=5.0)
+                return None
+            q, tr = tf.transform.rotation, tf.transform.translation
+            R_cl = quat_to_rot(q.x, q.y, q.z, q.w)
+            t_cl = np.array([tr.x, tr.y, tr.z])
+            self.T_cam_lidar_cache[key] = (cp.asarray(R_cl, dtype=cp.float32), cp.asarray(t_cl, dtype=cp.float32))
+            self.get_logger().info(
+                f"LiDAR -> kamera dönüşümü ({lidar_frame} -> {cam_frame}): "
+                f"t = {np.round(t_cl, 4).tolist()}, R = {np.round(R_cl, 4).tolist()}"
+            )
+        return self.T_cam_lidar_cache[key]
+
     def cart_pts_to_pc_msg(self, cart_pts: cp.ndarray, header):
         self.cp_to_np_time_ms = 0.0
         self.pc_to_msg_time_ms = 0.0
@@ -624,8 +683,15 @@ class SensorFusionNode(Node):
         vlp_mean = cp.mean(vlp_sph_pts[:, 0]) if len(vlp_sph_pts) > 0 else cp.float32(0.0)
         vlp_mean_time_ms = (time.time() - vlp_mean_start_time) * 1000.0
 
+        T_cam_lidar = None
+        if self.LIDAR_EXTRINSIC == "tf":
+            T_cam_lidar = self.lookup_cam_lidar(vlp_pc_msg.header.frame_id, zed_img_msg.header.frame_id)
+            if T_cam_lidar is None:
+                return
+
         scatter_start_time = time.time()
-        vlp_depth = cart_pts_to_depth_image(vlp_pts, pg_camera_info_msg, (self.ZED_V, self.ZED_H))
+        vlp_depth = cart_pts_to_depth_image(vlp_pts, pg_camera_info_msg, (self.ZED_V, self.ZED_H),
+                                            T_cam_lidar=T_cam_lidar)
         scatter_time_ms = (time.time() - scatter_start_time) * 1000.0
 
         vlp_preproc_time_ms = (time.time() - vlp_preproc_start_time) * 1000.0
