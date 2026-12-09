@@ -11,6 +11,7 @@
 #   PG_DIFF_MAX   ZED–LiDAR farkı üst sınırı, m                          (50.0)
 #   PG_FINAL_FORCE  true: PG'den çıkarken LiDAR'ı bir kez daha yerine koy (true)
 #   PG_KEEP_LIDAR   true: ZED'in ölçmediği ama LiDAR'ın ölçtüğü pikselleri silme (true)
+#   PG_HOLE_FILL    ZED boşluklarında PG'nin başlangıcı: inpaint (tez) | lidar                (lidar)
 #   BAG_RATE      oynatma hızı                                          (0.5)
 #   BAG_DURATION  yalnızca ilk N saniyeyi oynat; boşsa bütün kayıt (1287 s)
 #   OTOMATIK_DUR  1: kayıt bitince hat kendini durdurur                 (1)
@@ -23,7 +24,7 @@ KOK="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$KOK/docker"
 
 DEGISKENLER=(RUN_NAME LU_HISTORY PG_ITER PG_FILTER PG_NCUTOFF PG_CROP_TOP PG_CROP_BOTTOM PG_CROP_LEFT
-             PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
+             PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
 
 docker compose up -d
 # Değişen dosyalar için hızlı (artımlı) derleme.

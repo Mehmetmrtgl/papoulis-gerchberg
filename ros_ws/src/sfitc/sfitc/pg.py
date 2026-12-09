@@ -215,6 +215,16 @@ def inpaint_depth_cupy_nanaware(cu_img, iterations=5):
     return filled
 
 
+def nearest_fill(depth):
+    """NaN pikselleri en yakın geçerli pikselin değeriyle doldurur (GPU'da öklid uzaklık dönüşümü).
+    Geçerli piksel yoksa None döner."""
+    valid = ~cp.isnan(depth)
+    if not bool(valid.any()):
+        return None
+    idx = cupyx.scipy.ndimage.distance_transform_edt(~valid, return_distances=False, return_indices=True)
+    return depth[idx[0], idx[1]]
+
+
 def zed_preproc(zed_depth_original, zed_max):
     """ZED derinliğinin boşluklarını doldurur (PG'nin başlangıç görüntüsü)."""
     zed_depth = zed_depth_original.copy()
@@ -225,7 +235,7 @@ def zed_preproc(zed_depth_original, zed_max):
 
 def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cache: LPFCache,
                filter_type, ncutoff, butter_order, threshold, logger, final_force=False,
-               keep_lidar=False):
+               keep_lidar=False, hole_fill="inpaint"):
     """PG füzyonunun çekirdeği: kırp, ZED'le çelişen LiDAR'ı at, PG, ham ZED'in üstüne yerleştir, ZED'in
     ölçmediği pikselleri sil. synchronized_callback'ten ayrıldı ki çevrimdışı ölçüm aynı kodu çağırsın.
 
@@ -238,7 +248,19 @@ def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cac
     zed_depth_cropped = zed_depth[t:-b, l:-r].copy()
     vlp_depth_cropped = vlp_depth[t:-b, l:-r].copy()
 
-    vlp_depth_cropped[cp.abs(zed_depth_cropped - vlp_depth_cropped) > diff_max] = cp.nan
+    if hole_fill == "lidar":
+        # [pg-duzeltmeleri] inpaint_depth_cupy_nanaware boşlukları 0 sayıp ortaladığı için ZED'in
+        # ölçmediği pikseller ~0 m oluyor, süzgeç bu sahte yakın değerleri LiDAR'ın üstüne yayıyordu.
+        # "lidar": PG ZED'in ölçtüğü yerde ham ZED'den, ölçmediği yerde en yakın LiDAR pikselinden başlar.
+        # ZED–LiDAR farkı da ham ZED'le ölçülür; ZED'in ölçmediği yerde LiDAR atılmaz.
+        zed_raw_cropped = zed_depth_original[t:-b, l:-r]
+        zed_raw_cropped = cp.where(cp.isfinite(zed_raw_cropped), zed_raw_cropped, cp.nan)
+        vlp_depth_cropped[cp.abs(zed_raw_cropped - vlp_depth_cropped) > diff_max] = cp.nan
+        fill = nearest_fill(vlp_depth_cropped)
+        if fill is not None:
+            zed_depth_cropped = cp.where(cp.isnan(zed_raw_cropped), fill, zed_raw_cropped)
+    else:
+        vlp_depth_cropped[cp.abs(zed_depth_cropped - vlp_depth_cropped) > diff_max] = cp.nan
 
     pg_depth_cropped = pg(
         zed_depth_cropped.copy(),
@@ -386,6 +408,7 @@ class SensorFusionNode(Node):
         # ---- [pg-duzeltmeleri] Düzeltmeler (varsayılanlar tezin davranışı) ----
         self.declare_parameter("pg_final_force", False)  # PG'den çıkarken LiDAR'ı bir kez daha yerine koy
         self.declare_parameter("pg_keep_lidar", False)  # ZED'in ölçmediği ama LiDAR'ın ölçtüğü pikselleri silme
+        self.declare_parameter("pg_hole_fill", "inpaint")  # ZED boşlukları: inpaint (tez) | lidar (en yakın LiDAR)
 
         # ---- Read params ----
         self.ZED_DEPTH_TOPIC = self.get_parameter("zed_depth_topic").value
@@ -427,6 +450,9 @@ class SensorFusionNode(Node):
 
         self.PG_FINAL_FORCE = bool(self.get_parameter("pg_final_force").value)
         self.PG_KEEP_LIDAR = bool(self.get_parameter("pg_keep_lidar").value)
+        self.PG_HOLE_FILL = str(self.get_parameter("pg_hole_fill").value)
+        if self.PG_HOLE_FILL not in ("inpaint", "lidar"):
+            raise ValueError(f"pg_hole_fill: 'inpaint' ya da 'lidar' olmalı, '{self.PG_HOLE_FILL}' verildi")
 
         # ---- Runtime state ----
         self.bridge = CvBridge()
@@ -667,6 +693,7 @@ class SensorFusionNode(Node):
             self.get_logger(),
             final_force=self.PG_FINAL_FORCE,
             keep_lidar=self.PG_KEEP_LIDAR,
+            hole_fill=self.PG_HOLE_FILL,
         )
 
         zed_depth = cp.pad(
