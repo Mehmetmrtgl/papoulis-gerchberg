@@ -245,6 +245,18 @@ def nearest_fill(depth):
     return depth[idx[0], idx[1]]
 
 
+def lidar_crop(vlp_depth, fallback):
+    """[pg-duzeltmeleri] Bu karede LiDAR'ın düştüğü alanı (LiDAR piksellerini çevreleyen dikdörtgen)
+    kırpma payı olarak döndürür: (üst, alt, sol, sağ). Görüntüde LiDAR yoksa fallback."""
+    lidar = cp.isfinite(vlp_depth)
+    rows = cp.flatnonzero(lidar.any(axis=1))
+    if rows.size == 0:
+        return fallback
+    cols = cp.flatnonzero(lidar.any(axis=0))
+    H, W = vlp_depth.shape
+    return int(rows[0]), H - 1 - int(rows[-1]), int(cols[0]), W - 1 - int(cols[-1])
+
+
 def zed_preproc(zed_depth_original, zed_max):
     """ZED derinliğinin boşluklarını doldurur (PG'nin başlangıç görüntüsü)."""
     zed_depth = zed_depth_original.copy()
@@ -264,16 +276,19 @@ def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cac
     Dönüş: (yayınlanacak derinlik, kırpılmış ZED, kırpılmış LiDAR).
     """
     t, b, l, r = crop
+    # [pg-duzeltmeleri] Orijinal dilim [t:-b, l:-r] pay 0 olunca boş kalıyordu (-0 = 0); H-b, W-r aynı
+    # bandı verir ve pay 0 olunca da çalışır.
+    H, W = zed_depth.shape
 
-    zed_depth_cropped = zed_depth[t:-b, l:-r].copy()
-    vlp_depth_cropped = vlp_depth[t:-b, l:-r].copy()
+    zed_depth_cropped = zed_depth[t:H - b, l:W - r].copy()
+    vlp_depth_cropped = vlp_depth[t:H - b, l:W - r].copy()
 
     if hole_fill == "lidar":
         # [pg-duzeltmeleri] inpaint_depth_cupy_nanaware boşlukları 0 sayıp ortaladığı için ZED'in
         # ölçmediği pikseller ~0 m oluyor, süzgeç bu sahte yakın değerleri LiDAR'ın üstüne yayıyordu.
         # "lidar": PG ZED'in ölçtüğü yerde ham ZED'den, ölçmediği yerde en yakın LiDAR pikselinden başlar.
         # ZED–LiDAR farkı da ham ZED'le ölçülür; ZED'in ölçmediği yerde LiDAR atılmaz.
-        zed_raw_cropped = zed_depth_original[t:-b, l:-r]
+        zed_raw_cropped = zed_depth_original[t:H - b, l:W - r]
         zed_raw_cropped = cp.where(cp.isfinite(zed_raw_cropped), zed_raw_cropped, cp.nan)
         vlp_depth_cropped[cp.abs(zed_raw_cropped - vlp_depth_cropped) > diff_max] = cp.nan
         fill = nearest_fill(vlp_depth_cropped)
@@ -456,6 +471,8 @@ class SensorFusionNode(Node):
         self.declare_parameter("lidar_extrinsic", "none")
         self.declare_parameter("lidar_nearest", False)  # pikselde en yakın LiDAR noktası (tez: buluttaki ilk nokta)
         self.declare_parameter("pg_lpf_pad", 0)  # süzgeçten önce kenarlardan yansıtma payı, piksel (0: tez, sarma var)
+        # bant her karede LiDAR'ın düştüğü alan olsun (tez: sabit kırpma payları; açıkken paylar yalnız yedek)
+        self.declare_parameter("pg_auto_crop", False)
 
         # ---- Read params ----
         self.ZED_DEPTH_TOPIC = self.get_parameter("zed_depth_topic").value
@@ -503,6 +520,7 @@ class SensorFusionNode(Node):
         self.LIDAR_EXTRINSIC = str(self.get_parameter("lidar_extrinsic").value)
         self.LIDAR_NEAREST = bool(self.get_parameter("lidar_nearest").value)
         self.PG_LPF_PAD = int(self.get_parameter("pg_lpf_pad").value)
+        self.PG_AUTO_CROP = bool(self.get_parameter("pg_auto_crop").value)
         if self.LIDAR_EXTRINSIC not in ("none", "tf"):
             raise ValueError(f"lidar_extrinsic: 'none' ya da 'tf' olmalı, '{self.LIDAR_EXTRINSIC}' verildi")
 
@@ -763,6 +781,10 @@ class SensorFusionNode(Node):
 
         t, b = self.MORTAL_ROWS_TOP, self.MORTAL_ROWS_BOTTOM
         l, r = self.MORTAL_COLUMNS_LEFT, self.MORTAL_COLUMNS_RIGHT
+        if self.PG_AUTO_CROP:
+            # [pg-duzeltmeleri] Kamera ile LiDAR aynı noktada olmadığı (paralaks) ve LU eski taramaları
+            # biriktirdiği için LiDAR'ın görüntüdeki alanı kareden kareye değişiyor; sabit bant onu kesiyordu.
+            t, b, l, r = lidar_crop(vlp_depth, (t, b, l, r))
 
         pg_depth_img, zed_depth_cropped, vlp_depth_cropped = fuse_depth(
             zed_depth_original,

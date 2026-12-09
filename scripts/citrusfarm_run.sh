@@ -16,6 +16,7 @@
 #   PG_EXTRINSIC    LiDAR→kamera: none (tez, kamera LiDAR'ın merkezinde) | tf (kalibrasyon)   (tf)
 #   PG_NEAREST      true: pikselde en yakın LiDAR noktası (tez: buluttaki ilk, en eski)    (true)
 #   PG_LPF_PAD      süzgeçten önce kenarlardan yansıtma payı, piksel; 0: tez (kenar sarması) (32)
+#   PG_AUTO_CROP    true: bant her karede LiDAR'ın düştüğü alan; false: sabit PG_CROP_*     (true)
 #   BAG_RATE      oynatma hızı                                          (0.5)
 #   BAG_DURATION  yalnızca ilk N saniyeyi oynat; boşsa bütün kayıt (1287 s)
 #   OTOMATIK_DUR  1: kayıt bitince hat kendini durdurur                 (1)
@@ -28,7 +29,7 @@ KOK="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$KOK/docker"
 
 DEGISKENLER=(RUN_NAME LU_HISTORY PG_ITER PG_FILTER PG_NCUTOFF PG_CROP_TOP PG_CROP_BOTTOM PG_CROP_LEFT
-             PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL PG_EXTRINSIC PG_NEAREST PG_LPF_PAD BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
+             PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL PG_EXTRINSIC PG_NEAREST PG_LPF_PAD PG_AUTO_CROP BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
 
 docker compose up -d
 # Değişen dosyalar için hızlı (artımlı) derleme.
