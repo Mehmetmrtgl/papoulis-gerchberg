@@ -86,15 +86,14 @@ for sira in np.linspace(len(lu) // 4, len(lu) - 1, kac).astype(int):
         parca = L[son - len(P):son].astype(np.float64)
         P64 = P.astype(np.float64)
         R_i, p_i = poz(t)
-        if ref is None:          # en yeni parça: R_i x ile x arasında seçim yapılamaz; ikisinden birine uymalı
-            if min(np.abs(parca - P64).max(), np.abs(parca - P64 @ R_i.T).max()) > 0.05:
-                continue
-            ref = (R_i, p_i)
-        R_n, p_n = ref
+        R_n, p_n = ref if ref is not None else (R_i, p_i)   # en yeni parça taşımanın referansı
         f = {"ham": P64, "mutlak dönük": P64 @ R_i.T, "taşınmış": ((P64 @ R_i.T) + p_i - p_n) @ R_n}
         fark = {k: float(np.median(np.linalg.norm(parca - v, axis=1))) for k, v in f.items()}
-        if min(fark.values()) > 0.2:
+        # Pozu en yakın odometri mesajından alıyoruz; LU'nun eşleştirdiği mesaj 0.1 s'ye kadar farklı olabilir.
+        # Hızlı dönüşte bu, birkaç on cm fark yaratır; 0.5 m'den büyük fark "bu tarama değil" demek.
+        if min(fark.values()) > 0.5:
             continue             # bu tarama pencerede yok (LU atlamış), bir öncekine bak
+        ref = (R_n, p_n)
         eslesen.append((t, len(P), fark, float(np.linalg.norm(p_n - p_i)), yaw(R_n) - yaw(R_i), yaw(R_i)))
         son -= len(P)
     print(f"\nLU mesajı {sira} (t={t_lu:.2f}): {len(L)} nokta, {len(eslesen)} tarama bulundu"

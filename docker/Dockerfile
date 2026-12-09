@@ -29,6 +29,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN pip3 uninstall -y opencv-python || true \
     && pip3 install --no-cache-dir "numpy==1.26.4" "cupy-cuda13x==13.6.0"
 
+# tf_transformations (sfitc/lu.py kullanıyor) apt'teki transforms3d 0.3.1 ile NumPy 1.24+'da açılmıyor
+# (np.float kaldırıldı). 0.4 sürümü NumPy 1.26 ile çalışıyor.
+RUN pip3 install --no-cache-dir "transforms3d==0.4.2"
+
 # Yardımcı araçlar ayrı bir sanal ortamda (/opt/arac), ROS'un NumPy 1.26'sına dokunmasınlar diye:
 #   rosbags: ROS 1 bag'lerini ROS 2'ye çevirir (CitrusFarm ROS 1 formatında yayınlanıyor)
 #   evo:     kestirilen yörüngeyi referansla karşılaştırır (APE)
