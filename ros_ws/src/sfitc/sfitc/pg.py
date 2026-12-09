@@ -224,7 +224,8 @@ def zed_preproc(zed_depth_original, zed_max):
 
 
 def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cache: LPFCache,
-               filter_type, ncutoff, butter_order, threshold, logger, final_force=False):
+               filter_type, ncutoff, butter_order, threshold, logger, final_force=False,
+               keep_lidar=False):
     """PG füzyonunun çekirdeği: kırp, ZED'le çelişen LiDAR'ı at, PG, ham ZED'in üstüne yerleştir, ZED'in
     ölçmediği pikselleri sil. synchronized_callback'ten ayrıldı ki çevrimdışı ölçüm aynı kodu çağırsın.
 
@@ -258,6 +259,10 @@ def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cac
 
     # remove filled pixels
     filled_mask = cp.isnan(zed_depth_original) | cp.isinf(zed_depth_original)
+    # [pg-duzeltmeleri] ZED'in ölçmediği pikseller silinirken LiDAR'ın ölçtükleri de gidiyordu
+    # (görüntüdeki LiDAR piksellerinin ~%13'ü). keep_lidar: LiDAR'lı pikseller silinmez.
+    if keep_lidar:
+        filled_mask[t: t + h, l: l + w] &= cp.isnan(vlp_depth_cropped)
     pg_depth_img[filled_mask] = cp.nan
 
     return pg_depth_img, zed_depth_cropped, vlp_depth_cropped
@@ -380,6 +385,7 @@ class SensorFusionNode(Node):
 
         # ---- [pg-duzeltmeleri] Düzeltmeler (varsayılanlar tezin davranışı) ----
         self.declare_parameter("pg_final_force", False)  # PG'den çıkarken LiDAR'ı bir kez daha yerine koy
+        self.declare_parameter("pg_keep_lidar", False)  # ZED'in ölçmediği ama LiDAR'ın ölçtüğü pikselleri silme
 
         # ---- Read params ----
         self.ZED_DEPTH_TOPIC = self.get_parameter("zed_depth_topic").value
@@ -420,6 +426,7 @@ class SensorFusionNode(Node):
         self.PUBLISH_AUX = bool(self.get_parameter("publish_aux").value)
 
         self.PG_FINAL_FORCE = bool(self.get_parameter("pg_final_force").value)
+        self.PG_KEEP_LIDAR = bool(self.get_parameter("pg_keep_lidar").value)
 
         # ---- Runtime state ----
         self.bridge = CvBridge()
@@ -659,6 +666,7 @@ class SensorFusionNode(Node):
             int(self.CURRENT_THRESHOLD),
             self.get_logger(),
             final_force=self.PG_FINAL_FORCE,
+            keep_lidar=self.PG_KEEP_LIDAR,
         )
 
         zed_depth = cp.pad(
