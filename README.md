@@ -131,6 +131,7 @@ RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 
 | `PG_DIFF_MAX` | ZED ile LiDAR arasında izin verilen en büyük fark (m) | 50 |
 | `PG_FINAL_FORCE`, `PG_KEEP_LIDAR`, `PG_HOLE_FILL`, `PG_EXTRINSIC`, `PG_NEAREST`, `PG_LPF_PAD`, `PG_AUTO_CROP` | PG düzeltmeleri, [aşağıda](#pg-düzeltmeleri-pg-duzeltmeleri-dalı) | hepsi açık |
 | `PG_FILL_BETWEEN`, `PG_FILL_TAU` | iki LiDAR çizgisi arasını doldurma (9. düzeltme) ve aynı yüzey sınırı (0.2 = %20; -1.0 = sınır yok; ondalıklı yaz) | `false`, `0.2` |
+| `PG_VISIBILITY`, `PG_VISIBILITY_TAU` | görünürlük kontrolü (10. düzeltme) ve sınırı (0.2: nokta önündeki yüzeyden en az %20 uzaksa atılır; ondalıklı yaz) | `false`, `0.2` |
 | `BAG_RATE` | oynatma hızı | 0.5 |
 | `BAG_DURATION` | yalnız ilk N saniye | bütün kayıt |
 | `BEKLE` | `1`: betik hat bitene kadar bekler (art arda koşular için) | 0 |
@@ -222,6 +223,17 @@ Algoritma değiştirilmedi. Değişiklikler hattın uçtan uca çalışması iç
     ZED'in ölçmediği her piksel siliniyor (7. düzeltme yalnız LiDAR piksellerinin kendisini koruyor). Yayında
     bantta boş kalan piksellerin hepsi ZED'in ölçmediği yer; yaklaşık yarısı iki LiDAR çizgisinin arasında.
     **`pg-duzeltmeleri` dalında seçenek olarak eklendi** (`pg_fill_between`, varsayılan kapalı; ölçülüyor).
+11. **LU'nun eski taramaları kameradan görünmeyen noktalar getiriyor.** LU son 10 taramayı (~0.9 s) robotun
+    hareketi kadar kaydırıp birleştiriyor. Robot ilerledikçe eski taramalar, şimdi önünde başka bir yüzey olan
+    yerleri görmüş oluyor (ör. öndeki ağacın arkası). Bu noktalar kameraya düşürülünce öndeki yüzeyin üstüne
+    geliyor; pikselde en yakın nokta kalsa da öndeki yüzeyin noktaları her pikseli kaplamadığı için aradaki
+    piksellerde arkadaki nokta kalıyor. t = 93.4 s'de sol öndeki ağaçta (en yeni tarama ve ZED 3.5–3.6 m)
+    15 m'den uzak 513 LiDAR pikseli var (45–59 m), hepsi 0.1–0.9 s önceki taramalardan.
+    **`pg-duzeltmeleri` dalında seçenek olarak eklendi** (`pg_visibility`, varsayılan kapalı).
+12. **LU eski taramaları yalnız düzlemde kaydırıyor.** `citrusfarm.yaml` LU'ya tekerlek odometrisini
+    (`/jackal_velocity_controller/odom`) veriyor; bunda yalpa, yunuslama ve yükseklik yok (LU'nun uyguladığı
+    dönüşümde üçü de 0). Yolda zemin taramadan taramaya 1–4° eğiliyor; eski taramaların zemin noktaları şimdiki
+    zeminin birkaç on cm altına ya da üstüne düşüyor. Düzeltilmedi.
 
 ## PG düzeltmeleri (`pg-duzeltmeleri` dalı)
 
@@ -242,6 +254,7 @@ ayrı kapatılabilir.
 | 7 | Süzgeçte kenar sarması yok (kenarlardan yansıtmalı pay) | `pg_lpf_pad` | `PG_LPF_PAD=32` | 9 |
 | 8 | Bant her karede LiDAR'ın düştüğü alan (LiDAR piksellerini çevreleyen dikdörtgen) | `pg_auto_crop` | `PG_AUTO_CROP=true` | 4 |
 | 9 | ZED'in ölçmediği ama iki LiDAR çizgisi arasında kalan piksellerde PG'nin değeri yayınlanır | `pg_fill_between`, `pg_fill_tau`, `lidar_ring_deg` | `PG_FILL_BETWEEN=false` (seçenek), `PG_FILL_TAU=0.2` | 10 |
+| 10 | LU'nun eski taramalarından, LiDAR'ın şimdiki yerinden görünmeyen noktalar atılır | `pg_visibility`, `pg_visibility_tau`, `lidar_raw_topic` | `PG_VISIBILITY=false` (seçenek), `PG_VISIBILITY_TAU=0.2` | 11 |
 
 9\. düzeltmenin kuralı: ZED'in ölçmediği bir piksel, (1) onu içine alan G × 9 piksellik her pencerede LiDAR
 noktası varsa ve (2) hemen üstündeki ve altındaki LiDAR çizgisi aynı yüzeydeyse (büyük / küçük ≤ 1 +
@@ -250,6 +263,15 @@ görüntünün ortasında 23, kenarlarında 37 piksel (halkalar kenara doğru 1/
 halkanın noktaları görüntüde en çok ~5 piksel aralıklı; 9 piksel bunun yaklaşık iki katı. Gökyüzü gibi üstünde
 LiDAR olmayan yer (1) yüzünden, ön plandaki ağaçla arkadaki ağacın arası (2) yüzünden dolmaz.
 `pg_fill_tau` negatifse yalnız (1) uygulanır. Yalnız `pg_hole_fill=lidar` ile kullanılabilir.
+
+10\. düzeltmenin kuralı: düğüm ham taramayı da (`lidar_raw_topic`, halka alanıyla) dinler; LU bulutunun damgası
+en yeni taramanınki olduğu için ikisi damgayla eşlenir. LU bulutundaki bir nokta, aynı yönde (±0.2°) en yeni
+taramanın hemen altındaki ve hemen üstündeki halkanın ölçtüğü uzaklıkların büyüğünden 1 + `pg_visibility_tau`
+kattan daha uzaktaysa önünde bir yüzey var demektir ve atılır. Halkalardan biri o yönde bir şey ölçmemişse
+(gökyüzü), nokta halkaların üstünde ya da altında kalıyorsa ya da en yeni tarama bulunamazsa nokta tutulur. En
+yeni taramanın kendi noktaları hiç atılmaz. Bilinen sorun 12 yüzünden kontrol yolda da nokta atar: şimdiki
+zeminin altına düşen eski zemin noktaları (atılanlarda medyan 12 cm altta) şimdiki yerden zeminin arkasında
+kalır; üstüne düşenler kalır. Kameranın gördüğü açıda atılan noktaların medyan %79'u zemin yüksekliğinde.
 
 Örnek, yalnız 4. düzeltme kapalı:
 `PG_CROP_TOP=250 PG_CROP_BOTTOM=320 PG_CROP_LEFT=70 PG_CROP_RIGHT=10 ./scripts/citrusfarm_run.sh`
@@ -270,10 +292,12 @@ doğru cevap (ground truth) gerektirmeyen ölçümler:
 | 7 | bandın üst kenarına konan 50 m, 10 adımda alt kenarı 24.7 m yükseltiyor | etkisi yok |
 | 8 | 720p'ye ölçekli sabit bantta bile LiDAR piksellerinin %13.5'i bandın dışında | hepsi bantta |
 | 9 | PG'nin iç sonucu bantta tam dolu, yayında görüntünün %39–53'ü dolu | %20 sınırla %62–66, sınırsız %71–74 (silinenlerin %35–39'u / %53–57'si yayınlanıyor) |
+| 10 | t = 93.4 s sol öndeki ağaçta 15 m'den uzak 513 LiDAR pikseli, hepsi eski taramalardan | 58: kalanlarda en yeni taramanın üst halkası o yönde ağaca çarpmamış ya da nokta halkaların dışında; en yeni taramadan atılan nokta 0 |
 
 Hepsi açıkken LiDAR piksellerinin yayında kendi değerini (5 cm içinde) koruyan payı %5'ten %99.9'a çıkıyor
 (kalan %0.1: ZED'le farkı `zed_vlp_diff_max`'ı aşan, kodun attığı noktalar). Canlı hatta PG kare başına
-medyan 6.3 ms sürüyor, kare düşmüyor; 9. düzeltme açıkken 9.2 ms.
+medyan 6.3 ms sürüyor, kare düşmüyor; 9. düzeltme açıkken 9.2 ms. 10. düzeltme kare başına ~1 ms ekliyor
+(çevrimdışı; canlı hatta henüz denenmedi).
 
 Bu veride derinlik için doğru cevap yok; düzeltmelerin doğruluğa etkisi ancak odometri hatasıyla (APE,
 GPS-RTK referansı) ölçülebilir. Odometri bu dalda henüz ölçülmedi.
