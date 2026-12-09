@@ -296,8 +296,9 @@ doğru cevap (ground truth) gerektirmeyen ölçümler:
 
 Hepsi açıkken LiDAR piksellerinin yayında kendi değerini (5 cm içinde) koruyan payı %5'ten %99.9'a çıkıyor
 (kalan %0.1: ZED'le farkı `zed_vlp_diff_max`'ı aşan, kodun attığı noktalar). Canlı hatta PG kare başına
-medyan 6.3 ms sürüyor, kare düşmüyor; 9. düzeltme açıkken 9.2 ms. 10. düzeltme kare başına ~1 ms ekliyor
-(çevrimdışı; canlı hatta henüz denenmedi).
+medyan 6.3 ms sürüyor, kare düşmüyor; 9. düzeltme açıkken 9.2 ms. 10. düzeltme açıkken canlı hatta (ilk 60 s)
+LiDAR ön işleme süresi medyan 4.1 ms'den 5.5 ms'ye çıkıyor (p95 7.3 → 11.0 ms), kare düşmüyor (588 kare);
+noktaların %5.2'si atılıyor; ham taraması henüz gelmemiş ilk 6 kare kontrolsüz geçiyor.
 
 Bu veride derinlik için doğru cevap yok; düzeltmelerin doğruluğa etkisi ancak odometri hatasıyla (APE,
 GPS-RTK referansı) ölçülebilir. Odometri bu dalda henüz ölçülmedi.
