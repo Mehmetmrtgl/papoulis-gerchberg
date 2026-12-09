@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>sfitc_cpp</name>
+  <version>0.0.1</version>
+  <description>High-performance pointcloud transformer with cumulative buffers (ROS 2 C++).</description>
+
+  <maintainer email="mehmetmrt1999@gmail.com">Mehmetmrtgl</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>sensor_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>message_filters</depend>
+
+  <!-- Eigen is header-only; we still declare it -->
+  <build_depend>eigen</build_depend>
+  <exec_depend>eigen</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

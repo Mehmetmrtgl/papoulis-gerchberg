@@ -1,0 +1,36 @@
+services:
+  sfitc:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sfitc_tez:latest
+    container_name: sfitc_tez
+    init: true
+    # Host kullanıcısıyla çalışır; üretilen dosyalar (build, results) senin sahipliğinde kalır.
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    network_mode: host
+    ipc: host
+    working_dir: /app
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      - DISPLAY=${DISPLAY:-}
+      - HOME=/tmp/home
+      - SHELL=/bin/bash
+      - ROS_LOG_DIR=/app/results/ros_logs
+    volumes:
+      - ..:/app
+      # Kayıtlı veri (salt okunur): SVO + rosbag2. Yolu .env içindeki DATA_DIR belirler.
+      - ${DATA_DIR}:/data:ro
+      # ZED kameranın fabrika kalibrasyonu (SN36119136.conf). SDK SVO'yu açarken bunu ister;
+      # burada durduğu için internet gerekmez.
+      - ../zed_settings:/usr/local/zed/settings
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+    command: bash -c "mkdir -p /tmp/home && sleep infinity"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

@@ -1,0 +1,11 @@
+/**/rgbd_odometry:
+  ros__parameters:
+    Odom/Strategy: '1'
+    Odom/KeyFrameThr: '0.3'
+    Odom/AlignWithGround: 'true'
+    Vis/CorNNDR: '0.7'
+    Vis/MinInliers: '1'
+    Vis/MaxFeatures: '2000'
+    Vis/FeatureType: '2'
+    approx_sync_max_interval: 0.03
+    Rtabmap/DetectionRate: '0'

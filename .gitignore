@@ -1,0 +1,11 @@
+# colcon çıktıları
+ros_ws/build/
+ros_ws/install/
+ros_ws/log/
+# çalıştırma çıktıları
+results/
+logs/
+# makineye özel ayar (docker/.env.example'dan kopyala)
+docker/.env
+__pycache__/
+*.pyc

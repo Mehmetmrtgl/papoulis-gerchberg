@@ -1,0 +1,105 @@
+# Tez pipeline'ı (tmuxp): kayıtlı veri → LU → senkronizasyon → PG → RTAB-Map (ZED-only ve PG-fused)
+# Container içinde:  tmuxp load -d /app/pipeline.yaml   (sonra: tmux attach -t sfitc)
+#
+# Aynı ZED karelerinden iki RTAB-Map görsel odometrisi aynı anda koşuyor:
+#   /rtabmap/zed_only  : ZED stereo derinliği  (tezdeki taban çizgisi)
+#   /rtabmap/pg_fused  : PG ile LiDAR'la iyileştirilmiş derinlik
+# Sonuçlar results/<RUN_NAME>/ altına rosbag2 (mcap) olarak yazılır.
+session_name: sfitc
+start_directory: /app
+environment:
+  RUN_NAME: run
+  LU_HISTORY: "3"     # tezdeki H (kayan pencere boyu)
+  PG_ITER: "10"       # tezdeki I (PG iterasyon sayısı)
+  PG_FILTER: gaussian # gaussian | butterworth | brick_wall
+  PG_NCUTOFF: "0.16"
+  BAG_DURATION: ""    # boş: tüm kayıt (~26 dk). Kısa deneme için örn. 120
+shell_command_before:
+  - . /etc/profile.d/sfitc.sh
+windows:
+  - window_name: altyapi
+    layout: even-vertical
+    panes:
+      - ros2 launch sensor_system tf.launch.py use_sim_time:=true
+      - ros2 launch sensor_system arnav_localization.launch.py use_sim_time:=true
+      - |
+        ros2 run velodyne_pointcloud velodyne_transform_node --ros-args \
+          -r __node:=velodyne_cloud \
+          -r velodyne_packets:=/velodyne_packets \
+          -r velodyne_points:=/velodyne_points \
+          -p model:=VLP16 \
+          -p calibration:=/opt/ros/humble/share/velodyne_pointcloud/params/VLP16db.yaml \
+          -p target_frame:=velodyne \
+          -p fixed_frame:=velodyne \
+          -p use_sim_time:=true
+
+  - window_name: fuzyon
+    layout: even-vertical
+    panes:
+      - sleep 2 && ros2 launch sfitc_cpp lu.launch.py pc_history_size:=$LU_HISTORY
+      - |
+        sleep 4 && ros2 run sensor_system meas_topic_stats --ros-args \
+          -r __node:=synced_republisher \
+          -p use_sim_time:=true \
+          -p wait_timeout_sec:=300.0 \
+          -p topics:="['/velodyne_points','/zed/zed_node/depth/depth_registered','/zed/zed_node/left/color/rect/camera_info','/zed/zed_node/left/color/rect/image','/cumulative_origin_point_cloud','/odometry/filtered']"
+      - |
+        sleep 4 && ros2 run sfitc pg --ros-args \
+          -p use_sim_time:=true \
+          -p zed_depth_topic:=/synced/zed/zed_node/depth/depth_registered \
+          -p zed_camera_info_topic:=/synced/zed/zed_node/left/color/rect/camera_info \
+          -p zed_rgb_topic:=/synced/zed/zed_node/left/color/rect/image \
+          -p vlp_topic:=/synced/cumulative_origin_point_cloud \
+          -p current_threshold:=$PG_ITER \
+          -p filter_type:=$PG_FILTER \
+          -p current_ncutoff:=$PG_NCUTOFF \
+          -p sync_slop:=2.0
+
+  - window_name: rtabmap
+    layout: even-vertical
+    panes:
+      - |
+        mkdir -p results/$RUN_NAME && ros2 launch sensor_system rtabmap.launch.py \
+          args:="--delete_db_on_start --Rtabmap/DetectionRate 0.0 --Rtabmap/LoopThr 0.25 --Vis/MinInliers 8 --Vis/MaxFeatures 4000 --Kp/MaxFeatures 1500 --Mem/STMSize 30 --Reg/Force3DoF false --Grid/3D false --Grid/RayTracing true --Grid/MaxGroundHeight 0.1 --Grid/NormalsSegmentation false" \
+          odom_args:="--Vis/MinInliers 8 --Vis/MaxFeatures 4000 --Vis/CorGuessWinSize 40 --Odom/ResetCountdown 1 --Odom/GuessSmoothingDelay 0.0 --Odom/VisKeyFrameThr 30 --OdomF2M/ValidDepthRatio 0.50 --OdomF2M/MaxSize 4000" \
+          rgb_topic:=/synced/zed/zed_node/left/color/rect/image \
+          depth_topic:=/synced/zed/zed_node/depth/depth_registered \
+          camera_info_topic:=/synced/zed/zed_node/left/color/rect/camera_info \
+          frame_id:=zed_camera_link odom_frame_id:=odom \
+          use_sim_time:=true approx_sync:=true approx_sync_max_interval:=0.05 \
+          wait_imu_to_init:=false topic_queue_size:=50 sync_queue_size:=50 qos:=1 \
+          publish_tf_odom:=false publish_tf_map:=false visual_odometry:=true \
+          rtabmap_viz:=false database_path:=/app/results/$RUN_NAME/zed_only.db \
+          namespace:=/rtabmap/zed_only/
+      - |
+        mkdir -p results/$RUN_NAME && ros2 launch sensor_system rtabmap.launch.py \
+          args:="--delete_db_on_start --Rtabmap/DetectionRate 0.0 --Rtabmap/LoopThr 0.25 --Vis/MinInliers 8 --Vis/MaxFeatures 4000 --Kp/MaxFeatures 1500 --Mem/STMSize 30 --Reg/Force3DoF false --Grid/3D false --Grid/RayTracing true --Grid/MaxGroundHeight 0.1 --Grid/NormalsSegmentation false" \
+          odom_args:="--Vis/MinInliers 8 --Vis/MaxFeatures 4000 --Vis/CorGuessWinSize 40 --Odom/ResetCountdown 1 --Odom/GuessSmoothingDelay 0.0 --Odom/VisKeyFrameThr 30 --OdomF2M/ValidDepthRatio 0.50 --OdomF2M/MaxSize 4000" \
+          rgb_topic:=/synced/zed/zed_node/left/color/rect/image \
+          depth_topic:=/islam/pg_depth \
+          camera_info_topic:=/synced/zed/zed_node/left/color/rect/camera_info \
+          frame_id:=zed_camera_link odom_frame_id:=odom \
+          use_sim_time:=true approx_sync:=true approx_sync_max_interval:=0.05 \
+          wait_imu_to_init:=false topic_queue_size:=50 sync_queue_size:=50 qos:=1 \
+          publish_tf_odom:=false publish_tf_map:=false visual_odometry:=true \
+          rtabmap_viz:=false database_path:=/app/results/$RUN_NAME/pg_fused.db \
+          namespace:=/rtabmap/pg_fused/
+      - ros2 run sensor_system quat_normalizer --ros-args -p use_sim_time:=true -p msg_type:=Odometry -p input:=/rtabmap/zed_only/odom -p output:=/rtabmap/zed_only/odom_norm
+      - ros2 run sensor_system quat_normalizer --ros-args -p use_sim_time:=true -p msg_type:=Odometry -p input:=/rtabmap/pg_fused/odom -p output:=/rtabmap/pg_fused/odom_norm
+      - |
+        sleep 6 && mkdir -p results/$RUN_NAME && ros2 bag record -s mcap -o results/$RUN_NAME/odometry_$(date +%Y%m%d_%H%M%S) \
+          /rtabmap/zed_only/odom_norm /rtabmap/zed_only/mapPath \
+          /rtabmap/pg_fused/odom_norm /rtabmap/pg_fused/mapPath \
+          /odometry/filtered /odometry/gps /rtk/fix /ins/fix
+
+  - window_name: veri
+    panes:
+      - sleep 10 && BAG_DURATION=$BAG_DURATION /app/scripts/replay.sh
+
+  - window_name: izleme
+    layout: even-vertical
+    panes:
+      - sleep 30 && ros2 topic hz /synced/zed/zed_node/left/color/rect/camera_info
+      - sleep 30 && ros2 topic hz /cumulative_origin_point_cloud
+      - sleep 30 && ros2 topic hz /rtabmap/zed_only/odom
+      - sleep 30 && ros2 topic hz /rtabmap/pg_fused/odom
