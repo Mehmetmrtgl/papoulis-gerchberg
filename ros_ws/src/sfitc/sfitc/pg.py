@@ -306,12 +306,14 @@ def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cac
 # ----------------------------
 # Projection (unchanged)
 # ----------------------------
-def cart_pts_to_depth_image(cart_pts, camera_info_msg, image_shape, T_cam_lidar=None):
+def cart_pts_to_depth_image(cart_pts, camera_info_msg, image_shape, T_cam_lidar=None, nearest=False):
     """LiDAR noktalarını kameranın derinlik görüntüsüne düşürür.
 
     T_cam_lidar: (R, t) CuPy dizileri, noktaları kamera optik çerçevesine taşır (p_kamera = R p + t).
     None ise tezdeki gibi yalnız eksenler değiştirilir (Z = x, X = -y, Y = -z): kamera LiDAR'ın
     merkezinde ve ona hizalı varsayılır.
+    nearest: bir piksele birden çok nokta düşerse en yakını tutulur. False ise tezdeki gibi buluttaki
+    ilk nokta (LU bulutunda en eski tarama).
     """
     fx = camera_info_msg.k[0]
     fy = camera_info_msg.k[4]
@@ -341,7 +343,12 @@ def cart_pts_to_depth_image(cart_pts, camera_info_msg, image_shape, T_cam_lidar=
     Z = Z[valid]
 
     flat_idx = v * W + u
-    sorted_idx = cp.argsort(flat_idx)
+    if nearest:
+        # [pg-duzeltmeleri] Aynı piksele düşen noktalardan en yakını kalır (z-tamponu). Önceden
+        # buluttaki ilk nokta, yani en eski tarama kalıyordu; öndeki nesne arkadakinin altında kalabiliyordu.
+        sorted_idx = cp.lexsort(cp.stack((Z, flat_idx.astype(Z.dtype))))
+    else:
+        sorted_idx = cp.argsort(flat_idx)
     flat_idx = flat_idx[sorted_idx]
     Z_sorted = Z[sorted_idx]
 
@@ -439,6 +446,7 @@ class SensorFusionNode(Node):
         self.declare_parameter("pg_hole_fill", "inpaint")  # ZED boşlukları: inpaint (tez) | lidar (en yakın LiDAR)
         # LiDAR'ı kameraya nasıl düşürmeli: none (tez: kamera LiDAR'ın merkezinde) | tf (TF'teki kalibrasyon)
         self.declare_parameter("lidar_extrinsic", "none")
+        self.declare_parameter("lidar_nearest", False)  # pikselde en yakın LiDAR noktası (tez: buluttaki ilk nokta)
 
         # ---- Read params ----
         self.ZED_DEPTH_TOPIC = self.get_parameter("zed_depth_topic").value
@@ -484,6 +492,7 @@ class SensorFusionNode(Node):
         if self.PG_HOLE_FILL not in ("inpaint", "lidar"):
             raise ValueError(f"pg_hole_fill: 'inpaint' ya da 'lidar' olmalı, '{self.PG_HOLE_FILL}' verildi")
         self.LIDAR_EXTRINSIC = str(self.get_parameter("lidar_extrinsic").value)
+        self.LIDAR_NEAREST = bool(self.get_parameter("lidar_nearest").value)
         if self.LIDAR_EXTRINSIC not in ("none", "tf"):
             raise ValueError(f"lidar_extrinsic: 'none' ya da 'tf' olmalı, '{self.LIDAR_EXTRINSIC}' verildi")
 
@@ -691,7 +700,7 @@ class SensorFusionNode(Node):
 
         scatter_start_time = time.time()
         vlp_depth = cart_pts_to_depth_image(vlp_pts, pg_camera_info_msg, (self.ZED_V, self.ZED_H),
-                                            T_cam_lidar=T_cam_lidar)
+                                            T_cam_lidar=T_cam_lidar, nearest=self.LIDAR_NEAREST)
         scatter_time_ms = (time.time() - scatter_start_time) * 1000.0
 
         vlp_preproc_time_ms = (time.time() - vlp_preproc_start_time) * 1000.0
