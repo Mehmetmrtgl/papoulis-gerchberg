@@ -7,7 +7,8 @@
 #   PG_ITER       I, PG yineleme sayısı                                 (10)
 #   PG_FILTER     gaussian | butterworth | brick_wall                  (gaussian)
 #   PG_NCUTOFF    normalize kesim frekansı                              (0.16)
-#   PG_CROP_TOP, PG_CROP_BOTTOM, PG_CROP_LEFT, PG_CROP_RIGHT  kırpma payları, piksel (250 320 70 10)
+#   PG_CROP_TOP, PG_CROP_BOTTOM, PG_CROP_LEFT, PG_CROP_RIGHT  kırpma payları, piksel (167 213 47 7;
+#                 tezin 1080p değerleri 250 320 70 10)
 #   PG_DIFF_MAX   ZED–LiDAR farkı üst sınırı, m                          (50.0)
 #   PG_FINAL_FORCE  true: PG'den çıkarken LiDAR'ı bir kez daha yerine koy (true)
 #   PG_KEEP_LIDAR   true: ZED'in ölçmediği ama LiDAR'ın ölçtüğü pikselleri silme (true)

@@ -14,10 +14,10 @@ environment:
   PG_ITER: "10"         # I: PG yineleme sayısı
   PG_FILTER: gaussian   # gaussian | butterworth | brick_wall
   PG_NCUTOFF: "0.16"
-  PG_CROP_TOP: "250"    # PG'nin kırptığı kenar payları (piksel). Tezdeki değerler 1080p'ye göre.
-  PG_CROP_BOTTOM: "320"
-  PG_CROP_LEFT: "70"
-  PG_CROP_RIGHT: "10"
+  PG_CROP_TOP: "167"    # PG'nin kırptığı kenar payları (piksel). Tezin 1080p değerleri (250 320 70 10)
+  PG_CROP_BOTTOM: "213" # CitrusFarm'ın 720p görüntüsüne ölçeklendi (×2/3); eskileriyle LiDAR'ın yarısı
+  PG_CROP_LEFT: "47"    # bandın dışında kalıyordu.
+  PG_CROP_RIGHT: "7"
   PG_DIFF_MAX: "50.0"   # ZED ile LiDAR arasında izin verilen en büyük fark (m)
   # PG düzeltmeleri (pg-duzeltmeleri dalı). Her biri ayrı kapatılabilir; kapalıyken tezin davranışı.
   PG_FINAL_FORCE: "true"   # PG'den çıkarken LiDAR'ı bir kez daha yerine koy
