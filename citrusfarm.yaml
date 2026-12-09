@@ -27,6 +27,8 @@ environment:
   PG_NEAREST: "true"       # bir piksele birden çok LiDAR noktası düşerse en yakını (tez: buluttaki ilk, en eski)
   PG_LPF_PAD: "32"         # süzgeçten önce kenarlardan yansıtma payı, piksel (0: tez; FFT üst/alt kenarı karıştırır)
   PG_AUTO_CROP: "true"     # bant her karede LiDAR'ın düştüğü alan; PG_CROP_* yalnız LiDAR yoksa kullanılır
+  PG_FILL_BETWEEN: "false" # ZED'in ölçmediği ama iki LiDAR çizgisi arasında kalan yerde PG'nin değerini yayınla
+  PG_FILL_TAU: "0.2"       # ara doldurmada aynı yüzey sınırı (0.2 = %20); -1.0: sınır yok. Ondalıklı yaz.
   BAG_RATE: "0.5"       # oynatma hızı (tezin ROS 1 koşuları 0.5)
   BAG_DURATION: ""      # boş: bütün kayıt (1287 s). Kısa deneme için örn. 200
   CITRUS_BAG: /citrus/01_13B_Jackal
@@ -66,6 +68,8 @@ windows:
           -p lidar_nearest:=$PG_NEAREST \
           -p pg_lpf_pad:=$PG_LPF_PAD \
           -p pg_auto_crop:=$PG_AUTO_CROP \
+          -p pg_fill_between:=$PG_FILL_BETWEEN \
+          -p pg_fill_tau:=$PG_FILL_TAU \
           -p zed_h_angle:=102.0 -p zed_v_angle:=56.0 -p zed_max:=20.0 -p lidar_max:=40.0 \
           -p publish_pc:=false \
           -p sync_slop:=0.1

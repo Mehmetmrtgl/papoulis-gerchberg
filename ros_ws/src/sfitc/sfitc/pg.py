@@ -257,6 +257,84 @@ def lidar_crop(vlp_depth, fallback):
     return int(rows[0]), H - 1 - int(rows[-1]), int(cols[0]), W - 1 - int(cols[-1])
 
 
+FILL_WP = 9   # [pg-duzeltmeleri] ara doldurma penceresinin genişliği (px): bir halkanın noktaları en çok ~5 px aralıklı
+
+
+def ring_window_heights(width, fx, cx, ring_deg=2.0):
+    """[pg-duzeltmeleri] Her sütun için ara doldurma penceresinin yüksekliği (tek sayı, px): LiDAR'ın iki halkası
+    (ring_deg, VLP-16'da 2°) arasının görüntüdeki boyunun 1.25 katı. Bu boy ortada ~18 px, kenarlara doğru
+    1/cos(yatay açı) ile büyür (720p'de sol kenarda ~29 px)."""
+    u = np.arange(width, dtype=np.float64)
+    ring = fx * np.tan(np.radians(ring_deg)) / np.cos(np.arctan(np.abs(u - cx) / fx))
+    g = np.ceil(1.25 * ring).astype(int)
+    return g + (g % 2 == 0)
+
+
+def _running_max_down(a):
+    """Her sütunda yukarıdan aşağı birikimli en büyük (CuPy'de maximum.accumulate yok; log adımlı tarama)."""
+    a = a.copy()
+    k = 1
+    while k < a.shape[0]:
+        a[k:] = cp.maximum(a[k:], a[:-k])
+        k *= 2
+    return a
+
+
+def _running_min_up(a):
+    """Her sütunda aşağıdan yukarı birikimli en küçük."""
+    b = a[::-1].copy()
+    k = 1
+    while k < b.shape[0]:
+        b[k:] = cp.minimum(b[k:], b[:-k])
+        k *= 2
+    return b[::-1]
+
+
+def _row_close(V, k):
+    """Her LiDAR'sız piksele aynı satırda en çok k px ötedeki en yakın LiDAR değerini verir (çizgi boyunca kapama)."""
+    Vh = V.copy()
+    for d in range(1, k + 1):
+        for s in (d, -d):
+            kay = cp.full_like(V, cp.nan)
+            if s > 0:
+                kay[:, s:] = V[:, :-s]
+            else:
+                kay[:, :s] = V[:, -s:]
+            Vh = cp.where(cp.isnan(Vh), kay, Vh)
+    return Vh
+
+
+def between_lidar_mask(zed_raw, vlp, heights, tau, wp=FILL_WP):
+    """[pg-duzeltmeleri] ZED'in ölçmediği ve iki LiDAR çizgisi arasında kalan pikseller (bant içinde, bool).
+    1. Pikseli içine alan heights[sütun] x wp boyutundaki her pencerede LiDAR noktası olmalı (morfolojik kapama).
+       Gökyüzü gibi üstünde LiDAR olmayan yer ve halka arasından büyük boşluk böylece dışarıda kalır.
+    2. Pikselin hemen üstündeki ve altındaki LiDAR çizgisi aynı yüzeyde olmalı: büyük / küçük <= 1 + tau
+       (çizgide noktalar arası önce wp // 2 px kapatılır). tau = inf: yalnız 1. koşul."""
+    L = cp.isfinite(vlp)
+    H, W = vlp.shape
+    closed = cp.zeros((H, W), dtype=bool)
+    for g in np.unique(heights):
+        size = (int(g), wp)
+        grown = cupyx.scipy.ndimage.uniform_filter(L.astype(cp.float32), size=size, mode="constant") > 1e-4
+        shrunk = cupyx.scipy.ndimage.uniform_filter(grown.astype(cp.float32), size=size, mode="constant") > 1 - 1e-4
+        cols = cp.asarray(heights == g)
+        closed[:, cols] = shrunk[:, cols]
+    cand = ~cp.isfinite(zed_raw) & ~L & closed
+    if not np.isfinite(tau):
+        return cand
+    Vh = _row_close(vlp, wp // 2)
+    Lh = cp.isfinite(Vh)
+    rows = cp.arange(H, dtype=cp.int32)[:, None]
+    up = _running_max_down(cp.where(Lh, rows, -1))
+    down = _running_min_up(cp.where(Lh, rows, H))
+    cols = cp.broadcast_to(cp.arange(W)[None, :], (H, W))
+    du = Vh[cp.clip(up, 0, H - 1), cols]
+    dd = Vh[cp.clip(down, 0, H - 1), cols]
+    bracket = (up >= 0) & (down < H) & ((down - up) <= cp.asarray(heights)[None, :])
+    ratio = cp.where(bracket, cp.maximum(du, dd) / cp.minimum(du, dd), cp.inf)
+    return cand & (ratio <= 1 + tau)
+
+
 def zed_preproc(zed_depth_original, zed_max):
     """ZED derinliğinin boşluklarını doldurur (PG'nin başlangıç görüntüsü)."""
     zed_depth = zed_depth_original.copy()
@@ -267,7 +345,8 @@ def zed_preproc(zed_depth_original, zed_max):
 
 def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cache: LPFCache,
                filter_type, ncutoff, butter_order, threshold, logger, final_force=False,
-               keep_lidar=False, hole_fill="inpaint", lpf_pad=0):
+               keep_lidar=False, hole_fill="inpaint", lpf_pad=0, fill_between=False, fill_tau=0.2,
+               fill_heights=None):
     """PG füzyonunun çekirdeği: kırp, ZED'le çelişen LiDAR'ı at, PG, ham ZED'in üstüne yerleştir, ZED'in
     ölçmediği pikselleri sil. synchronized_callback'ten ayrıldı ki çevrimdışı ölçüm aynı kodu çağırsın.
 
@@ -321,6 +400,12 @@ def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cac
     # (görüntüdeki LiDAR piksellerinin ~%13'ü). keep_lidar: LiDAR'lı pikseller silinmez.
     if keep_lidar:
         filled_mask[t: t + h, l: l + w] &= cp.isnan(vlp_depth_cropped)
+    # [pg-duzeltmeleri] fill_between: ZED'in ölçmediği ama iki LiDAR çizgisinin arasında kalan pikseller de silinmez;
+    # orada PG'nin kendi değeri yayınlanır (fill_heights: her görüntü sütununun pencere yüksekliği).
+    if fill_between:
+        between = between_lidar_mask(zed_depth_original[t: t + h, l: l + w], vlp_depth_cropped,
+                                     fill_heights[l: l + w], fill_tau)
+        filled_mask[t: t + h, l: l + w] &= ~between
     pg_depth_img[filled_mask] = cp.nan
 
     return pg_depth_img, zed_depth_cropped, vlp_depth_cropped
@@ -473,6 +558,11 @@ class SensorFusionNode(Node):
         self.declare_parameter("pg_lpf_pad", 0)  # süzgeçten önce kenarlardan yansıtma payı, piksel (0: tez, sarma var)
         # bant her karede LiDAR'ın düştüğü alan olsun (tez: sabit kırpma payları; açıkken paylar yalnız yedek)
         self.declare_parameter("pg_auto_crop", False)
+        # ZED'in ölçmediği ama iki LiDAR çizgisi arasında kalan pikselleri silme, PG'nin değerini yayınla
+        self.declare_parameter("pg_fill_between", False)
+        # aynı yüzey sınırı: üstteki ve alttaki çizgi en çok bu oranda farklı olabilir (0.2 = %20; negatif: sınır yok)
+        self.declare_parameter("pg_fill_tau", 0.2)
+        self.declare_parameter("lidar_ring_deg", 2.0)  # LiDAR'ın iki halkası arası açı (VLP-16: 2°)
 
         # ---- Read params ----
         self.ZED_DEPTH_TOPIC = self.get_parameter("zed_depth_topic").value
@@ -521,6 +611,14 @@ class SensorFusionNode(Node):
         self.LIDAR_NEAREST = bool(self.get_parameter("lidar_nearest").value)
         self.PG_LPF_PAD = int(self.get_parameter("pg_lpf_pad").value)
         self.PG_AUTO_CROP = bool(self.get_parameter("pg_auto_crop").value)
+        self.PG_FILL_BETWEEN = bool(self.get_parameter("pg_fill_between").value)
+        tau = float(self.get_parameter("pg_fill_tau").value)
+        self.PG_FILL_TAU = float("inf") if tau < 0 else tau
+        self.LIDAR_RING_DEG = float(self.get_parameter("lidar_ring_deg").value)
+        self.fill_heights = None   # ilk karede kamera bilgisinden hesaplanır
+        if self.PG_FILL_BETWEEN and self.PG_HOLE_FILL != "lidar":
+            raise ValueError("pg_fill_between yalnız pg_hole_fill=lidar ile kullanılabilir (inpaint ZED'in ölçmediği "
+                             "yeri ~0 m'den başlatıyor; bu değerler yayınlanmamalı)")
         if self.LIDAR_EXTRINSIC not in ("none", "tf"):
             raise ValueError(f"lidar_extrinsic: 'none' ya da 'tf' olmalı, '{self.LIDAR_EXTRINSIC}' verildi")
 
@@ -781,6 +879,12 @@ class SensorFusionNode(Node):
 
         t, b = self.MORTAL_ROWS_TOP, self.MORTAL_ROWS_BOTTOM
         l, r = self.MORTAL_COLUMNS_LEFT, self.MORTAL_COLUMNS_RIGHT
+        if self.PG_FILL_BETWEEN and self.fill_heights is None:
+            k = pg_camera_info_msg.k
+            self.fill_heights = ring_window_heights(self.ZED_H, float(k[0]), float(k[2]), self.LIDAR_RING_DEG)
+            self.get_logger().info(
+                f"Ara doldurma: pencere {self.fill_heights.min()}-{self.fill_heights.max()} x {FILL_WP} px, "
+                f"sınır {'yok' if np.isinf(self.PG_FILL_TAU) else f'%{100 * self.PG_FILL_TAU:.0f}'}")
         if self.PG_AUTO_CROP:
             # [pg-duzeltmeleri] Kamera ile LiDAR aynı noktada olmadığı (paralaks) ve LU eski taramaları
             # biriktirdiği için LiDAR'ın görüntüdeki alanı kareden kareye değişiyor; sabit bant onu kesiyordu.
@@ -802,6 +906,9 @@ class SensorFusionNode(Node):
             keep_lidar=self.PG_KEEP_LIDAR,
             hole_fill=self.PG_HOLE_FILL,
             lpf_pad=self.PG_LPF_PAD,
+            fill_between=self.PG_FILL_BETWEEN,
+            fill_tau=self.PG_FILL_TAU,
+            fill_heights=self.fill_heights,
         )
 
         zed_depth = cp.pad(
