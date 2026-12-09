@@ -178,7 +178,8 @@ class LPFCache:
         return cp.real(img_filtered)
 
 
-def pg(zed_depth, vlp_depth, lpf_cache: LPFCache, filter_type, ncutoff, butter_order, threshold, logger):
+def pg(zed_depth, vlp_depth, lpf_cache: LPFCache, filter_type, ncutoff, butter_order, threshold, logger,
+       final_force=False):
     mask = ~cp.isnan(vlp_depth)
     filtered = zed_depth
 
@@ -186,6 +187,11 @@ def pg(zed_depth, vlp_depth, lpf_cache: LPFCache, filter_type, ncutoff, butter_o
         filtered[mask] = vlp_depth[mask]
         filtered = lpf_cache.lpf(filtered, filter_type, ncutoff, butter_order, logger)
         threshold -= 1
+
+    # [pg-duzeltmeleri] Döngü süzgeçle bitiyor; LiDAR pikselleri süzülmüş (komşularla ortalanmış)
+    # değerle kalıyordu. final_force: çıkmadan önce LiDAR bir kez daha yerine konur.
+    if final_force:
+        filtered[mask] = vlp_depth[mask]
 
     return filtered
 
@@ -218,7 +224,7 @@ def zed_preproc(zed_depth_original, zed_max):
 
 
 def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cache: LPFCache,
-               filter_type, ncutoff, butter_order, threshold, logger):
+               filter_type, ncutoff, butter_order, threshold, logger, final_force=False):
     """PG füzyonunun çekirdeği: kırp, ZED'le çelişen LiDAR'ı at, PG, ham ZED'in üstüne yerleştir, ZED'in
     ölçmediği pikselleri sil. synchronized_callback'ten ayrıldı ki çevrimdışı ölçüm aynı kodu çağırsın.
 
@@ -242,6 +248,7 @@ def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cac
         int(butter_order),
         int(threshold),
         logger,
+        final_force=final_force,
     )
 
     h, w = pg_depth_cropped.shape
@@ -371,6 +378,9 @@ class SensorFusionNode(Node):
         # fark olabiliyor. Varsayılan orijinal değerde bırakıldı, pipeline 0.1 veriyor.
         self.declare_parameter("sync_slop", 0.01)
 
+        # ---- [pg-duzeltmeleri] Düzeltmeler (varsayılanlar tezin davranışı) ----
+        self.declare_parameter("pg_final_force", False)  # PG'den çıkarken LiDAR'ı bir kez daha yerine koy
+
         # ---- Read params ----
         self.ZED_DEPTH_TOPIC = self.get_parameter("zed_depth_topic").value
         self.ZED_CAMERA_INFO_TOPIC = self.get_parameter("zed_camera_info_topic").value
@@ -408,6 +418,8 @@ class SensorFusionNode(Node):
         self.SYNTHETIC_DATA = bool(self.get_parameter("synthetic_data").value)
         self.PUBLISH_PC = bool(self.get_parameter("publish_pc").value)
         self.PUBLISH_AUX = bool(self.get_parameter("publish_aux").value)
+
+        self.PG_FINAL_FORCE = bool(self.get_parameter("pg_final_force").value)
 
         # ---- Runtime state ----
         self.bridge = CvBridge()
@@ -646,6 +658,7 @@ class SensorFusionNode(Node):
             int(self.BUTTERWORTH_ORDER),
             int(self.CURRENT_THRESHOLD),
             self.get_logger(),
+            final_force=self.PG_FINAL_FORCE,
         )
 
         zed_depth = cp.pad(

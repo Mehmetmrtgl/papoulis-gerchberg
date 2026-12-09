@@ -19,6 +19,8 @@ environment:
   PG_CROP_LEFT: "70"
   PG_CROP_RIGHT: "10"
   PG_DIFF_MAX: "50.0"   # ZED ile LiDAR arasında izin verilen en büyük fark (m)
+  # PG düzeltmeleri (pg-duzeltmeleri dalı). Her biri ayrı kapatılabilir; kapalıyken tezin davranışı.
+  PG_FINAL_FORCE: "true"   # PG'den çıkarken LiDAR'ı bir kez daha yerine koy
   BAG_RATE: "0.5"       # oynatma hızı (tezin ROS 1 koşuları 0.5)
   BAG_DURATION: ""      # boş: bütün kayıt (1287 s). Kısa deneme için örn. 200
   CITRUS_BAG: /citrus/01_13B_Jackal
@@ -51,6 +53,7 @@ windows:
           -p mortal_columns_left:=$PG_CROP_LEFT \
           -p mortal_columns_right:=$PG_CROP_RIGHT \
           -p zed_vlp_diff_max:=$PG_DIFF_MAX \
+          -p pg_final_force:=$PG_FINAL_FORCE \
           -p zed_h_angle:=102.0 -p zed_v_angle:=56.0 -p zed_max:=20.0 -p lidar_max:=40.0 \
           -p publish_pc:=false \
           -p sync_slop:=0.1
