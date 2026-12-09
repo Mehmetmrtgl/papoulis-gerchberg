@@ -127,8 +127,7 @@ private:
   size_t max_points_per_scan_{0};   // determined from first cloud size
   size_t ring_idx_{0};              // where to write next scan (0..H-1)
 
-  std::vector<float> ring_transformed_; // size = H * P * 3
-  std::vector<float> ring_origin_;      // size = H * P * 3
+  std::vector<float> ring_transformed_; // size = H * P * 3  (dünya çerçevesinde: R_i x + p_i)
   std::vector<uint32_t> ring_counts_;   // valid points per scan
 
   std::vector<float> out_cumulative_;   // size = H * P * 3
@@ -140,7 +139,6 @@ private:
     const size_t P = max_points_per_scan_;
 
     ring_transformed_.assign(H * P * 3, 0.0f);
-    ring_origin_.assign(H * P * 3, 0.0f);
     ring_counts_.assign(H, 0);
 
     out_cumulative_.assign(H * P * 3, 0.0f);
@@ -209,7 +207,6 @@ private:
     const size_t base = ring_idx_ * P * 3;
 
     float *dstT = ring_transformed_.data() + base;
-    float *dstO = ring_origin_.data() + base;
 
     const uint8_t *data = pc->data.data();
     size_t count = 0;
@@ -230,11 +227,6 @@ private:
       dstT[count*3 + 1] = v.y();
       dstT[count*3 + 2] = v.z();
 
-      Eigen::Vector3f o = v - t;
-      dstO[count*3 + 0] = o.x();
-      dstO[count*3 + 1] = o.y();
-      dstO[count*3 + 2] = o.z();
-
       ++count;
     }
 
@@ -253,17 +245,31 @@ private:
     size_t total = 0;
     size_t write = 0;
 
+    // Hareket telafisi: penceredeki her tarama en yeni taramanın (bu taramanın) çerçevesine taşınır.
+    // i. tarama dünyada y = R_i x + p_i olarak saklı (ring_transformed_). En yeni taramanın pozu (R_n, p_n)
+    // ile:  z = R_n^T (y - p_n) = R_n^T (R_i x + p_i - p_n).
+    // En yeni taramanın kendisi için z = x (ham tarama); eskiler robotun o andan beri yaptığı hareket kadar
+    // geri kaydırılır. (Önceki hâli z = R_i x idi: konum hiç kullanılmıyor, yön mutlak olarak uygulanıyordu.)
+    // LiDAR'ın base_link'e göre kayıklığı b (~4 cm yatay) yok sayılıyor; hatası ~|b|·(dönüş açısı).
+    const Eigen::Matrix3f Rn_T = R.transpose();
+
     // We publish in chronological ring order: oldest -> newest
     for (int k = 0; k < pc_history_size_; ++k) {
       const size_t idx = (ring_idx_ + static_cast<size_t>(k)) % static_cast<size_t>(pc_history_size_);
       const uint32_t c = ring_counts_[idx];
       const float *srcT = ring_transformed_.data() + idx * P * 3;
-      const float *srcO = ring_origin_.data() + idx * P * 3;
 
       if (c == 0) continue;
 
       std::memcpy(out_cumulative_.data() + write*3, srcT, static_cast<size_t>(c) * 12);
-      std::memcpy(out_cum_origin_.data() + write*3, srcO, static_cast<size_t>(c) * 12);
+      float *dstZ = out_cum_origin_.data() + write*3;
+      for (uint32_t j = 0; j < c; ++j) {
+        const Eigen::Vector3f y(srcT[j*3 + 0], srcT[j*3 + 1], srcT[j*3 + 2]);
+        const Eigen::Vector3f zv = Rn_T * (y - t);
+        dstZ[j*3 + 0] = zv.x();
+        dstZ[j*3 + 1] = zv.y();
+        dstZ[j*3 + 2] = zv.z();
+      }
 
       write += c;
       total += c;

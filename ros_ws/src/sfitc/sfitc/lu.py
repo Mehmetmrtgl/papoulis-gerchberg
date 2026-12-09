@@ -202,7 +202,6 @@ class PointCloudTransformer(Node):
 
         # -------------------- Cumulative windows --------------------
         self.cumulative_points = deque(maxlen=self.pc_history_size)
-        self.cumulative_origin_points = deque(maxlen=self.pc_history_size)
 
         # -------------------- Threading / queue --------------------
         self._lock = threading.Lock()
@@ -463,18 +462,21 @@ class PointCloudTransformer(Node):
             cum_create_ms = (time.perf_counter() - t4b) * 1000.0
         cum_cloud_ms = (time.perf_counter() - t4) * 1000.0
 
-        # Step 5: translate to origin
+        # Step 5: (artık ayrı bir adım yok; telafi 6. adımda pencerenin tamamına uygulanıyor)
         t5 = time.perf_counter()
-        translated_to_origin = transformed_points - t
         translate_ms = (time.perf_counter() - t5) * 1000.0
 
-        # Step 6: cumulative origin aligned (bounded history)
+        # Step 6: hareket telafisi. Penceredeki her tarama en yeni taramanın (bu taramanın) çerçevesine taşınır.
+        # cumulative_points dünyada y = R_i x + p_i tutuyor. En yeni pozla (R_n = R, p_n = t):
+        #   z = R_n^T (y - p_n) = R_n^T (R_i x + p_i - p_n)      (satır vektörüyle: z = (y - p_n) @ R_n)
+        # En yeni tarama için z = x (ham tarama); eskiler robotun o andan beri yaptığı hareket kadar geri kaydırılır.
+        # (Önceki hâli z = R_i x idi: konum hiç kullanılmıyor, yön mutlak olarak uygulanıyordu.)
+        # LiDAR'ın base_link'e göre kayıklığı b (~4 cm yatay) yok sayılıyor; hatası ~|b|·(dönüş açısı).
         t6 = time.perf_counter()
         cum_origin_ms = 0.0
         cum_origin_create_ms = 0.0
         if do_cum:
-            self.cumulative_origin_points.append(translated_to_origin)
-            points_cum_origin = np.vstack(self.cumulative_origin_points) if len(self.cumulative_origin_points) > 0 else translated_to_origin
+            points_cum_origin = ((points_cum - t) @ R).astype(np.float32, copy=False)
 
             t6b = time.perf_counter()
             cum_origin_msg = create_cloud_from_np(pc_msg.header, pc_msg.fields, points_cum_origin)
