@@ -130,6 +130,7 @@ RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 
 | `PG_CROP_TOP/BOTTOM/LEFT/RIGHT` | PG'nin kırptığı kenar payları (piksel); tezin 1080p değerleri 250, 320, 70, 10. `PG_AUTO_CROP` açıkken yalnız LiDAR'sız karede kullanılır | 167, 213, 47, 7 |
 | `PG_DIFF_MAX` | ZED ile LiDAR arasında izin verilen en büyük fark (m) | 50 |
 | `PG_FINAL_FORCE`, `PG_KEEP_LIDAR`, `PG_HOLE_FILL`, `PG_EXTRINSIC`, `PG_NEAREST`, `PG_LPF_PAD`, `PG_AUTO_CROP` | PG düzeltmeleri, [aşağıda](#pg-düzeltmeleri-pg-duzeltmeleri-dalı) | hepsi açık |
+| `PG_FILL_BETWEEN`, `PG_FILL_TAU` | iki LiDAR çizgisi arasını doldurma (9. düzeltme) ve aynı yüzey sınırı (0.2 = %20; -1.0 = sınır yok; ondalıklı yaz) | `false`, `0.2` |
 | `BAG_RATE` | oynatma hızı | 0.5 |
 | `BAG_DURATION` | yalnız ilk N saniye | bütün kayıt |
 | `BEKLE` | `1`: betik hat bitene kadar bekler (art arda koşular için) | 0 |
@@ -217,6 +218,10 @@ Algoritma değiştirilmedi. Değişiklikler hattın uçtan uca çalışması iç
 9. **Süzgeç kenarları birbirine sarıyor.** Süzgeç FFT ile uygulanıyor; FFT görüntüyü dönemli saydığı için
    bandın üst kenarı alt kenarla, sol kenarı sağ kenarla karışıyor. **`pg-duzeltmeleri` dalında düzeltildi**
    (`pg_lpf_pad`).
+10. **LiDAR çizgilerinin arası yayında boş kalıyor.** PG'nin kendi sonucu bantta tam dolu, ama yayından önce ham
+    ZED'in ölçmediği her piksel siliniyor (7. düzeltme yalnız LiDAR piksellerinin kendisini koruyor). Yayında
+    bantta boş kalan piksellerin hepsi ZED'in ölçmediği yer; yaklaşık yarısı iki LiDAR çizgisinin arasında.
+    **`pg-duzeltmeleri` dalında seçenek olarak eklendi** (`pg_fill_between`, varsayılan kapalı; ölçülüyor).
 
 ## PG düzeltmeleri (`pg-duzeltmeleri` dalı)
 
@@ -236,6 +241,15 @@ ayrı kapatılabilir.
 | 6 | Bir piksele düşen LiDAR noktalarından en yakını kalır | `lidar_nearest` | `PG_NEAREST=true` | 3 |
 | 7 | Süzgeçte kenar sarması yok (kenarlardan yansıtmalı pay) | `pg_lpf_pad` | `PG_LPF_PAD=32` | 9 |
 | 8 | Bant her karede LiDAR'ın düştüğü alan (LiDAR piksellerini çevreleyen dikdörtgen) | `pg_auto_crop` | `PG_AUTO_CROP=true` | 4 |
+| 9 | ZED'in ölçmediği ama iki LiDAR çizgisi arasında kalan piksellerde PG'nin değeri yayınlanır | `pg_fill_between`, `pg_fill_tau`, `lidar_ring_deg` | `PG_FILL_BETWEEN=false` (seçenek), `PG_FILL_TAU=0.2` | 10 |
+
+9\. düzeltmenin kuralı: ZED'in ölçmediği bir piksel, (1) onu içine alan G × 9 piksellik her pencerede LiDAR
+noktası varsa ve (2) hemen üstündeki ve altındaki LiDAR çizgisi aynı yüzeydeyse (büyük / küçük ≤ 1 +
+`pg_fill_tau`) yayınlanır. G, LiDAR'ın iki halkası arasının (VLP-16'da 2°) görüntüdeki boyunun 1.25 katı:
+görüntünün ortasında 23, kenarlarında 37 piksel (halkalar kenara doğru 1/cos(yatay açı) ile açılıyor). Bir
+halkanın noktaları görüntüde en çok ~5 piksel aralıklı; 9 piksel bunun yaklaşık iki katı. Gökyüzü gibi üstünde
+LiDAR olmayan yer (1) yüzünden, ön plandaki ağaçla arkadaki ağacın arası (2) yüzünden dolmaz.
+`pg_fill_tau` negatifse yalnız (1) uygulanır. Yalnız `pg_hole_fill=lidar` ile kullanılabilir.
 
 Örnek, yalnız 4. düzeltme kapalı:
 `PG_CROP_TOP=250 PG_CROP_BOTTOM=320 PG_CROP_LEFT=70 PG_CROP_RIGHT=10 ./scripts/citrusfarm_run.sh`
@@ -255,10 +269,11 @@ doğru cevap (ground truth) gerektirmeyen ölçümler:
 | 6 | piksellerin %1–6'sında en eski nokta kalıyor, en yakından 0.5 m'den fazla farklı | en yakın nokta kalıyor |
 | 7 | bandın üst kenarına konan 50 m, 10 adımda alt kenarı 24.7 m yükseltiyor | etkisi yok |
 | 8 | 720p'ye ölçekli sabit bantta bile LiDAR piksellerinin %13.5'i bandın dışında | hepsi bantta |
+| 9 | PG'nin iç sonucu bantta tam dolu, yayında görüntünün %39–53'ü dolu | %20 sınırla %62–66, sınırsız %71–74 (silinenlerin %35–39'u / %53–57'si yayınlanıyor) |
 
 Hepsi açıkken LiDAR piksellerinin yayında kendi değerini (5 cm içinde) koruyan payı %5'ten %99.9'a çıkıyor
 (kalan %0.1: ZED'le farkı `zed_vlp_diff_max`'ı aşan, kodun attığı noktalar). Canlı hatta PG kare başına
-medyan 6.3 ms sürüyor, kare düşmüyor.
+medyan 6.3 ms sürüyor, kare düşmüyor; 9. düzeltme açıkken 9.2 ms.
 
 Bu veride derinlik için doğru cevap yok; düzeltmelerin doğruluğa etkisi ancak odometri hatasıyla (APE,
 GPS-RTK referansı) ölçülebilir. Odometri bu dalda henüz ölçülmedi.
