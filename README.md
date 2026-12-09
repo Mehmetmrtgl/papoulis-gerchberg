@@ -154,14 +154,14 @@ derinliğiyle. Renkli görüntü, kalibrasyon ve IMU iki kolda da aynıdır.
 **LU'yu denetlemek:** `./scripts/lu_kontrol.sh` LU'yu kaydın 40–75. saniyeleriyle (robotun ilk 180°
 dönüşü) tek başına çalıştırır ve çıktısının her parçasını ham taramayla karşılaştırır. Her parça için üç
 adaydan hangisine uyduğunu yazar: ham tarama (`x`, tezin ROS 1 kodu), aracın mutlak yönü kadar döndürülmüş
-(`R_i x`, bu dalın kodu) ya da odometriyle en yeni taramanın çerçevesine taşınmış
-(`R_nᵀ (R_i x + p_i − p_n)`, `lu-hareket-telafisi` dalı). `LU=py` ile `sfitc/lu.py`'yi denetler.
+(`R_i x`, `citrusfarm` dalının kodu) ya da odometriyle en yeni taramanın çerçevesine taşınmış
+(`R_nᵀ (R_i x + p_i − p_n)`, bu dal). `LU=py` ile `sfitc/lu.py`'yi denetler.
 
 ### Tezin ROS 1 hattından farkları
 
 | Konu | ROS 1 (tez) | Bu hat | Etkisi |
 |---|---|---|---|
-| LU | `lu.py`, döndürme yok (R = I) | `lu.cpp`, her taramayı odometrinin mutlak yönüyle döndürür | robot döndükçe LiDAR kameraya göre yanlış yere düşer (bilinen sorun 1) |
+| LU | `lu.py`, döndürme yok (R = I): taramalar ham hâlde üst üste | `lu.cpp`, taramalar odometriyle en yeni taramanın çerçevesine taşınır (bu dal) | eski taramalar robotun hareketi kadar düzeltilir |
 | PG çıktısının zaman damgası | yayın anı (girdiden 0.1–0.5 s sonra) | girdi ZED karesinin damgası | PG kolunun odometrisi referansla doğru zamanda eşleşir |
 | PG kolunun renkli görüntüsü | `/islam/pg_rgb` | ZED'in kendi görüntüsü (aynı kare) | yok; damga farkını önlemek için |
 | Kollar | ayrı koşularda | aynı koşuda yan yana | iki kol aynı oynatmayı görür |
@@ -187,7 +187,8 @@ Algoritma değiştirilmedi. Değişiklikler hattın uçtan uca çalışması iç
    çıkarıyor; eski taramalar en yeni taramanın yerine taşınmıyor. Üstüne her taramayı robotun başlangıca
    göre mutlak yönü kadar döndürüyor: PG'ye giden bulut z = R_i x. Doğrusu: z = R_nᵀ (R_i x + p_i − p_n).
    CitrusFarm'da robot −160° yöndeyken en yeni tarama bile gerçek yerinden ortalama ~6 m kayık
-   (`scripts/lu_kontrol.sh`). Düzeltmesi `lu-hareket-telafisi` dalında.
+   (`scripts/lu_kontrol.sh`). **Bu dalda (`lu-hareket-telafisi`) düzeltildi:** `lu.cpp` ve `lu.py` artık
+   z = R_nᵀ (R_i x + p_i − p_n) yayınlıyor; `lu_kontrol.sh` ikisinde de bütün parçaları 0.000 m farkla doğruluyor.
 2. **Boşluk doldurma 0 ile dolduruyor.** `pg.py` `inpaint_depth_cupy_nanaware` boşlukları 0 yaptıktan sonra
    geçerliliği hesaplıyor; büyük boşluklar 0 m kalıyor, `zed_max` satırı hiç çalışmıyor.
 3. **Piksel çakışmasında en eski nokta kalıyor.** `cart_pts_to_depth_image` (değişken adı `Z_min`) en yakın
