@@ -24,6 +24,9 @@ services:
       - ROS_LOG_DIR=/app/results/ros_logs
       # Büyük mesajlar (görüntü, LiDAR) için paylaşımlı bellek ayarı; açıklaması dosyada.
       - FASTRTPS_DEFAULT_PROFILES_FILE=/app/docker/fastdds.xml
+      # PG'nin GPU çekirdekleri ilk karede derlenir (~4 s). Önbellek kalıcı klasörde: container yeniden
+      # yaratılsa da tekrar derlenmez.
+      - CUPY_CACHE_DIR=/app/results/.cupy_cache
     volumes:
       - ..:/app
       # Kayıtlı veri (salt okunur). Yolları .env belirler.

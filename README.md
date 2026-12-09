@@ -151,6 +151,12 @@ Her kol için bir satır yazar ve `results/<RUN_NAME>/degerlendirme/` altına y�
 İki kol aynı oynatmadan beslenir: `/rtabmap/zed/odom` yalnız ZED derinliğiyle, `/rtabmap/pg/odom` PG
 derinliğiyle. Renkli görüntü, kalibrasyon ve IMU iki kolda da aynıdır.
 
+**LU'yu denetlemek:** `./scripts/lu_kontrol.sh` LU'yu kaydın 40–75. saniyeleriyle (robotun ilk 180°
+dönüşü) tek başına çalıştırır ve çıktısının her parçasını ham taramayla karşılaştırır. Her parça için üç
+adaydan hangisine uyduğunu yazar: ham tarama (`x`, tezin ROS 1 kodu), aracın mutlak yönü kadar döndürülmüş
+(`R_i x`, bu dalın kodu) ya da odometriyle en yeni taramanın çerçevesine taşınmış
+(`R_nᵀ (R_i x + p_i − p_n)`, `lu-hareket-telafisi` dalı). `LU=py` ile `sfitc/lu.py`'yi denetler.
+
 ### Tezin ROS 1 hattından farkları
 
 | Konu | ROS 1 (tez) | Bu hat | Etkisi |
@@ -175,16 +181,22 @@ Algoritma değiştirilmedi. Değişiklikler hattın uçtan uca çalışması iç
 | `sensor_system/config/ekf.yaml` | `debug: false` | `true` iken EKF her adımı dosyaya yazıyordu (bütün kayıtta GB'larca) |
 | `pipeline.yaml` | ZED bag yerine SVO'dan oynatma; RTAB-Map `qos:=1`, `approx_sync_max_interval` 0.4 → 0.05 | 1080p görüntüler BEST_EFFORT'ta düşüyordu; damgalar artık birebir eşleşiyor |
 
-## Bilinen sorunlar (veriyle doğrulandı, henüz düzeltilmedi)
+## Bilinen sorunlar (veriyle doğrulandı)
 
 1. **LU odometriyi kullanmıyor.** `lu.py` ve `lu.cpp` her taramaya kendi konumunu ekleyip aynı konumu geri
    çıkarıyor; eski taramalar en yeni taramanın yerine taşınmıyor. Üstüne her taramayı robotun başlangıca
-   göre mutlak yönü kadar döndürüyor. Doğrusu: z = R_nᵀ (R_i x + p_i − p_n).
+   göre mutlak yönü kadar döndürüyor: PG'ye giden bulut z = R_i x. Doğrusu: z = R_nᵀ (R_i x + p_i − p_n).
+   CitrusFarm'da robot −160° yöndeyken en yeni tarama bile gerçek yerinden ortalama ~6 m kayık
+   (`scripts/lu_kontrol.sh`). Düzeltmesi `lu-hareket-telafisi` dalında.
 2. **Boşluk doldurma 0 ile dolduruyor.** `pg.py` `inpaint_depth_cupy_nanaware` boşlukları 0 yaptıktan sonra
    geçerliliği hesaplıyor; büyük boşluklar 0 m kalıyor, `zed_max` satırı hiç çalışmıyor.
 3. **Piksel çakışmasında en eski nokta kalıyor.** `cart_pts_to_depth_image` (değişken adı `Z_min`) en yakın
    noktayı değil buluttaki ilk noktayı, yani en eski taramayı tutuyor.
 4. **Kırpma payları 1080p'ye göre.** 720p görüntüde (ör. CitrusFarm) LiDAR'ın yarısı kırpma dışında kalıyor.
+5. **`lu.cpp` büyük taramaların sonunu atıyor.** Tarama başına tampon boyu (P) ilk gelen taramanın nokta
+   sayısıyla sabitleniyor; sonraki taramaların P'den fazla noktası atılıyor. CitrusFarm'ın ilk taraması
+   21022 nokta, sonrakiler ~25000: tam koşuda her taramanın ortalama %16'sı atılıyor, bunların ~%30'u
+   kameranın gördüğü açıda. (`lu.py`'de bu sorun yok.)
 
 ## Çalışma düzeni
 
