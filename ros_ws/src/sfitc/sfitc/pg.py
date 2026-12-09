@@ -209,6 +209,53 @@ def inpaint_depth_cupy_nanaware(cu_img, iterations=5):
     return filled
 
 
+def zed_preproc(zed_depth_original, zed_max):
+    """ZED derinliğinin boşluklarını doldurur (PG'nin başlangıç görüntüsü)."""
+    zed_depth = zed_depth_original.copy()
+    zed_depth = inpaint_depth_cupy_nanaware(zed_depth)
+    zed_depth[~cp.isfinite(zed_depth)] = zed_max
+    return zed_depth
+
+
+def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cache: LPFCache,
+               filter_type, ncutoff, butter_order, threshold, logger):
+    """PG füzyonunun çekirdeği: kırp, ZED'le çelişen LiDAR'ı at, PG, ham ZED'in üstüne yerleştir, ZED'in
+    ölçmediği pikselleri sil. synchronized_callback'ten ayrıldı ki çevrimdışı ölçüm aynı kodu çağırsın.
+
+    zed_depth_original: ham ZED derinliği; zed_depth: zed_preproc çıktısı; vlp_depth: LiDAR'ın derinlik
+    görüntüsü; crop: (üst, alt, sol, sağ) kırpma payları.
+    Dönüş: (yayınlanacak derinlik, kırpılmış ZED, kırpılmış LiDAR).
+    """
+    t, b, l, r = crop
+
+    zed_depth_cropped = zed_depth[t:-b, l:-r].copy()
+    vlp_depth_cropped = vlp_depth[t:-b, l:-r].copy()
+
+    vlp_depth_cropped[cp.abs(zed_depth_cropped - vlp_depth_cropped) > diff_max] = cp.nan
+
+    pg_depth_cropped = pg(
+        zed_depth_cropped.copy(),
+        vlp_depth_cropped.copy(),
+        lpf_cache,
+        filter_type,
+        float(ncutoff),
+        int(butter_order),
+        int(threshold),
+        logger,
+    )
+
+    h, w = pg_depth_cropped.shape
+    pg_depth_img = zed_depth_original.copy()
+    region = pg_depth_img[t: t + h, l: l + w]
+    pg_depth_img[t: t + h, l: l + w] = cp.where(cp.isnan(pg_depth_cropped), region, pg_depth_cropped)
+
+    # remove filled pixels
+    filled_mask = cp.isnan(zed_depth_original) | cp.isinf(zed_depth_original)
+    pg_depth_img[filled_mask] = cp.nan
+
+    return pg_depth_img, zed_depth_cropped, vlp_depth_cropped
+
+
 # ----------------------------
 # Projection (unchanged)
 # ----------------------------
@@ -577,13 +624,7 @@ class SensorFusionNode(Node):
             x -= 2
             zed_depth_original = x
 
-        mask_nan_zed = cp.isnan(zed_depth_original)
-        mask_inf_zed = cp.isinf(zed_depth_original)
-        filled_mask = mask_nan_zed | mask_inf_zed
-
-        zed_depth = zed_depth_original.copy()
-        zed_depth = inpaint_depth_cupy_nanaware(zed_depth)
-        zed_depth[~cp.isfinite(zed_depth)] = self.ZED_MAX
+        zed_depth = zed_preproc(zed_depth_original, self.ZED_MAX)
 
         zed_preproc_time_ms = (time.time() - zed_preproc_start_time) * 1000.0
 
@@ -593,15 +634,12 @@ class SensorFusionNode(Node):
         t, b = self.MORTAL_ROWS_TOP, self.MORTAL_ROWS_BOTTOM
         l, r = self.MORTAL_COLUMNS_LEFT, self.MORTAL_COLUMNS_RIGHT
 
-        zed_depth_cropped = zed_depth[t:-b, l:-r].copy()
-        vlp_depth_cropped = vlp_depth[t:-b, l:-r].copy()
-
-        vlp_depth_cropped[cp.abs(zed_depth_cropped - vlp_depth_cropped) > self.ZED_VLP_DIFF_MAX] = cp.nan
-
-        # PG (your ROS1 currently bypassed PG by copying vlp_depth; keep same behavior)
-        pg_depth_cropped = pg(
-            zed_depth_cropped.copy(),
-            vlp_depth_cropped.copy(),
+        pg_depth_img, zed_depth_cropped, vlp_depth_cropped = fuse_depth(
+            zed_depth_original,
+            zed_depth,
+            vlp_depth,
+            (t, b, l, r),
+            self.ZED_VLP_DIFF_MAX,
             self.lpf_cache,
             self.FILTER_TYPE,
             float(self.CURRENT_NCUTOFF),
@@ -609,7 +647,6 @@ class SensorFusionNode(Node):
             int(self.CURRENT_THRESHOLD),
             self.get_logger(),
         )
-        # pg_depth_cropped = vlp_depth_cropped.copy()
 
         zed_depth = cp.pad(
             zed_depth_cropped,
@@ -623,14 +660,6 @@ class SensorFusionNode(Node):
             mode="constant",
             constant_values=cp.nan,
         )
-
-        h, w = pg_depth_cropped.shape
-        pg_depth_img = zed_depth_original.copy()
-        region = pg_depth_img[t: t + h, l: l + w]
-        pg_depth_img[t: t + h, l: l + w] = cp.where(cp.isnan(pg_depth_cropped), region, pg_depth_cropped)
-
-        # remove filled pixels
-        pg_depth_img[filled_mask] = cp.nan
 
         fusion_time_ms = (time.time() - fusion_start_time) * 1000.0
 
