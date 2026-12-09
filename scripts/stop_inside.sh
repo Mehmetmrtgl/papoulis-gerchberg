@@ -2,7 +2,7 @@
 # Container içinde çalışır (stop.sh çağırır). Ayrı dosyada olması, pkill -f desenlerinin
 # bu betiğin kendi komut satırıyla eşleşmesini önler.
 set -u
-PATTERN='ros2 launch|ros2 run|ros2 bag|component_container|rtabmap|rgbd_odometry|velodyne_transform|ekf_node|navsat_transform|static_transform_publisher|robot_state_publisher|/lib/sfitc|/lib/sensor_system|/scripts/replay.sh'
+PATTERN='ros2 launch|ros2 run|ros2 bag|component_container|rtabmap|rgbd_odometry|velodyne_transform|ekf_node|navsat_transform|static_transform_publisher|robot_state_publisher|/lib/sfitc|/lib/sensor_system|/scripts/replay.sh|/scripts/citrusfarm_oynat.sh'
 
 if pkill -INT -f "ros2 bag record"; then
     echo "Sonuç kaydı kapatılıyor..."

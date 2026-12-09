@@ -2,8 +2,13 @@
 
 ZED stereo kameranın derinlik haritası, VLP-16 LiDAR noktalarıyla Papoulis–Gerchberg (PG) yinelemesi
 kullanılarak iyileştirilir. Hat kayıtlı veriden çalışır: kamera, LiDAR ya da sürücü gerekmez. Sonuç,
-aynı veride iki RTAB-Map görsel odometrisinin karşılaştırmasıdır: yalnız ZED derinliği (`zed_only`)
-ve PG ile birleştirilmiş derinlik (`pg_fused`).
+aynı veride iki RTAB-Map görsel odometrisinin karşılaştırmasıdır: yalnız ZED derinliği ve PG ile
+birleştirilmiş derinlik.
+
+İki veri seti için ayrı hat var, ikisi de ROS 2 Humble'da aynı container'da çalışır:
+
+- **CitrusFarm** (`01_13B_Jackal`, açık veri seti): [CitrusFarm bölümü](#citrusfarm). Referans GPS-RTK.
+- **SSv2 kaydı** (ZED .svo2 + rosbag2): aşağıdaki "Çalıştırma" bölümü.
 
 ```
  SVO (.svo2) ──ZED SDK──► ZED RGB + stereo derinlik ─┐
@@ -35,9 +40,10 @@ ve PG ile birleştirilmiş derinlik (`pg_fused`).
 | `ros_ws/src/sfitc_cpp/` | `lu.cpp`: hattın kullandığı LU (C++) |
 | `ros_ws/src/sensor_system/` | senkronizasyon, ArNav→IMU/GPS, quaternion normalizasyonu; TF, lokalizasyon ve RTAB-Map launch'ları |
 | `ros_ws/src/ardiclabs_arnav_msgs/` | ArNav mesaj tanımları (üçüncü taraf, MIT) |
-| `pipeline.yaml` | bütün hattın tmuxp tanımı |
-| `scripts/` | `run.sh`, `stop.sh`, `replay.sh` (veri oynatma ve zaman hizalama) |
-| `docker/` | Dockerfile, compose, `.env.example` |
+| `pipeline.yaml` | SSv2 hattının tmuxp tanımı |
+| `citrusfarm.yaml` | CitrusFarm hattının tmuxp tanımı |
+| `scripts/` | SSv2: `run.sh`, `replay.sh`; CitrusFarm: `citrusfarm_cevir.sh`, `citrusfarm_run.sh`, `citrusfarm_degerlendir.sh`; ikisi için `stop.sh` |
+| `docker/` | Dockerfile, compose, `.env.example`, `fastdds.xml` (büyük mesajlar için ROS 2 iletişim ayarı) |
 | `zed_settings/SN36119136.conf` | ZED kameranın fabrika kalibrasyonu; SDK SVO'yu açarken istiyor |
 | `results/` | çalıştırma çıktıları (depoya girmez) |
 
@@ -46,14 +52,15 @@ ve PG ile birleştirilmiş derinlik (`pg_fused`).
 - Docker + NVIDIA Container Toolkit, CUDA 13 destekli sürücü.
 - Yerel `zed-ros2:5.5-humble` imajı: ZED SDK 5.5 + CUDA 13.0 + ROS 2 Humble + `zed-ros2-wrapper` v5.5.0
   (`/ws` altında derlenmiş). Adı `docker/Dockerfile` içindeki `BASE_IMAGE` ile değiştirilebilir.
-- Veri: `docker/.env.example`'ı `docker/.env` olarak kopyalayıp `DATA_DIR`'i veri klasörüne çevir. Klasörde
-  bir `.svo2` kaydı (ZED2i, 1920×1080) ve bir rosbag2 klasörü (VLP-16 paketleri, ArNav INS + RTK, Xsens) olmalı.
+- Veri: `docker/.env.example`'ı `docker/.env` olarak kopyalayıp yolları düzenle. `DATA_DIR`: SSv2 kaydı (bir
+  `.svo2` (ZED2i, 1920×1080) ve bir rosbag2 klasörü (VLP-16 paketleri, ArNav INS + RTK, Xsens)).
+  `CITRUS_DIR`: ROS 2'ye çevrilmiş CitrusFarm (aşağıda).
 
-## Çalıştırma
+## Çalıştırma (SSv2)
 
 ```bash
 cd ~/papoulis-gerchberg
-cp docker/.env.example docker/.env                   # bir kere; DATA_DIR ve kullanıcı numaralarını düzenle
+cp docker/.env.example docker/.env                   # bir kere; yolları ve kullanıcı numaralarını düzenle
 docker compose -f docker/docker-compose.yml build    # yalnızca ilk sefer
 ./scripts/run.sh                                     # bütün kayıt, varsayılan parametreler
 ```
@@ -73,15 +80,15 @@ RUN_NAME=deneme BAG_DURATION=120 ./scripts/run.sh    # yalnızca ilk 2 dakika
 | `PG_NCUTOFF` | normalize kesim frekansı | 0.16 |
 | `BAG_DURATION` | oynatma süresi (s), boşsa tamamı | tamamı |
 
-İzlemek için `docker exec -it sfitc_tez tmux attach -t sfitc` (pencereler: `altyapi`, `fuzyon`, `rtabmap`,
+İzlemek için `docker exec -it pg_ros2 tmux attach -t sfitc` (pencereler: `altyapi`, `fuzyon`, `rtabmap`,
 `veri`, `izleme`). `veri` penceresinde `[replay] bag bitti.` görünce `./scripts/stop.sh` çalıştır: sonuç
 kaydını düzgün kapatır, bütün düğümleri durdurur.
 
-Container'a girmek için `docker exec -it sfitc_tez bash`. Workspace değişirse içeride
+Container'a girmek için `docker exec -it pg_ros2 bash`. Workspace değişirse içeride
 `cd /app/ros_ws && colcon build --symlink-install`. Python dosyaları symlink'li olduğu için yeniden
 derleme gerektirmez.
 
-## Çıktılar
+## Çıktılar (SSv2)
 
 - `results/<RUN_NAME>/odometry_<tarih>/`: rosbag2 (mcap) kaydı:
   - `/rtabmap/zed_only/odom_norm`, `/rtabmap/pg_fused/odom_norm`: karşılaştırılan iki görsel odometri
@@ -89,6 +96,70 @@ derleme gerektirmez.
   - `/odometry/gps`, `/rtk/fix`: RTK referansı; `/odometry/filtered`: EKF; `/ins/fix`: INS
 - `results/<RUN_NAME>/{zed_only,pg_fused}.db`: RTAB-Map veritabanları (bütün kayıt için ~13 GB)
 - `logs/fusion_performance_*.csv`: PG'nin kare başına süreleri; `logs/topic_stats_*.csv`: senkron set damgaları
+
+## CitrusFarm
+
+Tezin CitrusFarm deneyi (§7.1) ROS 1 ile yapılmıştı. Bu hat aynı deneyi ROS 2'de çalıştırır. Algoritma
+dosyaları (`lu.cpp`, `pg.py`) SSv2 hattıyla aynı; yalnız parametreler CitrusFarm'a göre verilir.
+
+**1. Veriyi indir.** Açık veri seti, hesap gerekmez:
+`https://ucr-robotics.s3.us-west-2.amazonaws.com/citrus-farm-dataset/`. Sekans `01_13B_Jackal`
+(`base_*.bag`, `odom_*.bag`, 45 `zed_*.bag`) ve `ground_truth/01_13B_Jackal/gt.bag` gerekli (~190 GB).
+
+**2. ROS 2'ye çevir** (bir kere, ~20 dk, ~100 GB). Yalnız hattın kullandığı topic'ler alınır:
+
+```bash
+./scripts/citrusfarm_cevir.sh /veri/citrus_farm /veri/citrus_farm_ros2
+```
+
+`docker/.env` içinde `CITRUS_DIR=/veri/citrus_farm_ros2` olmalı.
+
+**3. Çalıştır.** Kayıt bitince hat kendiliğinden durur:
+
+```bash
+./scripts/citrusfarm_run.sh                                   # bütün sekans (1287 s, yarı hızda ~45 dk)
+RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 s (~7 dk)
+```
+
+| Değişken | Anlamı | Varsayılan |
+|---|---|---|
+| `RUN_NAME` | sonuç klasörü: `results/<RUN_NAME>/` | citrus |
+| `LU_HISTORY` | H, LU kayan pencere boyu | 10 |
+| `PG_ITER` | I, PG yineleme sayısı | 10 |
+| `PG_FILTER`, `PG_NCUTOFF` | PG alçak geçiren süzgeci | gaussian, 0.16 |
+| `PG_CROP_TOP/BOTTOM/LEFT/RIGHT` | PG'nin kırptığı kenar payları (piksel) | 250, 320, 70, 10 |
+| `PG_DIFF_MAX` | ZED ile LiDAR arasında izin verilen en büyük fark (m) | 50 |
+| `BAG_RATE` | oynatma hızı | 0.5 |
+| `BAG_DURATION` | yalnız ilk N saniye | bütün kayıt |
+| `BEKLE` | `1`: betik hat bitene kadar bekler (art arda koşular için) | 0 |
+
+İzlemek için `docker exec -it pg_ros2 tmux attach -t citrus` (pencereler: `altyapi` sabit dönüşümler,
+`fuzyon` LU ve PG, `odometri` iki RTAB-Map, `veri` kayıt ve oynatma, `izleme` topic hızları).
+
+**4. Değerlendir:**
+
+```bash
+./scripts/citrusfarm_degerlendir.sh <RUN_NAME>
+```
+
+Her kol için bir satır yazar ve `results/<RUN_NAME>/degerlendirme/` altına yörünge çizimlerini koyar:
+
+- `APE`: evo ile mutlak konum hatası (RMSE, m), tezdeki gibi `evo_ape -a --t_max_diff 0.05`.
+- `APE_temiz`: iz kaybı pozları ((0,0,0)) çıkarılmış hâli. İz kaybı yoksa ikisi aynıdır.
+- `iz_kaybi`: odometrinin kaybolduğu poz sayısı. RTAB-Map iz kaybedince bir daha başlamaz (tezdeki gibi).
+
+İki kol aynı oynatmadan beslenir: `/rtabmap/zed/odom` yalnız ZED derinliğiyle, `/rtabmap/pg/odom` PG
+derinliğiyle. Renkli görüntü, kalibrasyon ve IMU iki kolda da aynıdır.
+
+### Tezin ROS 1 hattından farkları
+
+| Konu | ROS 1 (tez) | Bu hat | Etkisi |
+|---|---|---|---|
+| LU | `lu.py`, döndürme yok (R = I) | `lu.cpp`, her taramayı odometrinin mutlak yönüyle döndürür | robot döndükçe LiDAR kameraya göre yanlış yere düşer (bilinen sorun 1) |
+| PG çıktısının zaman damgası | yayın anı (girdiden 0.1–0.5 s sonra) | girdi ZED karesinin damgası | PG kolunun odometrisi referansla doğru zamanda eşleşir |
+| PG kolunun renkli görüntüsü | `/islam/pg_rgb` | ZED'in kendi görüntüsü (aynı kare) | yok; damga farkını önlemek için |
+| Kollar | ayrı koşularda | aynı koşuda yan yana | iki kol aynı oynatmayı görür |
+| RTAB-Map | tam SLAM düğümü + odometri | yalnız odometri (değerlendirilen o) | yok |
 
 ## Tez kodundan farklar (`[sfitc_tez değişikliği]` ile işaretli)
 

@@ -1,4 +1,4 @@
-# SFITC tez pipeline'ı: kayıtlı veriden (SVO + rosbag2) LU → PG → RTAB-Map
+# Papoulis–Gerchberg stereo–LiDAR füzyon hattı: kayıtlı veriden LU → PG → RTAB-Map
 #
 # Temel imaj bu makinede hazır: ZED SDK 5.5 + CUDA 13.0 + ROS 2 Humble + zed-ros2-wrapper v5.5.0
 # (derlenmiş hali /ws altında). ZED SDK yalnızca .svo2 kaydını okuyup stereo derinliği
@@ -28,6 +28,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # CuPy 13.6 (CUDA 13) RTX 5090 (sm_120) üzerinde NumPy 1.26 ile test edildi.
 RUN pip3 uninstall -y opencv-python || true \
     && pip3 install --no-cache-dir "numpy==1.26.4" "cupy-cuda13x==13.6.0"
+
+# Yardımcı araçlar ayrı bir sanal ortamda (/opt/arac), ROS'un NumPy 1.26'sına dokunmasınlar diye:
+#   rosbags: ROS 1 bag'lerini ROS 2'ye çevirir (CitrusFarm ROS 1 formatında yayınlanıyor)
+#   evo:     kestirilen yörüngeyi referansla karşılaştırır (APE)
+RUN apt-get update && apt-get install -y --no-install-recommends python3-venv \
+    && rm -rf /var/lib/apt/lists/* \
+    && python3 -m venv /opt/arac \
+    && /opt/arac/bin/pip install --no-cache-dir "rosbags==0.11.2" "evo==1.36.4"
 
 # Container host kullanıcısıyla (root olmadan) çalışıyor. ZED SDK'nın ayar/kaynak klasörüne
 # yazabilmesi ve temel imajda root'a özel kurulmuş pip paketlerinin okunabilmesi için izin veriliyor.

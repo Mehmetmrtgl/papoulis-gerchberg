@@ -1,0 +1,20 @@
+# CitrusFarm: RTAB-Map görsel odometrisi (rgbd_odometry) ayarları. İki kol da (zed, pg) bunu kullanır.
+# Değerler tezin ROS 1 hattıyla aynı (sfitc config/rtabmap_common.yaml + all.launch):
+#   Frame-to-Frame odometri, GFTT/BRIEF öznitelikleri, en çok 2000 öznitelik, en az 10 inlier,
+#   base_link'te, ZED IMU'su açık, renk ve derinlik en çok 0.05 s farkla eşleşir.
+# Odom/ResetCountdown verilmedi (varsayılan 0): iz kaybolursa odometri bir daha başlamaz, tezdeki gibi.
+/**:
+  ros__parameters:
+    frame_id: base_link
+    odom_frame_id: odom
+    publish_tf: false
+    approx_sync: true
+    approx_sync_max_interval: 0.05
+    topic_queue_size: 50
+    sync_queue_size: 50
+    wait_imu_to_init: true
+    Odom/Strategy: "1"
+    Vis/FeatureType: "2"
+    Vis/MaxFeatures: "2000"
+    Vis/CorNNDR: "0.7"
+    Vis/MinInliers: "10"

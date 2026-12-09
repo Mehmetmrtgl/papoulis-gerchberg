@@ -1,0 +1,92 @@
+# CitrusFarm hattı (tmuxp): ROS 2'ye çevrilmiş kayıt → LU → PG → iki RTAB-Map görsel odometrisi.
+# Başlatmak için host'ta:  ./scripts/citrusfarm_run.sh   (parametreler ortam değişkeniyle)
+#
+# Aynı kayıttan iki odometri aynı anda koşar:
+#   /rtabmap/zed/odom : yalnız ZED stereo derinliği (taban çizgisi)
+#   /rtabmap/pg/odom  : PG ile LiDAR'la iyileştirilmiş derinlik
+# İkisi de sonuç kaydına (results/<RUN_NAME>/odom) referansla (/gps/fix/odometry) birlikte yazılır.
+# Değerlendirme: ./scripts/citrusfarm_degerlendir.sh <RUN_NAME>
+session_name: citrus
+start_directory: /app
+environment:
+  RUN_NAME: citrus
+  LU_HISTORY: "10"      # H: LU kayan pencere boyu (tezin CitrusFarm ayarı 10)
+  PG_ITER: "10"         # I: PG yineleme sayısı
+  PG_FILTER: gaussian   # gaussian | butterworth | brick_wall
+  PG_NCUTOFF: "0.16"
+  PG_CROP_TOP: "250"    # PG'nin kırptığı kenar payları (piksel). Tezdeki değerler 1080p'ye göre.
+  PG_CROP_BOTTOM: "320"
+  PG_CROP_LEFT: "70"
+  PG_CROP_RIGHT: "10"
+  PG_DIFF_MAX: "50.0"   # ZED ile LiDAR arasında izin verilen en büyük fark (m)
+  BAG_RATE: "0.5"       # oynatma hızı (tezin ROS 1 koşuları 0.5)
+  BAG_DURATION: ""      # boş: bütün kayıt (1287 s). Kısa deneme için örn. 200
+  CITRUS_BAG: /citrus/01_13B_Jackal
+  OTOMATIK_DUR: "1"     # 1: kayıt bitince hat kendini durdurur
+shell_command_before:
+  - . /etc/profile.d/sfitc.sh
+windows:
+  - window_name: altyapi
+    panes:
+      - ros2 launch sensor_system citrusfarm_tf.launch.py use_sim_time:=true
+
+  - window_name: fuzyon
+    layout: even-vertical
+    panes:
+      - |
+        ros2 launch sfitc_cpp lu.launch.py pc_history_size:=$LU_HISTORY \
+          odom_topic:=/jackal_velocity_controller/odom
+      - |
+        mkdir -p results/$RUN_NAME && cd results/$RUN_NAME && ros2 run sfitc pg --ros-args \
+          -p use_sim_time:=true \
+          -p zed_depth_topic:=/zed2i/zed_node/depth/depth_registered \
+          -p zed_camera_info_topic:=/zed2i/zed_node/depth/camera_info \
+          -p zed_rgb_topic:=/zed2i/zed_node/left/image_rect_color \
+          -p vlp_topic:=/cumulative_origin_point_cloud \
+          -p current_threshold:=$PG_ITER \
+          -p filter_type:=$PG_FILTER \
+          -p current_ncutoff:=$PG_NCUTOFF \
+          -p mortal_rows_top:=$PG_CROP_TOP \
+          -p mortal_rows_bottom:=$PG_CROP_BOTTOM \
+          -p mortal_columns_left:=$PG_CROP_LEFT \
+          -p mortal_columns_right:=$PG_CROP_RIGHT \
+          -p zed_vlp_diff_max:=$PG_DIFF_MAX \
+          -p zed_h_angle:=102.0 -p zed_v_angle:=56.0 -p zed_max:=20.0 -p lidar_max:=40.0 \
+          -p publish_pc:=false \
+          -p sync_slop:=0.1
+
+  - window_name: odometri
+    layout: even-vertical
+    panes:
+      - |
+        ros2 run rtabmap_odom rgbd_odometry --ros-args -r __ns:=/rtabmap/zed \
+          --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_odom.yaml \
+          -p use_sim_time:=true \
+          -r rgb/image:=/zed2i/zed_node/left/image_rect_color \
+          -r depth/image:=/zed2i/zed_node/depth/depth_registered \
+          -r rgb/camera_info:=/zed2i/zed_node/left/camera_info \
+          -r imu:=/zed2i/zed_node/imu/data
+      - |
+        ros2 run rtabmap_odom rgbd_odometry --ros-args -r __ns:=/rtabmap/pg \
+          --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_odom.yaml \
+          -p use_sim_time:=true \
+          -r rgb/image:=/zed2i/zed_node/left/image_rect_color \
+          -r depth/image:=/islam/pg_depth \
+          -r rgb/camera_info:=/zed2i/zed_node/left/camera_info \
+          -r imu:=/zed2i/zed_node/imu/data
+
+  - window_name: veri
+    layout: even-vertical
+    panes:
+      - |
+        mkdir -p results/$RUN_NAME && ros2 bag record -s mcap -o results/$RUN_NAME/odom \
+          /rtabmap/zed/odom /rtabmap/pg/odom /gps/fix/odometry /jackal_velocity_controller/odom
+      - /app/scripts/citrusfarm_oynat.sh
+
+  - window_name: izleme
+    layout: even-vertical
+    panes:
+      - sleep 20 && ros2 topic hz /cumulative_origin_point_cloud
+      - sleep 20 && ros2 topic hz /islam/pg_depth
+      - sleep 20 && ros2 topic hz /rtabmap/zed/odom
+      - sleep 20 && ros2 topic hz /rtabmap/pg/odom

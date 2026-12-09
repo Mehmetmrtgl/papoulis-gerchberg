@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ROS 2 (Fast DDS) iletişim ayarı. Bütün düğümler aynı container'da olduğu için yalnız paylaşımlı bellek
+     kullanılıyor ve bellek alanı büyütülüyor. Varsayılan alan 512 KB: 720p görüntüler (3.7 MB) ve LiDAR
+     taramaları (~0.6 MB) sığmıyor, parçalara bölünüp yeniden gönderiliyor ve saniyede ~1 mesaja düşüyordu. -->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <transport_descriptors>
+    <transport_descriptor>
+      <transport_id>buyuk_shm</transport_id>
+      <type>SHM</type>
+      <segment_size>134217728</segment_size>
+      <maxMessageSize>33554432</maxMessageSize>
+    </transport_descriptor>
+  </transport_descriptors>
+  <participant profile_name="buyuk_shm_katilimci" is_default_profile="true">
+    <rtps>
+      <userTransports>
+        <transport_id>buyuk_shm</transport_id>
+      </userTransports>
+      <useBuiltinTransports>false</useBuiltinTransports>
+    </rtps>
+  </participant>
+</profiles>

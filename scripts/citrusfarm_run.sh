@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Host'ta çalıştır. CitrusFarm hattını başlatır (container'ı açar, çalışma alanını derler, tmuxp ile başlatır).
+#
+# Parametreler ortam değişkeniyle verilir (verilmezse citrusfarm.yaml'daki varsayılanlar):
+#   RUN_NAME      sonuç klasörü: results/<RUN_NAME>/                    (varsayılan: citrus)
+#   LU_HISTORY    H, LU kayan pencere boyu                              (10)
+#   PG_ITER       I, PG yineleme sayısı                                 (10)
+#   PG_FILTER     gaussian | butterworth | brick_wall                  (gaussian)
+#   PG_NCUTOFF    normalize kesim frekansı                              (0.16)
+#   PG_CROP_TOP, PG_CROP_BOTTOM, PG_CROP_LEFT, PG_CROP_RIGHT  kırpma payları, piksel (250 320 70 10)
+#   PG_DIFF_MAX   ZED–LiDAR farkı üst sınırı, m                          (50.0)
+#   BAG_RATE      oynatma hızı                                          (0.5)
+#   BAG_DURATION  yalnızca ilk N saniyeyi oynat; boşsa bütün kayıt (1287 s)
+#   OTOMATIK_DUR  1: kayıt bitince hat kendini durdurur                 (1)
+#   CITRUS_BAG    oynatılacak bag (container içi yol)                   (/citrus/01_13B_Jackal)
+#   BEKLE         1: bu betik hat bitene kadar bekler (art arda koşular için)
+#
+# Örnek:  RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh
+set -euo pipefail
+KOK="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$KOK/docker"
+
+DEGISKENLER=(RUN_NAME LU_HISTORY PG_ITER PG_FILTER PG_NCUTOFF PG_CROP_TOP PG_CROP_BOTTOM PG_CROP_LEFT
+             PG_CROP_RIGHT PG_DIFF_MAX BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
+
+docker compose up -d
+# Değişen dosyalar için hızlı (artımlı) derleme.
+docker exec pg_ros2 bash -lc 'mkdir -p /app/results && cd /app/ros_ws && colcon build --symlink-install \
+    --cmake-args -DCMAKE_BUILD_TYPE=Release > /app/results/colcon_son.log 2>&1 \
+    || { tail -30 /app/results/colcon_son.log; exit 1; }'
+
+if docker exec pg_ros2 tmux has-session 2>/dev/null; then
+    echo "Container'da bir hat zaten çalışıyor. Önce durdur: ./scripts/stop.sh" >&2
+    exit 1
+fi
+
+ENV_ARGS=()
+for k in "${DEGISKENLER[@]}"; do ENV_ARGS+=(-e "$k=${!k:-}"); done
+AD=$(docker exec "${ENV_ARGS[@]}" pg_ros2 bash -lc '
+  python3 - <<EOF
+import os, yaml
+cfg = yaml.safe_load(open("/app/citrusfarm.yaml"))
+for k in "'"${DEGISKENLER[*]}"'".split():
+    if os.environ.get(k):
+        cfg["environment"][k] = os.environ[k]
+yaml.safe_dump(cfg, open("/tmp/citrusfarm_run.yaml", "w"), sort_keys=False, allow_unicode=True)
+ad = cfg["environment"]["RUN_NAME"]
+os.makedirs(f"/app/results/{ad}", exist_ok=True)
+with open(f"/app/results/{ad}/parametreler.txt", "w") as f:
+    for k, v in cfg["environment"].items():
+        f.write(f"{k}={v}\n")
+print(ad)
+EOF')
+if [ -e "$KOK/results/$AD/odom" ]; then
+    echo "results/$AD/odom zaten var. Başka bir RUN_NAME ver ya da o klasörü taşı." >&2
+    exit 1
+fi
+# Hangi kodla koşulduğu (dal ve commit) sonuçla birlikte saklanır.
+{ echo "git_dal=$(git -C "$KOK" rev-parse --abbrev-ref HEAD)"
+  echo "git_commit=$(git -C "$KOK" rev-parse --short HEAD)"
+  echo "git_degisiklik_var=$([ -n "$(git -C "$KOK" status --porcelain)" ] && echo evet || echo hayir)"
+} >> "$KOK/results/$AD/parametreler.txt"
+cat "$KOK/results/$AD/parametreler.txt"
+
+docker exec pg_ros2 bash -lc 'tmuxp load -d -y /tmp/citrusfarm_run.yaml' >/dev/null
+echo
+echo "Hat başladı: results/$AD/"
+echo "İzlemek için:  docker exec -it pg_ros2 tmux attach -t citrus"
+echo "(pencere değiştirme: Ctrl-b n / Ctrl-b p, ayrılma: Ctrl-b d)"
+echo "Kayıt bitince hat kendiliğinden durur. Elle durdurmak için:  ./scripts/stop.sh"
+echo "Sonra değerlendirme:  ./scripts/citrusfarm_degerlendir.sh $AD"
+
+if [ "${BEKLE:-0}" = "1" ]; then
+    while docker exec pg_ros2 tmux has-session 2>/dev/null; do sleep 15; done
+    echo "Hat durdu: $(cat "$KOK/results/$AD/oynatma_bitti.txt" 2>/dev/null || echo 'oynatma bitmeden durdu')"
+fi

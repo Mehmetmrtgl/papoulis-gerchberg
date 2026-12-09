@@ -14,12 +14,12 @@ set -euo pipefail
 cd "$(dirname "$0")/../docker"
 
 docker compose up -d
-docker exec sfitc_tez bash -lc '
+docker exec pg_ros2 bash -lc '
   if [ ! -f /app/ros_ws/install/setup.bash ]; then
     cd /app/ros_ws && colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release
   fi'
 
-if docker exec sfitc_tez tmux has-session -t sfitc 2>/dev/null; then
+if docker exec pg_ros2 tmux has-session -t sfitc 2>/dev/null; then
     echo "Pipeline zaten çalışıyor. Önce durdur: ./scripts/stop.sh" >&2
     exit 1
 fi
@@ -27,7 +27,7 @@ fi
 docker exec \
     -e RUN_NAME="${RUN_NAME:-}" -e LU_HISTORY="${LU_HISTORY:-}" -e PG_ITER="${PG_ITER:-}" \
     -e PG_FILTER="${PG_FILTER:-}" -e PG_NCUTOFF="${PG_NCUTOFF:-}" -e BAG_DURATION="${BAG_DURATION:-}" \
-    sfitc_tez bash -lc '
+    pg_ros2 bash -lc '
   python3 - <<EOF
 import os, yaml
 cfg = yaml.safe_load(open("/app/pipeline.yaml"))
@@ -40,6 +40,6 @@ EOF
   tmuxp load -d -y /tmp/pipeline_run.yaml'
 
 echo
-echo "Pipeline başladı. İzlemek için:  docker exec -it sfitc_tez tmux attach -t sfitc"
+echo "Pipeline başladı. İzlemek için:  docker exec -it pg_ros2 tmux attach -t sfitc"
 echo "(tmux içinde pencere değiştirme: Ctrl-b n / Ctrl-b p, ayrılma: Ctrl-b d)"
 echo "Bag bittiğinde (veri penceresinde '[replay] bag bitti.') durdurmak için:  ./scripts/stop.sh"

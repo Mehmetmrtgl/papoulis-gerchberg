@@ -1,15 +1,19 @@
+# Proje adı sabit: başka bir docker/ klasöründeki compose dosyalarıyla karışmasın.
+name: papoulis-gerchberg
 services:
-  sfitc:
+  pg:
     build:
       context: .
       dockerfile: Dockerfile
-    image: sfitc_tez:latest
-    container_name: sfitc_tez
+    image: pg_ros2:latest
+    container_name: pg_ros2
     init: true
     # Host kullanıcısıyla çalışır; üretilen dosyalar (build, results) senin sahipliğinde kalır.
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
-    network_mode: host
-    ipc: host
+    # Kendi ağı ve kendi paylaşımlı belleği: bu makinedeki başka ROS 2 container'larının
+    # topic'leriyle karışmaz. Bütün düğümler bu container'ın içinde koşar.
+    # 720p/1080p görüntüler DDS paylaşımlı belleğinden geçtiği için /dev/shm büyük tutuluyor.
+    shm_size: "8gb"
     working_dir: /app
     environment:
       - NVIDIA_VISIBLE_DEVICES=all
@@ -18,10 +22,15 @@ services:
       - HOME=/tmp/home
       - SHELL=/bin/bash
       - ROS_LOG_DIR=/app/results/ros_logs
+      # Büyük mesajlar (görüntü, LiDAR) için paylaşımlı bellek ayarı; açıklaması dosyada.
+      - FASTRTPS_DEFAULT_PROFILES_FILE=/app/docker/fastdds.xml
     volumes:
       - ..:/app
-      # Kayıtlı veri (salt okunur): SVO + rosbag2. Yolu .env içindeki DATA_DIR belirler.
+      # Kayıtlı veri (salt okunur). Yolları .env belirler.
+      #   DATA_DIR   : SSv2 kaydı (.svo2 + rosbag2)  -> /data
+      #   CITRUS_DIR : ROS 2'ye çevrilmiş CitrusFarm  -> /citrus
       - ${DATA_DIR}:/data:ro
+      - ${CITRUS_DIR}:/citrus:ro
       # ZED kameranın fabrika kalibrasyonu (SN36119136.conf). SDK SVO'yu açarken bunu ister;
       # burada durduğu için internet gerekmez.
       - ../zed_settings:/usr/local/zed/settings

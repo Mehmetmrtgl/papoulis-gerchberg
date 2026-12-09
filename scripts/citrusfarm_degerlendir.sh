@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Host'ta çalıştır. Bir ya da birkaç CitrusFarm koşusunun odometrisini referansla (GPS-RTK, /gps/fix/odometry)
+# karşılaştırır. Kullanım:  ./scripts/citrusfarm_degerlendir.sh <RUN_NAME> [<RUN_NAME> ...]
+#
+# Ölçüt: evo ile APE (mutlak konum hatası), tezdeki gibi:
+#   evo_ape tum gt.tum kol.tum -a --t_max_diff 0.05     (SE(3) hizalama, ölçek yok; RMSE, metre)
+# İki sayı verilir:
+#   APE        : RTAB-Map'in yayınladığı bütün pozlar. İz kaybolunca RTAB-Map (0,0,0) yayınlar; bunlar da sayılır.
+#   APE_temiz  : (0,0,0) pozları çıkarılmış. İz kaybı yoksa ikisi aynıdır.
+# Çıktılar: results/<RUN_NAME>/degerlendirme/ (TUM dosyaları, ozet.txt, yorunge_trajectories.png)
+set -euo pipefail
+[ $# -ge 1 ] || { echo "Kullanım: $0 <RUN_NAME> [...]" >&2; exit 1; }
+for ad in "$@"; do
+  docker exec -e AD="$ad" -e MPLBACKEND=Agg pg_ros2 bash -c '
+set -euo pipefail
+export PATH=/opt/arac/bin:$PATH
+evo_config set plot_backend Agg > /dev/null 2>&1 || true
+K=/app/results/$AD
+[ -d "$K/odom" ] || { echo "$AD: $K/odom yok" >&2; exit 1; }
+rm -rf "$K/degerlendirme"; mkdir -p "$K/degerlendirme"; cd "$K/degerlendirme"
+evo_traj bag2 ../odom /gps/fix/odometry /rtabmap/zed/odom /rtabmap/pg/odom --save_as_tum > evo_traj.log 2>&1 || true
+[ -s gps_fix_odometry.tum ] || { echo "$AD: kayıtta referans (/gps/fix/odometry) yok" >&2; exit 1; }
+: > ozet.txt
+for kol in zed pg; do
+  T=rtabmap_${kol}_odom.tum
+  if [ ! -s $T ]; then
+    printf "%-24s %-4s odometri yok\n" "$AD" $kol | tee -a ozet.txt; continue
+  fi
+  # İz kaybı pozlarını (tam (0,0,0)) ayır.
+  python3 - $T <<EOF
+import sys, numpy as np
+f = sys.argv[1]
+a = np.loadtxt(f, ndmin=2)
+s = np.all(a[:, 1:4] == 0.0, axis=1)
+np.savetxt(f[:-4] + "_temiz.tum", a[~s], fmt="%.9f")
+open(f[:-4] + "_sifir.txt", "w").write(f"{int(s.sum())} {len(a)} {a[-1,0]-a[0,0]:.1f}\n")
+EOF
+  read SIFIR TOPLAM SURE < ${T%.tum}_sifir.txt
+  g() { awk -v k=rmse "\$1==k {printf \"%.3f\", \$2}" <<<"$1"; }
+  if [ "$(wc -l < ${T%.tum}_temiz.tum)" -lt 10 ]; then
+    printf "%-24s %-4s APE %8s m   APE_temiz %8s m   iz_kaybi %d/%d poz   KAYIP (baştan)\n" \
+      "$AD" $kol - - $SIFIR $TOPLAM | tee -a ozet.txt; continue
+  fi
+  A=$(evo_ape tum gps_fix_odometry.tum $T -a --t_max_diff 0.05 2>&1)
+  B=$(evo_ape tum gps_fix_odometry.tum ${T%.tum}_temiz.tum -a --t_max_diff 0.05 2>&1)
+  printf "%-24s %-4s APE %8s m   APE_temiz %8s m   iz_kaybi %d/%d poz   süre %s s\n" \
+    "$AD" $kol "$(g "$A")" "$(g "$B")" $SIFIR $TOPLAM $SURE | tee -a ozet.txt
+done
+# Yörünge çizimi (iz kaybı pozları çıkarılmış, referansa hizalı, üstten görünüş).
+TEMIZ=$(ls rtabmap_*_odom_temiz.tum 2>/dev/null || true)
+if [ -n "$TEMIZ" ]; then
+  evo_traj tum $TEMIZ --ref gps_fix_odometry.tum -a --t_max_diff 0.05 --plot_mode xy \
+    --save_plot yorunge.png > evo_plot.log 2>&1 || echo "$AD: çizim yapılamadı (evo_plot.log)"
+fi
+'
+done
