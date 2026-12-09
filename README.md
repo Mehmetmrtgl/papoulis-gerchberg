@@ -127,8 +127,9 @@ RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 
 | `LU_HISTORY` | H, LU kayan pencere boyu | 10 |
 | `PG_ITER` | I, PG yineleme sayısı | 10 |
 | `PG_FILTER`, `PG_NCUTOFF` | PG alçak geçiren süzgeci | gaussian, 0.16 |
-| `PG_CROP_TOP/BOTTOM/LEFT/RIGHT` | PG'nin kırptığı kenar payları (piksel) | 250, 320, 70, 10 |
+| `PG_CROP_TOP/BOTTOM/LEFT/RIGHT` | PG'nin kırptığı kenar payları (piksel); tezin 1080p değerleri 250, 320, 70, 10 | 167, 213, 47, 7 |
 | `PG_DIFF_MAX` | ZED ile LiDAR arasında izin verilen en büyük fark (m) | 50 |
+| `PG_FINAL_FORCE`, `PG_KEEP_LIDAR`, `PG_HOLE_FILL`, `PG_EXTRINSIC`, `PG_NEAREST`, `PG_LPF_PAD` | PG düzeltmeleri, [aşağıda](#pg-düzeltmeleri-pg-duzeltmeleri-dalı) | hepsi açık |
 | `BAG_RATE` | oynatma hızı | 0.5 |
 | `BAG_DURATION` | yalnız ilk N saniye | bütün kayıt |
 | `BEKLE` | `1`: betik hat bitene kadar bekler (art arda koşular için) | 0 |
@@ -190,14 +191,89 @@ Algoritma değiştirilmedi. Değişiklikler hattın uçtan uca çalışması iç
    (`scripts/lu_kontrol.sh`). **Bu dalda (`lu-hareket-telafisi`) düzeltildi:** `lu.cpp` ve `lu.py` artık
    z = R_nᵀ (R_i x + p_i − p_n) yayınlıyor; `lu_kontrol.sh` ikisinde de bütün parçaları 0.000 m farkla doğruluyor.
 2. **Boşluk doldurma 0 ile dolduruyor.** `pg.py` `inpaint_depth_cupy_nanaware` boşlukları 0 yaptıktan sonra
-   geçerliliği hesaplıyor; büyük boşluklar 0 m kalıyor, `zed_max` satırı hiç çalışmıyor.
+   geçerliliği hesaplıyor; büyük boşluklar 0 m kalıyor, `zed_max` satırı hiç çalışmıyor. CitrusFarm'da ZED
+   bandın ~%41'ini ölçemiyor, bunların ~%71'i 0.5 m'nin altında başlıyor ve süzgeç bunları LiDAR'ın üstüne
+   yayıyor. **`pg-duzeltmeleri` dalında düzeltildi** (`pg_hole_fill`).
 3. **Piksel çakışmasında en eski nokta kalıyor.** `cart_pts_to_depth_image` (değişken adı `Z_min`) en yakın
-   noktayı değil buluttaki ilk noktayı, yani en eski taramayı tutuyor.
+   noktayı değil buluttaki ilk noktayı, yani en eski taramayı tutuyor. **`pg-duzeltmeleri` dalında
+   düzeltildi** (`lidar_nearest`).
 4. **Kırpma payları 1080p'ye göre.** 720p görüntüde (ör. CitrusFarm) LiDAR'ın yarısı kırpma dışında kalıyor.
+   **`pg-duzeltmeleri` dalında düzeltildi** (`citrusfarm.yaml`).
 5. **`lu.cpp` büyük taramaların sonunu atıyor.** Tarama başına tampon boyu (P) ilk gelen taramanın nokta
    sayısıyla sabitleniyor; sonraki taramaların P'den fazla noktası atılıyor. CitrusFarm'ın ilk taraması
    21022 nokta, sonrakiler ~25000: tam koşuda her taramanın ortalama %16'sı atılıyor, bunların ~%30'u
    kameranın gördüğü açıda. (`lu.py`'de bu sorun yok.)
+6. **PG döngüsü süzgeçle bitiyor.** `pg()` her adımda önce LiDAR'ı yerine koyuyor, sonra süzüyor; son adımdan
+   sonra LiDAR yeniden konmadığı için çıktı LiDAR piksellerinde bile LiDAR değerinde değil (CitrusFarm'da
+   medyan 0.4 m sapma). **`pg-duzeltmeleri` dalında düzeltildi** (`pg_final_force`).
+7. **ZED'in ölçmediği LiDAR pikselleri siliniyor.** Yayından önce ZED'in ölçmediği bütün pikseller siliniyor,
+   orada LiDAR olsa bile. **`pg-duzeltmeleri` dalında düzeltildi** (`pg_keep_lidar`).
+8. **LiDAR kameraya kalibrasyonsuz düşüyor.** `cart_pts_to_depth_image` yalnız eksenleri değiştiriyor: kamera
+   LiDAR'ın merkezinde varsayılıyor. CitrusFarm'da kamera ~20 cm önde, ~16 cm aşağıda ve ~1.5° dönük; LiDAR
+   piksellerinin yalnız %1–14'ü doğru piksele düşüyor. **`pg-duzeltmeleri` dalında düzeltildi** (`lidar_extrinsic`).
+9. **Süzgeç kenarları birbirine sarıyor.** Süzgeç FFT ile uygulanıyor; FFT görüntüyü dönemli saydığı için
+   bandın üst kenarı alt kenarla, sol kenarı sağ kenarla karışıyor. **`pg-duzeltmeleri` dalında düzeltildi**
+   (`pg_lpf_pad`).
+
+## PG düzeltmeleri (`pg-duzeltmeleri` dalı)
+
+Bu dal `lu-hareket-telafisi` üstüne kurulu. İlk commit PG'nin çekirdeğini `fuse_depth()` ve `zed_preproc()`
+fonksiyonlarına ayırır ki çevrimdışı ölçüm düğümle aynı kodu çağırsın; davranış aynıdır (58 kayıtlı karede
+canlı `/islam/pg_depth` ile bit bit aynı). Sonraki yedi commit'in her biri bir düzeltme ve bir parametredir.
+Parametrelerin varsayılanı tezin davranışıdır; `citrusfarm.yaml` hepsini açar, her biri ortam değişkeniyle
+ayrı kapatılabilir.
+
+| # | Düzeltme | `pg` parametresi | `citrusfarm.yaml` | Bilinen sorun |
+|---|---|---|---|---|
+| 1 | Döngüden çıkarken LiDAR bir kez daha yerine konur | `pg_final_force` | `PG_FINAL_FORCE=true` | 6 |
+| 2 | ZED'in ölçmediği ama LiDAR'ın ölçtüğü pikseller silinmez | `pg_keep_lidar` | `PG_KEEP_LIDAR=true` | 7 |
+| 3 | ZED'in ölçmediği yerde PG 0 m yerine en yakın LiDAR'dan başlar | `pg_hole_fill` (`inpaint` / `lidar`) | `PG_HOLE_FILL=lidar` | 2 |
+| 4 | Kırpma bandı 720p'ye ölçeklenir (×2/3) | `mortal_*` | `PG_CROP_*` = 167 213 47 7 | 4 |
+| 5 | LiDAR kameraya TF'teki kalibrasyonla düşer | `lidar_extrinsic` (`none` / `tf`) | `PG_EXTRINSIC=tf` | 8 |
+| 6 | Bir piksele düşen LiDAR noktalarından en yakını kalır | `lidar_nearest` | `PG_NEAREST=true` | 3 |
+| 7 | Süzgeçte kenar sarması yok (kenarlardan yansıtmalı pay) | `pg_lpf_pad` | `PG_LPF_PAD=32` | 9 |
+
+Örnek, yalnız 4. düzeltme kapalı:
+`PG_CROP_TOP=250 PG_CROP_BOTTOM=320 PG_CROP_LEFT=70 PG_CROP_RIGHT=10 ./scripts/citrusfarm_run.sh`
+
+### Ölçüm: saklanan LiDAR halkalarıyla derinlik doğruluğu
+
+Kaydın 40–100. saniyeleri, 117 kare. Her karede LiDAR halkalarının dörtte biri 10 taramanın hepsinden
+saklanır, kalan LiDAR düğümün kendi koduna (`fuse_depth`) verilir. Yayınlanan derinlik görüntüsü, odometrinin
+yorumladığı gibi kamera görüntüsü sayılıp kalibrasyonla LiDAR'ın bakışına taşınır ve saklanan halkaların en
+yeni taramadaki noktalarıyla karşılaştırılır; kameranın göremediği noktalar böylece doğru cevabı bozmaz.
+Hata: bütün ayarların değer verdiği 249 125 noktada medyan mutlak fark. Tez (hepsi kapalı) 0.249 m, hepsi
+açık 0.239 m.
+
+| Düzeltme | Yalnız o açık | Hepsi açıkken yalnız o kapalı |
+|---|---|---|
+| 1 son adımda LiDAR | 0.241 m | 0.237 m |
+| 2 LiDAR'ı silmeme | 0.249 m | 0.238 m |
+| 3 boşluk dolgusu | 0.243 m | **0.336 m** |
+| 4 720p bant | **0.378 m** | 0.227 m |
+| 5 kalibrasyon | 0.292 m | **0.337 m** |
+| 6 pikselde en yakın | 0.243 m | 0.239 m |
+| 7 kenar sarması yok | 0.247 m | 0.244 m |
+
+Yalnız LiDAR ile LiDAR + stereo, aynı noktalarda:
+
+| Yöntem | Medyan hata | %10 içinde | Kapsama |
+|---|---|---|---|
+| Yalnız LiDAR: doğrusal ara değerleme, LiDAR'ın bakışında yapılıp kameraya taşınır | 0.208 m | %66.0 | %79 |
+| Yalnız LiDAR: doğrusal ara değerleme, kamera görüntüsünde | 0.301 m | %54.5 | %81 |
+| LiDAR + ZED: PG, hepsi açık | 0.239 m | %64.6 | %59 |
+| Tanı: LiDAR + ZED, süzgeçsiz (PG yineleme sayısı 0) | 0.209 m | %70.3 | %57 |
+
+- Düzeltmelerle LiDAR yayına giriyor: LiDAR piksellerinin değerini 5 cm içinde koruyan pay %5'ten %88'e çıkıyor.
+- Boşluklardaki doğruluğu belirleyen 3 ve 5: hepsi açıkken birini kapatmak hatayı ~0.10 m artırıyor.
+  5 tek başına kötüleştiriyor; 3'le birlikte gerekli.
+- 1, 2, 6, 7 boşluklarda belirgin fark yaratmıyor (1 ve 2 yalnız LiDAR piksellerini değiştiriyor).
+- PG'nin süzgeç adımları ZED'in ölçtüğü yerlerde hatayı artırıyor (süzgeçsiz 0.209 m, süzgeçli 0.239 m).
+  4 bu yüzden kötüleştiriyor: bandın eklenen satırlarında eskiden ZED'in ham değeri yayınlanıyordu.
+- Küçük boşluklarda (girdi LiDAR'a ≤10 piksel) stereo, büyük boşluklarda LiDAR'ın kendi bakışındaki ara
+  değerleme daha doğru. PG yalnız ZED'in ölçtüğü yerde yayın yaptığı için kapsaması daha düşük.
+
+Ölçüm betiği repoda değil (`results/lidar_olcum/duzeltme_olcum.py`). Odometri (APE) bu dalda henüz ölçülmedi.
 
 ## Çalışma düzeni
 
