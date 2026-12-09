@@ -29,6 +29,8 @@ environment:
   PG_AUTO_CROP: "true"     # bant her karede LiDAR'ın düştüğü alan; PG_CROP_* yalnız LiDAR yoksa kullanılır
   PG_FILL_BETWEEN: "false" # ZED'in ölçmediği ama iki LiDAR çizgisi arasında kalan yerde PG'nin değerini yayınla
   PG_FILL_TAU: "0.2"       # ara doldurmada aynı yüzey sınırı (0.2 = %20); -1.0: sınır yok. Ondalıklı yaz.
+  PG_VISIBILITY: "false"   # LU'nun eski taramalarından, önünde en yeni taramanın ölçtüğü yüzey olan noktaları at
+  PG_VISIBILITY_TAU: "0.2" # görünürlükte sınır: nokta önündeki yüzeyden en az bu oranda uzaksa atılır. Ondalıklı yaz.
   BAG_RATE: "0.5"       # oynatma hızı (tezin ROS 1 koşuları 0.5)
   BAG_DURATION: ""      # boş: bütün kayıt (1287 s). Kısa deneme için örn. 200
   CITRUS_BAG: /citrus/01_13B_Jackal
@@ -70,6 +72,8 @@ windows:
           -p pg_auto_crop:=$PG_AUTO_CROP \
           -p pg_fill_between:=$PG_FILL_BETWEEN \
           -p pg_fill_tau:=$PG_FILL_TAU \
+          -p pg_visibility:=$PG_VISIBILITY \
+          -p pg_visibility_tau:=$PG_VISIBILITY_TAU \
           -p zed_h_angle:=102.0 -p zed_v_angle:=56.0 -p zed_max:=20.0 -p lidar_max:=40.0 \
           -p publish_pc:=false \
           -p sync_slop:=0.1

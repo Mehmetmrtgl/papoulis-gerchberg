@@ -19,6 +19,8 @@
 #   PG_AUTO_CROP    true: bant her karede LiDAR'ın düştüğü alan; false: sabit PG_CROP_*     (true)
 #   PG_FILL_BETWEEN true: ZED'in ölçmediği ama iki LiDAR çizgisi arasında kalan yeri de yayınla (false)
 #   PG_FILL_TAU     ara doldurmada aynı yüzey sınırı; 0.2 = %20, -1.0 = sınır yok; ondalıklı (0.2)
+#   PG_VISIBILITY   true: LU'nun eski taramalarından şimdiki yerden görünmeyen noktaları at (false)
+#   PG_VISIBILITY_TAU  görünürlükte sınır; nokta önündeki yüzeyden en az bu oranda uzaksa atılır; ondalıklı (0.2)
 #   BAG_RATE      oynatma hızı                                          (0.5)
 #   BAG_DURATION  yalnızca ilk N saniyeyi oynat; boşsa bütün kayıt (1287 s)
 #   OTOMATIK_DUR  1: kayıt bitince hat kendini durdurur                 (1)
@@ -31,7 +33,7 @@ KOK="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$KOK/docker"
 
 DEGISKENLER=(RUN_NAME LU_HISTORY PG_ITER PG_FILTER PG_NCUTOFF PG_CROP_TOP PG_CROP_BOTTOM PG_CROP_LEFT
-             PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL PG_EXTRINSIC PG_NEAREST PG_LPF_PAD PG_AUTO_CROP PG_FILL_BETWEEN PG_FILL_TAU BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
+             PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL PG_EXTRINSIC PG_NEAREST PG_LPF_PAD PG_AUTO_CROP PG_FILL_BETWEEN PG_FILL_TAU PG_VISIBILITY PG_VISIBILITY_TAU BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
 
 docker compose up -d
 # Değişen dosyalar için hızlı (artımlı) derleme.

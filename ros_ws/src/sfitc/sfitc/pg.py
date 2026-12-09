@@ -414,6 +414,58 @@ def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cac
 # ----------------------------
 # Projection (unchanged)
 # ----------------------------
+VIS_AZ_BINS = 1800   # [pg-duzeltmeleri] görünürlük ızgarasının açı adımı 0.2°: VLP-16'nın 10 Hz'deki yatay adımı
+
+
+def msg2pts_ring(msg: PointCloud2):
+    """Ham taramadan xyz ve her noktanın halka numarası (CuPy). Halka alanı yoksa halka None."""
+    field = next((f for f in msg.fields if f.name == "ring"), None)
+    if field is None:
+        return msg2pts(msg), None
+    dtype = np.dtype({"names": ["ring"], "formats": [ROS_DATATYPE_TO_NP[field.datatype]], "offsets": [field.offset],
+                      "itemsize": msg.point_step})
+    ring = np.frombuffer(msg.data, dtype=dtype, count=msg.width * msg.height)["ring"].astype(np.int32)
+    return msg2pts(msg), cp.asarray(ring)
+
+
+def visible_mask(pts, ref_pts, ref_ring, tau, az_bins=VIS_AZ_BINS):
+    """[pg-duzeltmeleri] LU bulutunun hangi noktaları LiDAR'ın şimdiki yerinden görünüyor (bool).
+
+    pts: LU bulutu; ref_pts, ref_ring: en yeni ham tarama ve halka numaraları (ikisi de en yeni taramanın
+    çerçevesinde). LU eski taramaları robotun hareketi kadar kaydırıyor; ama robot o arada yer değiştirdiği
+    için eski bir tarama, şimdi önünde başka bir yüzey olan bir noktayı görmüş olabilir (ör. öndeki ağacın
+    arkası). Bir nokta, aynı yönde en yeni taramanın hemen altındaki ve hemen üstündeki halkanın ölçtüğü
+    uzaklıkların büyüğünden (1 + tau) kattan daha uzaktaysa önünde bir yüzey var demektir: atılır.
+    Tutulanlar: en yeni taramanın o yönde (±1 açı adımı) iki halkadan birinde bir şey ölçmediği noktalar
+    (gökyüzü), halkaların üstünde ya da altında kalan noktalar ve en yeni taramanın kendi noktaları."""
+    ok = cp.isfinite(ref_pts).all(axis=1)
+    rp, rr = ref_pts[ok], ref_ring[ok]
+    n_ring = int(rr.max()) + 1
+    # en yeni taramanın ızgarası: [halka, açı adımı] -> o hücredeki en büyük uzaklık (yoksa -inf)
+    az = ((cp.arctan2(rp[:, 1], rp[:, 0]) + cp.pi) * (az_bins / (2 * cp.pi))).astype(cp.int32) % az_bins
+    grid = cp.full(n_ring * az_bins, -cp.inf, dtype=cp.float32)
+    cupyx.scatter_max(grid, rr * az_bins + az, cp.linalg.norm(rp, axis=1).astype(cp.float32))
+    grid = grid.reshape(n_ring, az_bins)
+    grid = cp.maximum(grid, cp.maximum(cp.roll(grid, 1, axis=1), cp.roll(grid, -1, axis=1)))
+    # halkaların yükselme açıları (bu taramadaki ortalaması), küçükten büyüğe
+    el_ref = cp.arctan2(rp[:, 2], cp.hypot(rp[:, 0], rp[:, 1]))
+    count = cp.bincount(rr, minlength=n_ring)
+    rings = cp.flatnonzero(count > 0)
+    elev = (cp.bincount(rr, weights=el_ref, minlength=n_ring) / cp.maximum(count, 1))[rings]
+    order = cp.argsort(elev)
+    rings, elev = rings[order], elev[order]
+    # her nokta için aynı yönde hemen altındaki ve üstündeki halkanın ölçtüğü uzaklık
+    r = cp.linalg.norm(pts, axis=1)
+    el = cp.arctan2(pts[:, 2], cp.hypot(pts[:, 0], pts[:, 1]))
+    az = ((cp.arctan2(pts[:, 1], pts[:, 0]) + cp.pi) * (az_bins / (2 * cp.pi))).astype(cp.int32) % az_bins
+    k = cp.searchsorted(elev, el, side="right") - 1
+    between = (k >= 0) & (k < len(rings) - 1)
+    k = cp.clip(k, 0, len(rings) - 2)
+    below, above = grid[rings[k], az], grid[rings[k + 1], az]
+    hidden = between & (below > -cp.inf) & (above > -cp.inf) & (r > (1 + tau) * cp.maximum(below, above))
+    return ~hidden
+
+
 def cart_pts_to_depth_image(cart_pts, camera_info_msg, image_shape, T_cam_lidar=None, nearest=False):
     """LiDAR noktalarını kameranın derinlik görüntüsüne düşürür.
 
@@ -563,6 +615,10 @@ class SensorFusionNode(Node):
         # aynı yüzey sınırı: üstteki ve alttaki çizgi en çok bu oranda farklı olabilir (0.2 = %20; negatif: sınır yok)
         self.declare_parameter("pg_fill_tau", 0.2)
         self.declare_parameter("lidar_ring_deg", 2.0)  # LiDAR'ın iki halkası arası açı (VLP-16: 2°)
+        # görünürlük: LU'nun eski taramalarından, önünde en yeni taramanın ölçtüğü bir yüzey olan noktaları at
+        self.declare_parameter("pg_visibility", False)
+        self.declare_parameter("pg_visibility_tau", 0.2)  # nokta, önündeki yüzeyden en az bu oranda uzaksa atılır
+        self.declare_parameter("lidar_raw_topic", "/velodyne_points")  # en yeni ham tarama (halka alanıyla)
 
         # ---- Read params ----
         self.ZED_DEPTH_TOPIC = self.get_parameter("zed_depth_topic").value
@@ -616,6 +672,11 @@ class SensorFusionNode(Node):
         self.PG_FILL_TAU = float("inf") if tau < 0 else tau
         self.LIDAR_RING_DEG = float(self.get_parameter("lidar_ring_deg").value)
         self.fill_heights = None   # ilk karede kamera bilgisinden hesaplanır
+        self.PG_VISIBILITY = bool(self.get_parameter("pg_visibility").value)
+        self.PG_VISIBILITY_TAU = float(self.get_parameter("pg_visibility_tau").value)
+        self.LIDAR_RAW_TOPIC = str(self.get_parameter("lidar_raw_topic").value)
+        self.raw_scans = {}            # görünürlük: son ham taramalar, başlık damgasına göre
+        self.vis_stats = [0, 0, 0, 0]  # kare, en yeni taraması bulunamayan kare, toplam nokta, atılan nokta
         if self.PG_FILL_BETWEEN and self.PG_HOLE_FILL != "lidar":
             raise ValueError("pg_fill_between yalnız pg_hole_fill=lidar ile kullanılabilir (inpaint ZED'in ölçmediği "
                              "yeri ~0 m'den başlatıyor; bu değerler yayınlanmamalı)")
@@ -734,6 +795,17 @@ class SensorFusionNode(Node):
             allow_headerless=False,
         )
         self.ats.registerCallback(self.synchronized_callback)
+        if self.PG_VISIBILITY:
+            # [pg-duzeltmeleri] LU bulutunun damgası en yeni ham taramanınki; ham hâli görünürlük için saklanır
+            self.raw_sub = self.create_subscription(PointCloud2, self.LIDAR_RAW_TOPIC, self.raw_scan_callback, 30)
+            self.get_logger().info(f"Görünürlük kontrolü açık: en yeni tarama {self.LIDAR_RAW_TOPIC}, "
+                                   f"sınır %{100 * self.PG_VISIBILITY_TAU:.0f}")
+
+    def raw_scan_callback(self, msg: PointCloud2):
+        st = msg.header.stamp
+        self.raw_scans[st.sec * 10**9 + st.nanosec] = msg
+        while len(self.raw_scans) > 30:
+            del self.raw_scans[min(self.raw_scans)]
 
     def destroy_node(self):
         try:
@@ -804,6 +876,26 @@ class SensorFusionNode(Node):
         msg_to_pts_start_time = time.time()
         vlp_pts = msg2pts(vlp_pc_msg)
         msg_to_pts_time_ms = (time.time() - msg_to_pts_start_time) * 1000.0
+
+        if self.PG_VISIBILITY:
+            # [pg-duzeltmeleri] LU'nun eski taramalarından, LiDAR'ın şimdiki yerinden görünmeyen noktalar atılır
+            st = vlp_pc_msg.header.stamp
+            ref = self.raw_scans.get(st.sec * 10**9 + st.nanosec)
+            ref_pts, ref_ring = msg2pts_ring(ref) if ref is not None else (None, None)
+            self.vis_stats[0] += 1
+            if ref_ring is None:
+                self.vis_stats[1] += 1
+                self.get_logger().warning("Görünürlük: bu bulutun en yeni ham taraması (halka alanıyla) yok, "
+                                          "kare kontrolsüz", throttle_duration_sec=5.0)
+            else:
+                visible = visible_mask(vlp_pts, ref_pts, ref_ring, self.PG_VISIBILITY_TAU)
+                self.vis_stats[2] += int(vlp_pts.shape[0])
+                self.vis_stats[3] += int(vlp_pts.shape[0] - int(cp.count_nonzero(visible)))
+                vlp_pts = vlp_pts[visible]
+            if self.vis_stats[0] % 100 == 0:
+                n, eksik, top, at = self.vis_stats
+                self.get_logger().info(f"Görünürlük: {n} karede noktaların %{100 * at / max(top, 1):.1f}'i atıldı; "
+                                       f"en yeni taraması bulunamayan kare {eksik}")
 
         cart_to_pts_start_time = time.time()
         vlp_sph_pts_raw = cart_to_sph_pts(vlp_pts[vlp_pts[:, 0] > 0])
