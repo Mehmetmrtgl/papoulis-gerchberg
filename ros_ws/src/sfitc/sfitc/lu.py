@@ -135,6 +135,10 @@ class PointCloudTransformer(Node):
 
         # Optional: publish cumulative clouds less often (keeps timing stable)
         self.declare_parameter("cumulative_publish_hz", 0.0)  # 0 = publish every processed frame
+        # [lu-lidar-ofset] LiDAR'ın base_link'e göre konumu b (m); lu.cpp'dekiyle aynı. Üçü de 0: b yok sayılır.
+        self.declare_parameter("lidar_offset_x", 0.0)
+        self.declare_parameter("lidar_offset_y", 0.0)
+        self.declare_parameter("lidar_offset_z", 0.0)
 
         self.pc_history_size = int(self.get_parameter("pc_history_size").value)
         self.pc_topic = str(self.get_parameter("pc_topic").value)
@@ -154,6 +158,11 @@ class PointCloudTransformer(Node):
         self.slop_sec = float(self.get_parameter("slop_sec").value)
         self.sync_queue_size = int(self.get_parameter("sync_queue_size").value)
         self.cumulative_publish_hz = float(self.get_parameter("cumulative_publish_hz").value)
+        self.lidar_offset = np.array([float(self.get_parameter(f"lidar_offset_{k}").value) for k in "xyz"],
+                                     dtype=np.float32)
+        self.use_offset = bool(np.any(self.lidar_offset != 0))
+        self.get_logger().info(f"lidar_offset (base_link -> LiDAR) = {self.lidar_offset.tolist()} m "
+                               f"({'kullanılıyor' if self.use_offset else 'yok sayılıyor'})")
 
         if tft is None:
             raise RuntimeError(
@@ -410,6 +419,8 @@ class PointCloudTransformer(Node):
         # Step 1: PC -> points (FAST)
         t1 = time.perf_counter()
         xyz_np = pc2_to_xyz_numpy_fast(pc_msg)  # (N,3) float32
+        if self.use_offset:
+            xyz_np = xyz_np + self.lidar_offset   # LiDAR çerçevesinden base_link'e (dönme yok sayılır)
         pc_to_points_ms = (time.perf_counter() - t1) * 1000.0
 
         # Step 2: transform (GPU or CPU), 3x3
@@ -471,12 +482,15 @@ class PointCloudTransformer(Node):
         #   z = R_n^T (y - p_n) = R_n^T (R_i x + p_i - p_n)      (satır vektörüyle: z = (y - p_n) @ R_n)
         # En yeni tarama için z = x (ham tarama); eskiler robotun o andan beri yaptığı hareket kadar geri kaydırılır.
         # (Önceki hâli z = R_i x idi: konum hiç kullanılmıyor, yön mutlak olarak uygulanıyordu.)
-        # LiDAR'ın base_link'e göre kayıklığı b (~4 cm yatay) yok sayılıyor; hatası ~|b|·(dönüş açısı).
+        # lidar_offset (b) verilmişse: z = R_n^T (R_i (x + b) + p_i - p_n) - b (b 2. adımdan önce eklendi).
+        # Verilmemişse b yok sayılır; hatası |(R_n^T R_i - I) b| ~ |b_xy|·(pencere içindeki dönüş açısı).
         t6 = time.perf_counter()
         cum_origin_ms = 0.0
         cum_origin_create_ms = 0.0
         if do_cum:
             points_cum_origin = ((points_cum - t) @ R).astype(np.float32, copy=False)
+            if self.use_offset:
+                points_cum_origin = points_cum_origin - self.lidar_offset
 
             t6b = time.perf_counter()
             cum_origin_msg = create_cloud_from_np(pc_msg.header, pc_msg.fields, points_cum_origin)

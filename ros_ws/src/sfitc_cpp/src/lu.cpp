@@ -57,6 +57,15 @@ public:
     sync_queue_size_ = this->declare_parameter<int>("sync_queue_size", 10);
     slop_sec_        = this->declare_parameter<double>("slop_sec", 0.1);
 
+    // [lu-lidar-ofset] LiDAR'ın base_link'e göre konumu b (m). Odometri base_link'in pozunu verir; tarama önce b kadar
+    // kaydırılıp base_link'e getirilir, taşındıktan sonra geri alınır. LiDAR'ın base_link'e göre dönüklüğü yok sayılır
+    // (CitrusFarm'da birim). Üçü de 0: b yok sayılır (önceki davranış, çıktı bit bit aynı).
+    lidar_offset_ = Eigen::Vector3f(
+      static_cast<float>(this->declare_parameter<double>("lidar_offset_x", 0.0)),
+      static_cast<float>(this->declare_parameter<double>("lidar_offset_y", 0.0)),
+      static_cast<float>(this->declare_parameter<double>("lidar_offset_z", 0.0)));
+    use_offset_ = lidar_offset_.squaredNorm() > 0.0f;
+
     // QoS knobs
     std::string pub_reliability = this->declare_parameter<std::string>("pub_reliability", "best_effort"); // "best_effort" or "reliable"
 
@@ -94,6 +103,8 @@ public:
       "Started. pc_history_size=%d pc_topic=%s odom_topic=%s pub_reliability=%s",
       pc_history_size_, pc_topic_.c_str(), odom_topic_.c_str(), pub_reliability.c_str()
     );
+    RCLCPP_INFO(get_logger(), "lidar_offset (base_link -> LiDAR) = %.4f %.4f %.4f m (%s)",
+      lidar_offset_.x(), lidar_offset_.y(), lidar_offset_.z(), use_offset_ ? "kullanılıyor" : "yok sayılıyor");
   }
 
 private:
@@ -106,6 +117,8 @@ private:
   std::string transformed_topic_, cumulative_topic_, cum_origin_topic_;
   int sync_queue_size_{10};
   double slop_sec_{0.1};
+  Eigen::Vector3f lidar_offset_{Eigen::Vector3f::Zero()};
+  bool use_offset_{false};
 
   // Publishers
   rclcpp::Publisher<PointCloud2>::SharedPtr pub_transformed_;
@@ -222,7 +235,9 @@ private:
 
       if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) continue;
 
-      Eigen::Vector3f v = R * Eigen::Vector3f(x, y, z) + t;
+      // Dünyada: y = R_i (x + b) + p_i  (b = 0 iken R_i x + p_i)
+      Eigen::Vector3f v = use_offset_ ? Eigen::Vector3f(R * (Eigen::Vector3f(x, y, z) + lidar_offset_) + t)
+                                      : Eigen::Vector3f(R * Eigen::Vector3f(x, y, z) + t);
       dstT[count*3 + 0] = v.x();
       dstT[count*3 + 1] = v.y();
       dstT[count*3 + 2] = v.z();
@@ -250,7 +265,8 @@ private:
     // ile:  z = R_n^T (y - p_n) = R_n^T (R_i x + p_i - p_n).
     // En yeni taramanın kendisi için z = x (ham tarama); eskiler robotun o andan beri yaptığı hareket kadar
     // geri kaydırılır. (Önceki hâli z = R_i x idi: konum hiç kullanılmıyor, yön mutlak olarak uygulanıyordu.)
-    // LiDAR'ın base_link'e göre kayıklığı b (~4 cm yatay) yok sayılıyor; hatası ~|b|·(dönüş açısı).
+    // lidar_offset (b) verilmişse: z = R_n^T (R_i (x + b) + p_i - p_n) - b. Verilmemişse b yok sayılır;
+    // hatası |(R_n^T R_i - I) b| ~ |b_xy|·(pencere içindeki dönüş açısı).
     const Eigen::Matrix3f Rn_T = R.transpose();
 
     // We publish in chronological ring order: oldest -> newest
@@ -265,7 +281,8 @@ private:
       float *dstZ = out_cum_origin_.data() + write*3;
       for (uint32_t j = 0; j < c; ++j) {
         const Eigen::Vector3f y(srcT[j*3 + 0], srcT[j*3 + 1], srcT[j*3 + 2]);
-        const Eigen::Vector3f zv = Rn_T * (y - t);
+        Eigen::Vector3f zv = Rn_T * (y - t);
+        if (use_offset_) zv -= lidar_offset_;
         dstZ[j*3 + 0] = zv.x();
         dstZ[j*3 + 1] = zv.y();
         dstZ[j*3 + 2] = zv.z();

@@ -6,6 +6,8 @@ karşılaştırılır (R_i, p_i: i. taramadaki araç pozu):
   ham:          x                              taramalar hiç taşınmadan üst üste (tezin ROS 1 kodu)
   mutlak dönük: R_i x                          her tarama aracın başlangıca göre yönü kadar döndürülmüş (main dalı)
   taşınmış:     R_n^T (R_i x + p_i - p_n)      odometriyle en yeni taramanın çerçevesine taşınmış (lu-hareket-telafisi)
+  ofsetli:      R_n^T (R_i (x+b) + p_i - p_n) - b   aynısı, LiDAR'ın base_link'e göre konumu b ile (LU_LIDAR_OFFSET=true)
+                b ortamdan: LU_OFSET_B="0.04,0,0.3787" (varsayılan, citrusfarm_tf'teki base_link -> velodyne)
 Hangisine yakınsa LU onu yapıyor demektir. Yanına, o taramadan beri robotun aldığı yolu ve dönüşü yazar.
 
 Kullanım (container içinde, rosbags'li ortamla):
@@ -15,6 +17,7 @@ Kullanım (container içinde, rosbags'li ortamla):
 Robot dururken üç aday aynıdır; farkı görmek için robot hareket ederken (ve dönerken) kaydedilmiş bag kullan.
 """
 import math
+import os
 import sys
 
 import numpy as np
@@ -26,6 +29,7 @@ LU_T, HAM_T, ODOM_T = "/cumulative_origin_point_cloud", "/velodyne_points", "/ja
 yol = Path(sys.argv[1])
 kac = int(sys.argv[2]) if len(sys.argv) > 2 else 4
 P_MAX = int(sys.argv[3]) if len(sys.argv) > 3 else 10 ** 9
+B = np.array([float(v) for v in os.environ.get("LU_OFSET_B", "0.04,0,0.3787").split(",")])
 
 
 def xyz(msg):
@@ -87,7 +91,8 @@ for sira in np.linspace(len(lu) // 4, len(lu) - 1, kac).astype(int):
         P64 = P.astype(np.float64)
         R_i, p_i = poz(t)
         R_n, p_n = ref if ref is not None else (R_i, p_i)   # en yeni parça taşımanın referansı
-        f = {"ham": P64, "mutlak dönük": P64 @ R_i.T, "taşınmış": ((P64 @ R_i.T) + p_i - p_n) @ R_n}
+        f = {"ham": P64, "mutlak dönük": P64 @ R_i.T, "taşınmış": ((P64 @ R_i.T) + p_i - p_n) @ R_n,
+             "ofsetli": (((P64 + B) @ R_i.T) + p_i - p_n) @ R_n - B}
         fark = {k: float(np.median(np.linalg.norm(parca - v, axis=1))) for k, v in f.items()}
         # Pozu en yakın odometri mesajından alıyoruz; LU'nun eşleştirdiği mesaj 0.1 s'ye kadar farklı olabilir.
         # Hızlı dönüşte bu, birkaç on cm fark yaratır; 0.5 m'den büyük fark "bu tarama değil" demek.
@@ -102,10 +107,10 @@ for sira in np.linspace(len(lu) // 4, len(lu) - 1, kac).astype(int):
         continue
     t_n = eslesen[0][0]
     print(f"{'parça':>6s} {'zaman':>7s} {'robot o andan beri':>24s} {'yön':>7s}   parçanın farkı (medyan, m)")
-    print(f"{'':>6s} {'':>7s} {'':>24s} {'':>7s}   {'ham':>8s} {'mutlak dönük':>13s} {'taşınmış':>9s}")
+    print(f"{'':>6s} {'':>7s} {'':>24s} {'':>7s}   {'ham':>8s} {'mutlak dönük':>13s} {'taşınmış':>9s} {'ofsetli':>8s}")
     for k, (t, n, fark, yl, don, yon) in enumerate(eslesen):
         print(f"{-k:6d} {t - t_n:+6.2f}s {yl:6.2f} m yol, {don:+6.1f}° {yon:+6.0f}°   "
-              f"{fark['ham']:8.3f} {fark['mutlak dönük']:13.3f} {fark['taşınmış']:9.3f}")
+              f"{fark['ham']:8.3f} {fark['mutlak dönük']:13.3f} {fark['taşınmış']:9.3f} {fark['ofsetli']:8.3f}")
     eski = [e for e in eslesen[1:] if e[3] > 0.3]   # robotun en az 30 cm ilerlediği eski taramalar
     if eski:
         kazanan = {min(e[2], key=e[2].get) for e in eski}
@@ -117,6 +122,7 @@ print()
 anlam = {"ham": "taramalar ham hâlde üst üste (odometri etkisiz) -> tezin ROS 1 kodu",
          "mutlak dönük": "her tarama aracın mutlak yönü kadar döndürülmüş, konum kullanılmamış -> main dalının kodu",
          "taşınmış": "taramalar odometriyle en yeni taramanın çerçevesine taşınmış -> lu-hareket-telafisi dalı",
+         "ofsetli": "taramalar LiDAR'ın base_link'e göre konumu da hesaba katılarak taşınmış -> LU_LIDAR_OFFSET=true",
          "karışık": "parçaların bir kısmı bir adaya, bir kısmı diğerine uyuyor; tabloya bak",
          "durağan": "robot bu pencerede neredeyse durmuş, karar verilemez"}
 for k in sorted(set(kararlar), key=kararlar.index):

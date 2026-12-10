@@ -13,6 +13,10 @@ def generate_launch_description():
                               description='Kayan penceredeki LiDAR taraması sayısı (tezdeki H).'),
         DeclareLaunchArgument('odom_topic', default_value='/odometry/filtered'),
         DeclareLaunchArgument('use_sim_time', default_value='true'),
+        # [lu-lidar-ofset] LiDAR'ın base_link'e göre konumu (m); 0 0 0: yok sayılır (önceki davranış).
+        DeclareLaunchArgument('lidar_offset_x', default_value='0.0'),
+        DeclareLaunchArgument('lidar_offset_y', default_value='0.0'),
+        DeclareLaunchArgument('lidar_offset_z', default_value='0.0'),
         Node(
             package="sfitc_cpp",
             executable="lu",
@@ -32,6 +36,9 @@ def generate_launch_description():
                 "slop_sec": 0.1,
                 "pub_reliability": "reliable",  # or "reliable"
                 "use_sim_time": ParameterValue(LaunchConfiguration('use_sim_time'), value_type=bool),
+                "lidar_offset_x": ParameterValue(LaunchConfiguration('lidar_offset_x'), value_type=float),
+                "lidar_offset_y": ParameterValue(LaunchConfiguration('lidar_offset_y'), value_type=float),
+                "lidar_offset_z": ParameterValue(LaunchConfiguration('lidar_offset_z'), value_type=float),
             }]
         )
     ])

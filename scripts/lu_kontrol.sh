@@ -4,6 +4,7 @@
 #
 # Kullanım:  ./scripts/lu_kontrol.sh [başlangıç_s=40] [süre_s=35] [H=10]
 #   Ortam: LU=cpp (varsayılan, hattın kullandığı lu.cpp) ya da LU=py (sfitc/lu.py); CITRUS_BAG=/citrus/... (başka bag)
+#          LU_LIDAR_OFFSET=true: LU'ya LiDAR'ın base_link'e göre konumu (0.04 0 0.3787 m) verilir
 #   Varsayılan parça (40–75 s) robotun ilk 180° dönüşünü ve sonrasını içerir: "ham", "mutlak dönük" ve
 #   "taşınmış" adayları ancak robot ilerleyip başlangıç yönünden saptığında birbirinden ayrılır.
 # Çıktı: results/lu_kontrol_<tarih>/ (kayıt + rapor.txt)
@@ -21,18 +22,21 @@ docker exec pg_ros2 bash -lc 'mkdir -p /app/results && cd /app/ros_ws && colcon 
     --cmake-args -DCMAKE_BUILD_TYPE=Release > /app/results/colcon_son.log 2>&1 \
     || { tail -30 /app/results/colcon_son.log; exit 1; }'
 { echo "dal=$(git -C "$KOK" rev-parse --abbrev-ref HEAD) commit=$(git -C "$KOK" rev-parse --short HEAD)"
-  echo "parça=${BAS}+${SURE} s  H=$H  LU=${LU:-cpp}"; } | tee "$KOK/results/$AD.bilgi"
+  echo "parça=${BAS}+${SURE} s  H=$H  LU=${LU:-cpp}  LU_LIDAR_OFFSET=${LU_LIDAR_OFFSET:-false}"; } | tee "$KOK/results/$AD.bilgi"
 
 docker exec -e AD="$AD" -e BAS="$BAS" -e SURE="$SURE" -e H="$H" \
-    -e CITRUS_BAG="${CITRUS_BAG:-/citrus/01_13B_Jackal}" -e LU="${LU:-cpp}" pg_ros2 bash -lc '
+    -e CITRUS_BAG="${CITRUS_BAG:-/citrus/01_13B_Jackal}" -e LU="${LU:-cpp}" \
+    -e LU_LIDAR_OFFSET="${LU_LIDAR_OFFSET:-false}" pg_ros2 bash -lc '
 set -u
 K=/app/results/$AD; mkdir -p $K; mv /app/results/$AD.bilgi $K/bilgi.txt
+if [ "$LU_LIDAR_OFFSET" = true ]; then OX=0.04; OY=0.0; OZ=0.3787; else OX=0.0; OY=0.0; OZ=0.0; fi
 if [ "$LU" = py ]; then
   ros2 run sfitc lu --ros-args -p use_sim_time:=true -p pc_history_size:=$H -p pc_topic:=/velodyne_points \
-      -p odom_topic:=/jackal_velocity_controller/odom > $K/lu.log 2>&1 &
+      -p odom_topic:=/jackal_velocity_controller/odom \
+      -p lidar_offset_x:=$OX -p lidar_offset_y:=$OY -p lidar_offset_z:=$OZ > $K/lu.log 2>&1 &
 else
   ros2 launch sfitc_cpp lu.launch.py pc_history_size:=$H odom_topic:=/jackal_velocity_controller/odom \
-      > $K/lu.log 2>&1 &
+      lidar_offset_x:=$OX lidar_offset_y:=$OY lidar_offset_z:=$OZ > $K/lu.log 2>&1 &
 fi
 ros2 bag record -s mcap -o $K/kayit /velodyne_points /jackal_velocity_controller/odom \
     /cumulative_origin_point_cloud > $K/record.log 2>&1 &

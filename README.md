@@ -132,6 +132,7 @@ RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 
 | `PG_FINAL_FORCE`, `PG_KEEP_LIDAR`, `PG_HOLE_FILL`, `PG_EXTRINSIC`, `PG_NEAREST`, `PG_LPF_PAD`, `PG_AUTO_CROP` | PG düzeltmeleri, [aşağıda](#pg-düzeltmeleri-pg-duzeltmeleri-dalı) | hepsi açık |
 | `PG_FILL_BETWEEN`, `PG_FILL_TAU` | iki LiDAR çizgisi arasını doldurma (9. düzeltme) ve aynı yüzey sınırı (0.2 = %20; -1.0 = sınır yok; ondalıklı yaz) | `false`, `0.2` |
 | `PG_VISIBILITY`, `PG_VISIBILITY_TAU` | görünürlük kontrolü (10. düzeltme) ve sınırı (0.2: nokta önündeki yüzeyden en az %20 uzaksa atılır; ondalıklı yaz) | `false`, `0.2` |
+| `LU_LIDAR_OFFSET` | `true`: LU, LiDAR'ın `base_link`'e göre konumunu (0.04, 0, 0.3787 m) hesaba katar; aşağıda | `false` |
 | `ICP_ODOM` | `true`: yalnız derinlikten ICP odometrisi yapan iki kol daha koşar (`pg_derinlik`, `lidar`; aşağıda) | `false` |
 | `BAG_RATE` | oynatma hızı | 0.5 |
 | `BAG_DURATION` | yalnız ilk N saniye | bütün kayıt |
@@ -174,6 +175,16 @@ dönüşü) tek başına çalıştırır ve çıktısının her parçasını ham
 adaydan hangisine uyduğunu yazar: ham tarama (`x`, tezin ROS 1 kodu), aracın mutlak yönü kadar döndürülmüş
 (`R_i x`, `citrusfarm` dalının kodu) ya da odometriyle en yeni taramanın çerçevesine taşınmış
 (`R_nᵀ (R_i x + p_i − p_n)`, bu dal). `LU=py` ile `sfitc/lu.py`'yi denetler.
+
+**LiDAR'ın `base_link`'e göre konumu (`LU_LIDAR_OFFSET`, seçenek):** Odometri `base_link`'in pozunu veriyor,
+LiDAR ise ondan b = (0.04, 0, 0.3787) m uzakta. LU bunu varsayılan olarak yok sayar; açılınca tarama önce b
+kadar kaydırılıp taşınır, sonra geri alınır: `R_nᵀ (R_i (x + b) + p_i − p_n) − b` (`lu.cpp` ve `lu.py`,
+parametreler `lidar_offset_x/y/z`; üçü de 0 iken çıktı öncekiyle bit bit aynı). LiDAR'ın `base_link`'e göre
+dönüklüğü yok sayılır (CitrusFarm'da birim). Etkisi yalnız robot dönerken: |(R_nᵀ R_i − I) b| ≈ 2·4 cm·sin(Δψ/2).
+`lu_kontrol.py` bunu dördüncü aday (`ofsetli`) olarak yazar. Kaydın 40–75. saniyelerinde (pencerede en çok 25°
+dönüş) eski taramalar en çok 1.7 cm kayıyor. Ağaç noktalarının en yeni taramaya uzaklığı (`results/lu_ofset/
+hizalama.py`, 34 an) b'siz 16.25 cm, b'li 16.29 cm; pencerede ≥10° dönülen 7 anda 15.67 / 15.82 cm (b'li 3/7'de
+daha iyi). Yani fark tekerlek odometrisinin dönüşteki hatasının altında kalıyor; APE'ye etkisi ölçülmedi.
 
 ### Tezin ROS 1 hattından farkları
 

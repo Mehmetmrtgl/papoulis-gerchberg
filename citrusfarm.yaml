@@ -34,6 +34,7 @@ environment:
   PG_FILL_TAU: "0.2"       # ara doldurmada aynı yüzey sınırı (0.2 = %20); -1.0: sınır yok. Ondalıklı yaz.
   PG_VISIBILITY: "false"   # LU'nun eski taramalarından, önünde en yeni taramanın ölçtüğü yüzey olan noktaları at
   PG_VISIBILITY_TAU: "0.2" # görünürlükte sınır: nokta önündeki yüzeyden en az bu oranda uzaksa atılır. Ondalıklı yaz.
+  LU_LIDAR_OFFSET: "false" # true: LU, LiDAR'ın base_link'e göre konumunu (0.04 0 0.3787 m, citrusfarm_tf) hesaba katar
   ICP_ODOM: "false"        # true: yalnız derinlikten ICP odometrisi de hesapla (pg_derinlik ve lidar kolları)
   BAG_RATE: "0.5"       # oynatma hızı (tezin ROS 1 koşuları 0.5)
   BAG_DURATION: ""      # boş: bütün kayıt (1287 s). Kısa deneme için örn. 200
@@ -50,8 +51,9 @@ windows:
     layout: even-vertical
     panes:
       - |
+        if [ "$LU_LIDAR_OFFSET" = "true" ]; then OFS="lidar_offset_x:=0.04 lidar_offset_y:=0.0 lidar_offset_z:=0.3787"; else OFS=""; fi
         ros2 launch sfitc_cpp lu.launch.py pc_history_size:=$LU_HISTORY \
-          odom_topic:=/jackal_velocity_controller/odom
+          odom_topic:=/jackal_velocity_controller/odom $OFS
       - |
         mkdir -p results/$RUN_NAME && cd results/$RUN_NAME && ros2 run sfitc pg --ros-args \
           -p use_sim_time:=true \
