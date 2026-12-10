@@ -132,6 +132,7 @@ RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 
 | `PG_FINAL_FORCE`, `PG_KEEP_LIDAR`, `PG_HOLE_FILL`, `PG_EXTRINSIC`, `PG_NEAREST`, `PG_LPF_PAD`, `PG_AUTO_CROP` | PG düzeltmeleri, [aşağıda](#pg-düzeltmeleri-pg-duzeltmeleri-dalı) | hepsi açık |
 | `PG_FILL_BETWEEN`, `PG_FILL_TAU` | iki LiDAR çizgisi arasını doldurma (9. düzeltme) ve aynı yüzey sınırı (0.2 = %20; -1.0 = sınır yok; ondalıklı yaz) | `false`, `0.2` |
 | `PG_VISIBILITY`, `PG_VISIBILITY_TAU` | görünürlük kontrolü (10. düzeltme) ve sınırı (0.2: nokta önündeki yüzeyden en az %20 uzaksa atılır; ondalıklı yaz) | `false`, `0.2` |
+| `ICP_ODOM` | `true`: yalnız derinlikten ICP odometrisi yapan iki kol daha koşar (`pg_derinlik`, `lidar`; aşağıda) | `false` |
 | `BAG_RATE` | oynatma hızı | 0.5 |
 | `BAG_DURATION` | yalnız ilk N saniye | bütün kayıt |
 | `BEKLE` | `1`: betik hat bitene kadar bekler (art arda koşular için) | 0 |
@@ -153,6 +154,17 @@ Her kol için bir satır yazar ve `results/<RUN_NAME>/degerlendirme/` altına y�
 
 İki kol aynı oynatmadan beslenir: `/rtabmap/zed/odom` yalnız ZED derinliğiyle, `/rtabmap/pg/odom` PG
 derinliğiyle. Renkli görüntü, kalibrasyon ve IMU iki kolda da aynıdır.
+
+`ICP_ODOM=true` iken aynı oynatmadan iki kol daha beslenir. İkisi de yalnız derinlik kullanır (kamera
+görüntüsü ve IMU yok) ve aynı yöntemle, RTAB-Map'in ICP odometrisiyle (`icp_odometry`) çalışır:
+
+- `/rtabmap/pg_derinlik/odom`: PG'nin derinlik görüntüsünden nokta bulutu (`point_cloud_xyz`, her 4 pikselden
+  biri). Görsel PG kolu (`/rtabmap/pg/odom`) aynı derinliği renkli görüntü ve IMU ile kullanır.
+- `/rtabmap/lidar/odom`: ham VLP-16 taraması (`/velodyne_points`), LU ve odometri kullanılmadan.
+
+ICP ayarları (`sensor_system/config/citrusfarm_icp_odom.yaml`) RTAB-Map'in kendi 3B LiDAR örneğinden aynen
+alındı; bu veriye göre ayarlanmadı. Taramalar düzeltilmiyor (deskew), çünkü kayıttaki LiDAR noktalarında
+ölçüm zamanı yok. Değerlendirme bu kolları kayıtta varsa kendiliğinden ekler.
 
 **LU'yu denetlemek:** `./scripts/lu_kontrol.sh` LU'yu kaydın 40–75. saniyeleriyle (robotun ilk 180°
 dönüşü) tek başına çalıştırır ve çıktısının her parçasını ham taramayla karşılaştırır. Her parça için üç

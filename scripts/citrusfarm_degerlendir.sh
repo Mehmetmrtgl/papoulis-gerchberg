@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Host'ta çalıştır. Bir ya da birkaç CitrusFarm koşusunun odometrisini referansla (GPS-RTK, /gps/fix/odometry)
-# karşılaştırır. Kullanım:  ./scripts/citrusfarm_degerlendir.sh <RUN_NAME> [<RUN_NAME> ...]
+# karşılaştırır (ICP_ODOM=true koşularında pg_derinlik ve lidar kollarını da). Kullanım:  ./scripts/citrusfarm_degerlendir.sh <RUN_NAME> [<RUN_NAME> ...]
 #
 # Ölçüt: evo ile APE (mutlak konum hatası), tezdeki gibi:
 #   evo_ape tum gt.tum kol.tum -a --t_max_diff 0.05     (SE(3) hizalama, ölçek yok; RMSE, metre)
@@ -18,13 +18,24 @@ evo_config set plot_backend Agg > /dev/null 2>&1 || true
 K=/app/results/$AD
 [ -d "$K/odom" ] || { echo "$AD: $K/odom yok" >&2; exit 1; }
 rm -rf "$K/degerlendirme"; mkdir -p "$K/degerlendirme"; cd "$K/degerlendirme"
-evo_traj bag2 ../odom /gps/fix/odometry /rtabmap/zed/odom /rtabmap/pg/odom --save_as_tum > evo_traj.log 2>&1 || true
+# Kayıtta mesajı olan kollar (evo, kayıtta olmayan bir topic istenirse hiçbirini çıkarmıyor).
+# ICP_ODOM=true koşularında yalnız derinlikten iki kol daha var: pg_derinlik, lidar.
+VAR=$(python3 - <<PY
+import yaml
+m = yaml.safe_load(open("../odom/metadata.yaml"))["rosbag2_bagfile_information"]
+n = {t["topic_metadata"]["name"]: t["message_count"] for t in m["topics_with_message_count"]}
+print(" ".join(k for k in ("zed", "pg", "pg_derinlik", "lidar") if n.get("/rtabmap/" + k + "/odom", 0) > 0))
+PY
+)
+TOPICLER=""; for k in $VAR; do TOPICLER="$TOPICLER /rtabmap/$k/odom"; done
+EK=""; for k in $VAR; do case $k in pg_derinlik|lidar) EK="$EK $k";; esac; done
+evo_traj bag2 ../odom /gps/fix/odometry $TOPICLER --save_as_tum > evo_traj.log 2>&1 || true
 [ -s gps_fix_odometry.tum ] || { echo "$AD: kayıtta referans (/gps/fix/odometry) yok" >&2; exit 1; }
 : > ozet.txt
-for kol in zed pg; do
+for kol in zed pg $EK; do
   T=rtabmap_${kol}_odom.tum
   if [ ! -s $T ]; then
-    printf "%-24s %-4s odometri yok\n" "$AD" $kol | tee -a ozet.txt; continue
+    printf "%-24s %-11s odometri yok\n" "$AD" $kol | tee -a ozet.txt; continue
   fi
   # İz kaybı pozlarını (tam (0,0,0)) ayır.
   python3 - $T <<EOF
@@ -38,12 +49,12 @@ EOF
   read SIFIR TOPLAM SURE < ${T%.tum}_sifir.txt
   g() { awk -v k=rmse "\$1==k {printf \"%.3f\", \$2}" <<<"$1"; }
   if [ "$(wc -l < ${T%.tum}_temiz.tum)" -lt 10 ]; then
-    printf "%-24s %-4s APE %8s m   APE_temiz %8s m   iz_kaybi %d/%d poz   KAYIP (baştan)\n" \
+    printf "%-24s %-11s APE %8s m   APE_temiz %8s m   iz_kaybi %d/%d poz   KAYIP (baştan)\n" \
       "$AD" $kol - - $SIFIR $TOPLAM | tee -a ozet.txt; continue
   fi
   A=$(evo_ape tum gps_fix_odometry.tum $T -a --t_max_diff 0.05 2>&1)
   B=$(evo_ape tum gps_fix_odometry.tum ${T%.tum}_temiz.tum -a --t_max_diff 0.05 2>&1)
-  printf "%-24s %-4s APE %8s m   APE_temiz %8s m   iz_kaybi %d/%d poz   süre %s s\n" \
+  printf "%-24s %-11s APE %8s m   APE_temiz %8s m   iz_kaybi %d/%d poz   süre %s s\n" \
     "$AD" $kol "$(g "$A")" "$(g "$B")" $SIFIR $TOPLAM $SURE | tee -a ozet.txt
 done
 # Yörünge çizimi (iz kaybı pozları çıkarılmış, referansa hizalı, üstten görünüş).

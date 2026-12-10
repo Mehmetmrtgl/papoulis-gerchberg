@@ -5,6 +5,9 @@
 #   /rtabmap/zed/odom : yalnız ZED stereo derinliği (taban çizgisi)
 #   /rtabmap/pg/odom  : PG ile LiDAR'la iyileştirilmiş derinlik
 # İkisi de sonuç kaydına (results/<RUN_NAME>/odom) referansla (/gps/fix/odometry) birlikte yazılır.
+# ICP_ODOM=true iken iki kol daha koşar; ikisi de yalnız derinlik (nokta bulutu) kullanır, kamera ve IMU yok:
+#   /rtabmap/pg_derinlik/odom : PG derinlik görüntüsünden bulut, ICP odometrisi
+#   /rtabmap/lidar/odom       : ham VLP-16 taraması, aynı ICP odometrisi
 # Değerlendirme: ./scripts/citrusfarm_degerlendir.sh <RUN_NAME>
 session_name: citrus
 start_directory: /app
@@ -31,6 +34,7 @@ environment:
   PG_FILL_TAU: "0.2"       # ara doldurmada aynı yüzey sınırı (0.2 = %20); -1.0: sınır yok. Ondalıklı yaz.
   PG_VISIBILITY: "false"   # LU'nun eski taramalarından, önünde en yeni taramanın ölçtüğü yüzey olan noktaları at
   PG_VISIBILITY_TAU: "0.2" # görünürlükte sınır: nokta önündeki yüzeyden en az bu oranda uzaksa atılır. Ondalıklı yaz.
+  ICP_ODOM: "false"        # true: yalnız derinlikten ICP odometrisi de hesapla (pg_derinlik ve lidar kolları)
   BAG_RATE: "0.5"       # oynatma hızı (tezin ROS 1 koşuları 0.5)
   BAG_DURATION: ""      # boş: bütün kayıt (1287 s). Kısa deneme için örn. 200
   CITRUS_BAG: /citrus/01_13B_Jackal
@@ -98,12 +102,38 @@ windows:
           -r rgb/camera_info:=/zed2i/zed_node/left/camera_info \
           -r imu:=/zed2i/zed_node/imu/data
 
+  - window_name: icp_odometri
+    layout: even-vertical
+    panes:
+      - |
+        if [ "$ICP_ODOM" = "true" ]; then
+          ros2 run rtabmap_util point_cloud_xyz --ros-args -r __ns:=/rtabmap/pg_derinlik \
+            -p use_sim_time:=true -p decimation:=4 -p filter_nans:=true \
+            -r depth/image:=/islam/pg_depth \
+            -r depth/camera_info:=/zed2i/zed_node/depth/camera_info
+        else echo "ICP_ODOM=$ICP_ODOM: pg_derinlik kolu kapalı"; fi
+      - |
+        if [ "$ICP_ODOM" = "true" ]; then
+          ros2 run rtabmap_odom icp_odometry --ros-args -r __ns:=/rtabmap/pg_derinlik \
+            --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_icp_odom.yaml \
+            -p use_sim_time:=true \
+            -r scan_cloud:=/rtabmap/pg_derinlik/cloud -r imu:=imu_not_used
+        else echo "ICP_ODOM=$ICP_ODOM: pg_derinlik kolu kapalı"; fi
+      - |
+        if [ "$ICP_ODOM" = "true" ]; then
+          ros2 run rtabmap_odom icp_odometry --ros-args -r __ns:=/rtabmap/lidar \
+            --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_icp_odom.yaml \
+            -p use_sim_time:=true \
+            -r scan_cloud:=/velodyne_points -r imu:=imu_not_used
+        else echo "ICP_ODOM=$ICP_ODOM: lidar kolu kapalı"; fi
+
   - window_name: veri
     layout: even-vertical
     panes:
       - |
         mkdir -p results/$RUN_NAME && ros2 bag record -s mcap -o results/$RUN_NAME/odom \
-          /rtabmap/zed/odom /rtabmap/pg/odom /gps/fix/odometry /jackal_velocity_controller/odom
+          /rtabmap/zed/odom /rtabmap/pg/odom /gps/fix/odometry /jackal_velocity_controller/odom \
+          /rtabmap/pg_derinlik/odom /rtabmap/lidar/odom
       - /app/scripts/citrusfarm_oynat.sh
 
   - window_name: izleme

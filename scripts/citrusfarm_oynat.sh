@@ -2,7 +2,7 @@
 # Container içinde çalışır (citrusfarm.yaml'ın "veri" penceresi). Bütün düğümler ayağa kalkınca
 # ROS 2'ye çevrilmiş CitrusFarm kaydını --clock ile oynatır; bitince (OTOMATIK_DUR=1 ise) hattı durdurur.
 #
-# Ortam: CITRUS_BAG, BAG_RATE, BAG_DURATION (bag saniyesi; boşsa bütün kayıt), RUN_NAME, OTOMATIK_DUR
+# Ortam: CITRUS_BAG, BAG_RATE, BAG_DURATION (bag saniyesi; boşsa bütün kayıt), RUN_NAME, OTOMATIK_DUR, ICP_ODOM
 set -uo pipefail
 CITRUS_BAG=${CITRUS_BAG:-/citrus/01_13B_Jackal}
 BAG_RATE=${BAG_RATE:-0.5}
@@ -12,6 +12,9 @@ OTOMATIK_DUR=${OTOMATIK_DUR:-1}
 
 # Kayıt başlamadan bütün düğümler hazır olmalı: biri geç kalırsa ilk kareleri kaçırır.
 GEREKEN="/point_cloud_transformer_cpp /sf /rtabmap/zed/rgbd_odometry /rtabmap/pg/rgbd_odometry"
+if [ "${ICP_ODOM:-false}" = "true" ]; then
+    GEREKEN="$GEREKEN /rtabmap/pg_derinlik/point_cloud_xyz /rtabmap/pg_derinlik/icp_odometry /rtabmap/lidar/icp_odometry"
+fi
 echo "[oynat] düğümler bekleniyor: $GEREKEN"
 for _ in $(seq 1 120); do
     LISTE=$(ros2 node list 2>/dev/null)
