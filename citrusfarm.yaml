@@ -34,6 +34,7 @@ environment:
   PG_FILL_TAU: "0.2"       # ara doldurmada aynı yüzey sınırı (0.2 = %20); -1.0: sınır yok. Ondalıklı yaz.
   PG_VISIBILITY: "false"   # LU'nun eski taramalarından, önünde en yeni taramanın ölçtüğü yüzey olan noktaları at
   PG_VISIBILITY_TAU: "0.2" # görünürlükte sınır: nokta önündeki yüzeyden en az bu oranda uzaksa atılır. Ondalıklı yaz.
+  ICP_DENEY: ""            # ICP_ODOM=true iken ek deney kolları (boşlukla): kontrol lidar_pikseli zed seyrek
   ICP_ODOM: "false"        # true: yalnız derinlikten ICP odometrisi de hesapla (pg_derinlik ve lidar kolları)
   BAG_RATE: "0.5"       # oynatma hızı (tezin ROS 1 koşuları 0.5)
   BAG_DURATION: ""      # boş: bütün kayıt (1287 s). Kısa deneme için örn. 200
@@ -126,6 +127,30 @@ windows:
             -p use_sim_time:=true \
             -r scan_cloud:=/velodyne_points -r imu:=imu_not_used
         else echo "ICP_ODOM=$ICP_ODOM: lidar kolu kapalı"; fi
+      - |
+        # Deney kolları (ICP_DENEY): pg_derinlik kolunun aynısı, yalnız kameranın gördüğü bölge farklı.
+        #   kontrol       : ön bölge ham LiDAR (bulut ham taramanın aynısı; damga ve eşleşme PG görüntüsünden)
+        #   lidar_pikseli : ön bölge PG, yalnız en yeni taramanın LiDAR noktalarının düştüğü piksellerde
+        #   zed           : ön bölge PG'siz ham ZED derinliği (her 4 pikselden biri)
+        #   seyrek        : ön bölge PG, her 16 pikselden biri
+        if [ "$ICP_ODOM" = "true" ] && [ -n "$ICP_DENEY" ]; then
+          for k in $ICP_DENEY; do
+            D=/zed2i/zed_node/depth/camera_info; P=/islam/pg_depth; ON=goruntu; DEC=4
+            case $k in
+              kontrol) ON=lidar;; lidar_pikseli) ON=lidar_pikseli;; seyrek) DEC=16;;
+              zed) P=/zed2i/zed_node/depth/depth_registered;;
+              *) echo "bilinmeyen deney kolu: $k"; continue;;
+            esac
+            ros2 run sfitc pg_bulut --ros-args -r __ns:=/rtabmap/d_$k -p use_sim_time:=true \
+              -p decimation:=$DEC -p on_kaynak:=$ON -p depth_topic:=$P -p camera_info_topic:=$D \
+              -p lidar_topic:=/velodyne_points > /app/results/$RUN_NAME.d_$k.bulut.log 2>&1 &
+            ros2 run rtabmap_odom icp_odometry --ros-args -r __ns:=/rtabmap/d_$k \
+              --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_icp_odom.yaml \
+              -p use_sim_time:=true -r scan_cloud:=/rtabmap/d_$k/cloud -r imu:=imu_not_used \
+              > /app/results/$RUN_NAME.d_$k.icp.log 2>&1 &
+          done
+          wait
+        else echo "ICP_DENEY boş: deney kolu yok"; fi
 
   - window_name: veri
     layout: even-vertical
@@ -133,7 +158,8 @@ windows:
       - |
         mkdir -p results/$RUN_NAME && ros2 bag record -s mcap -o results/$RUN_NAME/odom \
           /rtabmap/zed/odom /rtabmap/pg/odom /gps/fix/odometry /jackal_velocity_controller/odom \
-          /rtabmap/pg_derinlik/odom /rtabmap/lidar/odom
+          /rtabmap/pg_derinlik/odom /rtabmap/lidar/odom \
+          /rtabmap/d_kontrol/odom /rtabmap/d_lidar_pikseli/odom /rtabmap/d_zed/odom /rtabmap/d_seyrek/odom
       - /app/scripts/citrusfarm_oynat.sh
 
   - window_name: izleme

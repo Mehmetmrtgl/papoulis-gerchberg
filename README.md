@@ -132,6 +132,7 @@ RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 
 | `PG_FINAL_FORCE`, `PG_KEEP_LIDAR`, `PG_HOLE_FILL`, `PG_EXTRINSIC`, `PG_NEAREST`, `PG_LPF_PAD`, `PG_AUTO_CROP` | PG düzeltmeleri, [aşağıda](#pg-düzeltmeleri-pg-duzeltmeleri-dalı) | hepsi açık |
 | `PG_FILL_BETWEEN`, `PG_FILL_TAU` | iki LiDAR çizgisi arasını doldurma (9. düzeltme) ve aynı yüzey sınırı (0.2 = %20; -1.0 = sınır yok; ondalıklı yaz) | `false`, `0.2` |
 | `PG_VISIBILITY`, `PG_VISIBILITY_TAU` | görünürlük kontrolü (10. düzeltme) ve sınırı (0.2: nokta önündeki yüzeyden en az %20 uzaksa atılır; ondalıklı yaz) | `false`, `0.2` |
+| `ICP_DENEY` | `ICP_ODOM=true` iken ek deney kolları (boşlukla ayrılmış): `kontrol lidar_pikseli zed seyrek`; aşağıda | boş |
 | `ICP_ODOM` | `true`: yalnız derinlikten ICP odometrisi yapan iki kol daha koşar (`pg_derinlik`, `lidar`; aşağıda) | `false` |
 | `BAG_RATE` | oynatma hızı | 0.5 |
 | `BAG_DURATION` | yalnız ilk N saniye | bütün kayıt |
@@ -164,6 +165,17 @@ görüntüsü ve IMU yok) ve aynı yöntemle, RTAB-Map'in ICP odometrisiyle (`ic
   yaklaşık -47° … 51° azimutu görüyor). Böylece lidar kolundan tek farkı kameranın gördüğü bölge.
   Görsel PG kolu (`/rtabmap/pg/odom`) PG derinliğini renkli görüntü ve IMU ile kullanır.
 - `/rtabmap/lidar/odom`: ham VLP-16 taraması (`/velodyne_points`), LU ve odometri kullanılmadan.
+
+**Deney kolları (`ICP_DENEY`):** `pg_derinlik` kolunun aynısı (`pg_bulut` + ICP); yan ve arka hep ham LiDAR,
+yalnız kameranın gördüğü bölge değişir (`pg_bulut` parametresi `on_kaynak`). Amaç, PG'yi eklemenin ICP
+odometrisini neden değiştirdiğini bir seferde tek bir şeyi değiştirerek ayırmak. Odometri `/rtabmap/d_<ad>/odom`.
+
+| Kol | Kameranın gördüğü bölge | `pg_derinlik` ile farkı |
+|---|---|---|
+| `kontrol` | ham LiDAR noktaları (bulut ham taramanın aynısı) | `lidar` kolundan tek farkı damga ve eşleşmenin PG görüntüsünden gelmesi |
+| `lidar_pikseli` | PG, yalnız en yeni taramanın LiDAR noktalarının düştüğü piksellerde | LiDAR çizgileri arasındaki PG değerleri yok, nokta sayısı LiDAR kadar |
+| `zed` | PG'siz ham ZED derinliği (her 4 pikselden biri) | PG füzyonu yok, stereo derinliğin kendisi |
+| `seyrek` | PG, her 16 pikselden biri | öndeki nokta sayısı ~16 kat az |
 
 ICP ayarları (`sensor_system/config/citrusfarm_icp_odom.yaml`) RTAB-Map'in kendi 3B LiDAR örneğinden aynen
 alındı; bu veriye göre ayarlanmadı. Taramalar düzeltilmiyor (deskew), çünkü kayıttaki LiDAR noktalarında

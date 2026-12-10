@@ -7,6 +7,14 @@ görüntüsüdür; kameranın görmediği yönlerdeki (yan, arka) LiDAR noktalar
 Böylece lidar kolundan tek farkı kameranın gördüğü bölgedir: orada LiDAR yerine PG derinliği kullanılır.
 Tarama ile görüntü arasında en çok sync_slop (0.1 s) fark olabilir; LiDAR noktaları bu fark kadar
 hareketi düzeltilmeden görüntünün zamanına konur.
+
+[pg-deney] on_kaynak parametresi kameranın gördüğü bölgeye ne konacağını seçer (yan ve arka hep ham LiDAR):
+  goruntu       : derinlik görüntüsü, her decimation pikselden biri (varsayılan; pg_derinlik kolu)
+  lidar_pikseli : derinlik görüntüsü yalnız en yeni ham taramanın noktalarının düştüğü piksellerde
+                  (LiDAR kadar seyrek; değer görüntüden)
+  lidar         : ham LiDAR noktalarının kendisi (denetim: bulut ham taramanın aynısı, yalnız damgası ve
+                  eşleşmesi görüntüden)
+depth_topic ZED'in ham derinliğine bağlanırsa öndeki derinlik PG'siz stereo olur.
 """
 import message_filters
 import numpy as np
@@ -38,24 +46,36 @@ def lidar_xyz(msg: PointCloud2) -> np.ndarray:
     return p[np.isfinite(p).all(axis=1)]
 
 
-def birlestir(depth, K, lidar_pts, R_cl, t_cl, decimation=4):
+ON_KAYNAKLAR = ("goruntu", "lidar_pikseli", "lidar")
+
+
+def birlestir(depth, K, lidar_pts, R_cl, t_cl, decimation=4, on_kaynak="goruntu"):
     """depth: HxW (m, NaN/0 = yok); K: (fx, fy, cx, cy); lidar_pts: Nx3 LiDAR çerçevesinde;
-    R_cl, t_cl: LiDAR -> kamera optik çerçevesi. Dönüş: (Mx3 nokta kamera çerçevesinde, PG nokta sayısı,
-    eklenen LiDAR nokta sayısı)."""
+    R_cl, t_cl: LiDAR -> kamera optik çerçevesi; on_kaynak: ON_KAYNAKLAR'dan biri (modülün açıklamasında).
+    Dönüş: (Mx3 nokta kamera çerçevesinde, öndeki nokta sayısı, eklenen LiDAR nokta sayısı)."""
     fx, fy, cx, cy = K
     H, W = depth.shape
-    v, u = np.mgrid[0:H:decimation, 0:W:decimation]
-    d = depth[::decimation, ::decimation]
-    m = np.isfinite(d) & (d > 0)
-    z = d[m].astype(np.float64)
-    pg = np.stack([(u[m] - cx) * z / fx, (v[m] - cy) * z / fy, z], axis=1)
     pc = lidar_pts @ R_cl.T + t_cl
     with np.errstate(divide="ignore", invalid="ignore"):
         uu = fx * pc[:, 0] / pc[:, 2] + cx
         vv = fy * pc[:, 1] / pc[:, 2] + cy
     gorunur = (pc[:, 2] > 0) & (uu >= 0) & (uu < W) & (vv >= 0) & (vv < H)
     disari = pc[~gorunur]
-    return np.vstack([pg, disari]), len(pg), len(disari)
+    if on_kaynak == "lidar":
+        on = pc[gorunur]
+    else:
+        if on_kaynak == "lidar_pikseli":
+            px = np.unique(np.stack([np.clip(np.round(vv[gorunur]), 0, H - 1),
+                                     np.clip(np.round(uu[gorunur]), 0, W - 1)], axis=1).astype(np.int64), axis=0)
+            v, u = px[:, 0], px[:, 1]
+            d = depth[v, u]
+        else:
+            v, u = np.mgrid[0:H:decimation, 0:W:decimation]
+            d = depth[::decimation, ::decimation]
+        m = np.isfinite(d) & (d > 0)
+        z = d[m].astype(np.float64)
+        on = np.stack([(u[m] - cx) * z / fx, (v[m] - cy) * z / fy, z], axis=1)
+    return np.vstack([on, disari]), len(on), len(disari)
 
 
 def xyz_bulut(header, pts) -> PointCloud2:
@@ -77,6 +97,9 @@ class PgBulut(Node):
         info_topic = self.declare_parameter("camera_info_topic", "/zed2i/zed_node/depth/camera_info").value
         lidar_topic = self.declare_parameter("lidar_topic", "/velodyne_points").value
         slop = float(self.declare_parameter("sync_slop", 0.1).value)
+        self.on_kaynak = str(self.declare_parameter("on_kaynak", "goruntu").value)
+        if self.on_kaynak not in ON_KAYNAKLAR:
+            raise ValueError(f"on_kaynak {self.on_kaynak!r} olamaz; seçenekler: {ON_KAYNAKLAR}")
         self.bridge = CvBridge()
         self.K = None
         self.T = {}
@@ -89,8 +112,8 @@ class PgBulut(Node):
         self.ats = message_filters.ApproximateTimeSynchronizer(subs, 30, slop)
         self.ats.registerCallback(self.cb)
         self.pub = self.create_publisher(PointCloud2, "cloud", 10)
-        self.get_logger().info(f"pg_bulut: {depth_topic} (her {self.decimation} pikselden biri) + "
-                               f"{lidar_topic}'tan kameranın görmediği noktalar -> cloud")
+        self.get_logger().info(f"pg_bulut: ön bölge on_kaynak={self.on_kaynak} ({depth_topic}, decimation "
+                               f"{self.decimation}) + {lidar_topic}'tan kameranın görmediği noktalar -> cloud")
 
     def info_cb(self, msg):
         if self.K is None:
@@ -115,7 +138,7 @@ class PgBulut(Node):
         if T is None:
             return
         depth = self.bridge.imgmsg_to_cv2(img, desired_encoding="32FC1")
-        pts, n_pg, n_lidar = birlestir(depth, self.K, lidar_xyz(scan), T[0], T[1], self.decimation)
+        pts, n_pg, n_lidar = birlestir(depth, self.K, lidar_xyz(scan), T[0], T[1], self.decimation, self.on_kaynak)
         self.pub.publish(xyz_bulut(img.header, pts))
         s = self.sayac
         s[0] += 1; s[1] += n_pg; s[2] += n_lidar

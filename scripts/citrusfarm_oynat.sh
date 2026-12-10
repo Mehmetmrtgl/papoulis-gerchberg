@@ -14,6 +14,7 @@ OTOMATIK_DUR=${OTOMATIK_DUR:-1}
 GEREKEN="/point_cloud_transformer_cpp /sf /rtabmap/zed/rgbd_odometry /rtabmap/pg/rgbd_odometry"
 if [ "${ICP_ODOM:-false}" = "true" ]; then
     GEREKEN="$GEREKEN /rtabmap/pg_derinlik/pg_bulut /rtabmap/pg_derinlik/icp_odometry /rtabmap/lidar/icp_odometry"
+    for k in ${ICP_DENEY:-}; do GEREKEN="$GEREKEN /rtabmap/d_$k/pg_bulut /rtabmap/d_$k/icp_odometry"; done
 fi
 echo "[oynat] düğümler bekleniyor: $GEREKEN"
 for _ in $(seq 1 120); do
