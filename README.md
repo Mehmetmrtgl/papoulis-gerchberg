@@ -158,8 +158,11 @@ derinliğiyle. Renkli görüntü, kalibrasyon ve IMU iki kolda da aynıdır.
 `ICP_ODOM=true` iken aynı oynatmadan iki kol daha beslenir. İkisi de yalnız derinlik kullanır (kamera
 görüntüsü ve IMU yok) ve aynı yöntemle, RTAB-Map'in ICP odometrisiyle (`icp_odometry`) çalışır:
 
-- `/rtabmap/pg_derinlik/odom`: PG'nin derinlik görüntüsünden nokta bulutu (`point_cloud_xyz`, her 4 pikselden
-  biri). Görsel PG kolu (`/rtabmap/pg/odom`) aynı derinliği renkli görüntü ve IMU ile kullanır.
+- `/rtabmap/pg_derinlik/odom`: PG'nin derinlik görüntüsünden nokta bulutu (her 4 pikselden biri) ve aynı
+  zamana en yakın ham LiDAR taramasından kameranın görmediği noktalar (`sfitc/pg_bulut.py`). PG'nin çıktısı
+  kameranın görüntüsü olduğu için yan ve arkadaki LiDAR noktaları onda yok; taramanın ~%70'i (kamera
+  yaklaşık -47° … 51° azimutu görüyor). Böylece lidar kolundan tek farkı kameranın gördüğü bölge.
+  Görsel PG kolu (`/rtabmap/pg/odom`) PG derinliğini renkli görüntü ve IMU ile kullanır.
 - `/rtabmap/lidar/odom`: ham VLP-16 taraması (`/velodyne_points`), LU ve odometri kullanılmadan.
 
 ICP ayarları (`sensor_system/config/citrusfarm_icp_odom.yaml`) RTAB-Map'in kendi 3B LiDAR örneğinden aynen

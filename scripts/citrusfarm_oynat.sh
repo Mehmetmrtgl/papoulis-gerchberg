@@ -13,7 +13,7 @@ OTOMATIK_DUR=${OTOMATIK_DUR:-1}
 # Kayıt başlamadan bütün düğümler hazır olmalı: biri geç kalırsa ilk kareleri kaçırır.
 GEREKEN="/point_cloud_transformer_cpp /sf /rtabmap/zed/rgbd_odometry /rtabmap/pg/rgbd_odometry"
 if [ "${ICP_ODOM:-false}" = "true" ]; then
-    GEREKEN="$GEREKEN /rtabmap/pg_derinlik/point_cloud_xyz /rtabmap/pg_derinlik/icp_odometry /rtabmap/lidar/icp_odometry"
+    GEREKEN="$GEREKEN /rtabmap/pg_derinlik/pg_bulut /rtabmap/pg_derinlik/icp_odometry /rtabmap/lidar/icp_odometry"
 fi
 echo "[oynat] düğümler bekleniyor: $GEREKEN"
 for _ in $(seq 1 120); do

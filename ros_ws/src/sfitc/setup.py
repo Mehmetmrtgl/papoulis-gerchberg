@@ -26,6 +26,7 @@ setup(
         'console_scripts': [
             'lu = sfitc.lu:main',
             'pg = sfitc.pg:main',
+            'pg_bulut = sfitc.pg_bulut:main',
         ],
     },
 )

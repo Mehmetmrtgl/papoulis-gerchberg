@@ -6,7 +6,7 @@
 #   /rtabmap/pg/odom  : PG ile LiDAR'la iyileştirilmiş derinlik
 # İkisi de sonuç kaydına (results/<RUN_NAME>/odom) referansla (/gps/fix/odometry) birlikte yazılır.
 # ICP_ODOM=true iken iki kol daha koşar; ikisi de yalnız derinlik (nokta bulutu) kullanır, kamera ve IMU yok:
-#   /rtabmap/pg_derinlik/odom : PG derinlik görüntüsünden bulut, ICP odometrisi
+#   /rtabmap/pg_derinlik/odom : PG derinlik görüntüsü + kameranın görmediği LiDAR noktaları, ICP odometrisi
 #   /rtabmap/lidar/odom       : ham VLP-16 taraması, aynı ICP odometrisi
 # Değerlendirme: ./scripts/citrusfarm_degerlendir.sh <RUN_NAME>
 session_name: citrus
@@ -107,10 +107,10 @@ windows:
     panes:
       - |
         if [ "$ICP_ODOM" = "true" ]; then
-          ros2 run rtabmap_util point_cloud_xyz --ros-args -r __ns:=/rtabmap/pg_derinlik \
-            -p use_sim_time:=true -p decimation:=4 -p filter_nans:=true \
-            -r depth/image:=/islam/pg_depth \
-            -r depth/camera_info:=/zed2i/zed_node/depth/camera_info
+          ros2 run sfitc pg_bulut --ros-args -r __ns:=/rtabmap/pg_derinlik \
+            -p use_sim_time:=true -p decimation:=4 \
+            -p depth_topic:=/islam/pg_depth -p camera_info_topic:=/zed2i/zed_node/depth/camera_info \
+            -p lidar_topic:=/velodyne_points
         else echo "ICP_ODOM=$ICP_ODOM: pg_derinlik kolu kapalı"; fi
       - |
         if [ "$ICP_ODOM" = "true" ]; then
