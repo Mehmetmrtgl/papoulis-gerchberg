@@ -46,6 +46,7 @@ birleştirilmiş derinlik.
 | `docker/` | Dockerfile, compose, `.env.example`, `fastdds.xml` (büyük mesajlar için ROS 2 iletişim ayarı) |
 | `zed_settings/SN36119136.conf` | ZED kameranın fabrika kalibrasyonu; SDK SVO'yu açarken istiyor |
 | `results/` | çalıştırma çıktıları (depoya girmez) |
+| `docs/hipotez_durumu.md` | hipotez durumu günlüğü (`hipotez-testleri` dalı; `results/hipotez_durumu.md`'nin her güncellemedeki kopyası) |
 
 ## Gereksinimler
 
