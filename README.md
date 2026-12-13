@@ -309,6 +309,22 @@ Algoritma değiştirilmedi. Değişiklikler hattın uçtan uca çalışması iç
     0, eksenler tam paralel varsayılır. `scripts/imu_kontrol.py` ile denetim: özgül kuvvet +z'den 1.2°;
     U dönüşlerinde baskın eksen 34/34 z, işaret 34/34 GPS'le aynı, jiroskop / GPS dönüş açısı medyan 0.989;
     bütün parçalarda `base_link` ω_z ile GPS yön hızı korelasyonu +0.983 (önceki zincirle +0.004).
+    Veri setinin IMU-kamera kalibrasyonu (`02-imu-cam-result.yaml`) Microstrain GX5 ile Blackfly arasında; ZED
+    IMU'su için kalibrasyon yok. Microstrain'in verisi (`/microstrain/imu/data`, 200 Hz) veri setinin
+    `base_*.bag` dosyalarında var (01_13B_Jackal'ın üç parçasında 257 428 mesaj, Velodyne'le aynı 1286.9 s);
+    buradaki dönüştürülmüş kayıtta yok.
+
+14. **Blackfly → ZED sol dönüşümünün quaternion'u Kalibr sonucundan 0.175° farklı.** `citrusfarm_tf.launch.py`'deki
+    `flir_blackfly -> zed2i_base_link` (tezin `all.launch`'ı ve veri setinin kalibrasyon sayfasındaki değer)
+    quaternion'unun z bileşeni 0.0031; resmi dosyanın (`01-multi-cam-result.yaml`, cam1 = ZED2i sol,
+    `T_cn_cnm1`'in tersi) verdiği 0.0016. Öteleme ve x, y bileşenleri aynı. Bileşik velodyne → ZED sol
+    (PG'nin TF'ten okuduğu) dönüşümde fark: öteleme 0.01 cm; dönme 0.175°, kameranın optik ekseni etrafında
+    (araca göre roll), yaw 0.002°. LiDAR noktaları görüntüde medyan 0.05 px, köşelerde en çok 2.3 px kayıyor.
+    Diğer bağlar (velodyne → Blackfly, `03`; base_link → velodyne, `05`; velodyne → gps_rtk, `04`; Blackfly →
+    Microstrain, `02`) dosyalarla aynı. ZED'in kayıttaki camera_info'su ile Kalibr'in cam1 iç parametreleri
+    arasında: fx 525.03 / 527.56, fy 525.03 / 528.56, cx 648.51 / 647.20 (1.3 px, 0.14°), cy 357.39 / 357.25.
+    Düzeltilmedi. Denetim: `scripts/kalibrasyon_karsilastir.py <kalibrasyon klasörü> [--bag ...]`; dosyalar
+    https://ucr-robotics.s3.us-west-2.amazonaws.com/citrus-farm-dataset/Calibration/results/
 
 ## PG düzeltmeleri (`pg-duzeltmeleri` dalı)
 
