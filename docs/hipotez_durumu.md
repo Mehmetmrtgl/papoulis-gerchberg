@@ -11,7 +11,7 @@ etkilenmez). Özet: `results/yatay_ozet.py` → `results/yatay_ozet.log`.
 
 | # | Hipotez (kısa) | Durum | Kanıt | Sıradaki |
 |---|---|---|---|---|
-| H1 | PG'nin kenar taşması öznitelik derinliğini büyütüyor, görsel yol uzuyor | açık | Yatay yol oranı pg 1.042, zed 1.015 (3B 1.045 / 1.021); 1–8 açık 11/11 koşuda pg uzun, IMU düzeltmesiyle 2/2 (1.037 / 1.013). Aynı ayarlı koşular arasında oynama pg'de en çok 0.005, zed'de 0.012. Uzama dönüşte ve düzde aynı (iki ölçüyle de). PG ayarına bağlı: tez (1–8 kapalı) 0.985, LU düzeltmesi 1.008, 1–8 açık 1.041, üstüne ara doldurma 1.020 (τ 0.2) / 1.031 (sınırsız). ICP'de PG yolu uzatmıyor (3B: pg_derinlik 1.006, lidar 1.007) | 1–8'in bisection'ı, karar ölçüsü pg'nin yatay yol oranı (onay bekliyor); T2, T1 |
+| H1 | PG'nin kenar taşması öznitelik derinliğini büyütüyor, görsel yol uzuyor | açık (kaynak: 3. düzeltme) | Yatay yol oranı pg 1.042, zed 1.015 (3B 1.045 / 1.021); 1–8 açık 11/11 koşuda pg uzun, IMU düzeltmesiyle 2/2 (1.037 / 1.013). Bisection (IMU düzeltmesi açık, 6 koşu): uzamayı 3. düzeltme (`PG_HOLE_FILL=lidar`, ZED boşlukları en yakın LiDAR pikselinden başlar) yapıyor. Tam ayarda gerekli (3 kapalı: 0.976, açık: 1.037); 4, 5, 7, 8 açıkken yeterli (0.972 → 1.045); tek başına kısmen (1.006 → 1.024; 3B 1.013 → 1.040). 3 kapalıyken 4, 5, 7, 8 yolu kısaltıyor (0.972), pg yatay APE 16.9 m. 1, 2, 6'nın etkisi oynama düzeyinde (≤ 0.005). zed bütün koşularda 1.012–1.013. Mekanizma (kodla tutarlı, doğrudan ölçülmedi): tezde boşluklar ~0 m'den başlıyor, süzgeç yakın değerleri yayıyor (kısalma); 3. düzeltmeyle en yakın LiDAR pikselinden başlıyor (uzama) | T1/T2: ZED boşluklarının yanındaki özniteliklerin derinliği |
 | H2a | LU'nun tekerlek odometrisiyle biriktirmesi PG noktalarına yön hatası taşıyor | açık | — | E3 (LU_HISTORY=1) |
 | H2b | Kamera karesi ile LiDAR taraması arasındaki zaman farkı | **desteklenmedi** (dönüş yönü testi) | Dolgunun dönüş başına eklediği yön hatası dönüş yönüyle işaret değiştirmiyor (sol +0.5°, sağ +0.6°), yön hızıyla ilişkisiz (r ≈ 0) | T4 ile doğrudan ölçüm |
 | H2c | Derinlik süreksizliklerinde hayalet yüzeyler | açık | — | T1, T2 |
@@ -19,7 +19,7 @@ etkilenmez). Özet: `results/yatay_ozet.py` → `results/yatay_ozet.log`.
 | H4 | ICP'nin baskın hatası dönüşlerde tarama içi dönme (deskew yok) | kısmen destekleniyor | lidar'ın yatay hatası neredeyse tamamen dönüş yönünden (yalnız onunla APE 8.3, düz 1.3). Bütün ICP kollarında U dönüşleri ortalama 3.1° eksik, işaret dönüş yönüyle değişiyor (sol −2.0°, sağ +4.3°). Sebebin tarama içi dönme olduğu sınanmadı | T5 (deskew); IMU adayı Microstrain GX5 |
 | H5 | ZED IMU'sunun çerçevesi yanlış (görsel kollar) | **destekleniyor** | TF, IMU'nun +z'sini base_link'in +x'ine düşürüyor: duruyorken özgül kuvvet +z'den 90.2°; düzeltmeyle 1.2°. U dönüşlerinde jiroskobun baskın ekseni önceki zincirle 34/34 x, düzeltmeyle 34/34 z, işaret 34/34 GPS'le aynı. Düzeltmeyle iki koşu: başlangıç düz, hizalama eğimi (ort.) zed 101° → 28°, pg 90° → 34°; yatay APE zed 4.32, pg 3.94 (tam_duz 5.31 / 4.21); dikey zed 6.30, pg 4.75 (tam_duz 4.68 / 4.41) | Kalan eğim ve dikey hata: H7 |
 | H6 | LiDAR–kamera dış kalibrasyonundaki sabit bir hata, PG dolgusunun dönüş yönünden bağımsız, saat yönünün tersine yön sapmasına yol açıyor | açık | Kullandığımız TF resmi kalibrasyonla aynı: bileşik velodyne → ZED sol farkı öteleme 0.01 cm, dönme 0.175° (optik eksen etrafında, araca göre roll; yaw 0.002°); LiDAR noktaları görüntüde medyan 0.05 px, köşede en çok 2.3 px kayıyor. İç parametreler (camera_info − Kalibr cam1): cx 1.3 px (0.14° yaw karşılığı), fx %0.5. Bizim TF'in resmi kalibrasyondan farkı küçük ve yaw türünde değil; resmi kalibrasyonun kendi hatası bu karşılaştırmayla sınanamaz. Dolgunun sapması dönüşlerde iki koşuda da + (+16.9 / +18.4°), düzde işareti tutarsız (−27.1 / +6.9°) | Veriyle dış kalibrasyon denetimi (LiDAR kenarlarının görüntü kenarlarına oturması); gerekirse kısa koşuda yaw ±0.5° |
-| H7 | Görsel odometride roll/pitch kısıtsız; dikey hata ve hizalama eğimi bundan, derinlikten değil | açık | Kurulu RTAB-Map 0.23.14'te F2F'te IMU yalnız başlangıç yönelimi ve dönme tahmini için kullanılıyor; roll/pitch kısıtı yok. IMU düzeltmesiyle başlangıç düz ama eğim 28–34°, dikey APE yataydan büyük. Derinliğin dikeye etkisi bu veriyle dışlanamıyor: 1–8 açık 11 koşuda pg dikeyde 9/11 daha iyi (ort. −1.24 m, işaret p = 0.065) | ODOM_3DOF ve ODOM_F2M_YERCEKIMI koşuları (commit cfa95a8; onay bekliyor) |
+| H7 | Görsel odometride roll/pitch kısıtsız; dikey hata ve hizalama eğimi bundan, derinlikten değil | açık | Kurulu RTAB-Map 0.23.14'te F2F'te IMU yalnız başlangıç yönelimi ve dönme tahmini için kullanılıyor; roll/pitch kısıtı yok. IMU düzeltmesiyle başlangıç düz ama eğim 28–34°, dikey APE yataydan büyük. Derinliğin dikeye etkisi bu veriyle dışlanamıyor: 1–8 açık 11 koşuda pg dikeyde 9/11 daha iyi (ort. −1.24 m, işaret p = 0.065) | Önce ODOM_3DOF (plan hazır, onay bekliyor), sonra ODOM_F2M_YERCEKIMI |
 | T7 | Koşudan koşuya oynama | açık | lidar kolu aynı kareleri işleyince bit bit aynı (7 koşu 9.092); 4 kare eksik koşu 12.35. zed, eslesme, eslesme_kontrol aynı karelerle de ayrılıyor | T7a: karede kullanılan girdilerin kaydı |
 
 ## Günlük
@@ -75,3 +75,25 @@ etkilenmez). Özet: `results/yatay_ozet.py` → `results/yatay_ozet.log`.
   sonucu ve tahmin x, y, yaw'a indirgenir; ICP 2B çözülür. İki seçenek eklendi (`ODOM_3DOF`, `ODOM_F2M_YERCEKIMI`,
   varsayılan kapalı; README bilinen sorun 15); parametre dosyalarının üst üste binmesi veri oynatmadan kuru
   başlatmayla denetlendi. Koşulmadı.
+- 2026-12-14, 1–8. düzeltmelerin bisection'ı (`results/bisection_adim.sh`, `bisection_ozet.py`, `bisection_plan.md`;
+  zed + pg, `ZED_IMU_GOVDE=true`, hız 1.0, her adımda bir koşu, 6 koşu). Karar ölçüsü pg'nin yatay yol oranı; f = A'dan
+  (hepsi kapalı) B'ye (imu_govde_1/2, hepsi açık) farkın payı. A'da LU hareket telafisi açık (kodda sabit), yani
+  tam_taban değil tam_telafi'nin PG ayarı. 2. adımda f < 0 çıktığı için plan, 3. koşudan önce yazılı olarak
+  değiştirildi: {4,5,7,8} bağlamında {1,2,3,6} bölündü.
+
+  | adım | açık | pg yol yatay (3B) | zed yol yatay | yatay APE zed / pg | dikey zed / pg | pg − zed yatay | f |
+  |---|---|---|---|---|---|---|---|
+  | 1 bis_A | — | 1.0064 (1.0127) | 1.0122 | 4.79 / 4.65 | 6.28 / 7.74 | −0.14 | 0.00 |
+  | 2 bis_d4578 | 4,5,7,8 | 0.9721 (0.9757) | 1.0127 | 4.76 / 16.85 | 6.01 / 4.74 | +12.09 | −1.11 |
+  | 3 bis_d345678 | 3–8 | 1.0427 (1.0473) | 1.0132 | 5.11 / 6.64 | 6.10 / 5.74 | +1.53 | 1.17 |
+  | 4 bis_d34578 | 3,4,5,7,8 | 1.0446 (1.0477) | 1.0121 | 4.17 / 5.46 | 5.98 / 4.68 | +1.29 | 1.23 |
+  | 5 bis_d1245678 | 3 dışında hepsi | 0.9757 (0.9796) | 1.0117 | 5.19 / 12.49 | 6.36 / 5.58 | +7.31 | −0.99 |
+  | 6 bis_d3 | 3 | 1.0244 (1.0395) | 1.0127 | 5.03 / 10.48 | 6.56 / 7.90 | +5.46 | 0.58 |
+  | B imu_govde_1 / 2 | hepsi | 1.0374 / 1.0373 | 1.0131 / 1.0135 | 4.20 / 4.12, 4.43 / 3.77 | 6.57 / 5.22, 6.04 / 4.29 | −0.09 / −0.66 | 1 |
+
+  Poz sayıları bütün koşularda aynı (zed 12 864–12 865, pg 12 750–12 753; birer boş poz); yük (1 dk) en çok ~3, son
+  koşunun bitişinde bir an 5.2. 6. adımda yatay ile 3B oran arasında fark 0.015 (öbürlerinde 0.004–0.006); pg'nin dikey
+  hatası büyük (7.90), eğim A ile aynı (39.6° / 39.3°). pg − zed yatay: A'da −0.14 (tek koşu; tam_taban'ın −0.91'i
+  LU telafisi yokken ve eski IMU zinciriyle). 3. düzeltme tek başına pg'yi kötüleştiriyor (+5.46), 4, 5, 7, 8
+  açıkken iyileştiriyor (+12.09 → +1.29; tam ayarda +7.31 → −0.09 / −0.66). Tek koşular; 1 m'nin altındaki farklar
+  yorumlanmadı.
