@@ -24,7 +24,7 @@ VAR=$(python3 - <<PY
 import yaml
 m = yaml.safe_load(open("../odom/metadata.yaml"))["rosbag2_bagfile_information"]
 n = {t["topic_metadata"]["name"]: t["message_count"] for t in m["topics_with_message_count"]}
-KOLLAR = ("zed", "pg", "pg_derinlik", "lidar", "d_kontrol", "d_lidar_pikseli", "d_zed", "d_seyrek")
+KOLLAR = ("zed", "pg", "pg_derinlik", "lidar", "d_kontrol", "d_lidar_pikseli", "d_zed", "d_seyrek", "d_eslesme", "d_eslesme_kontrol")
 print(" ".join(k for k in KOLLAR if n.get("/rtabmap/" + k + "/odom", 0) > 0))
 PY
 )
@@ -36,7 +36,7 @@ evo_traj bag2 ../odom /gps/fix/odometry $TOPICLER --save_as_tum > evo_traj.log 2
 for kol in zed pg $EK; do
   T=rtabmap_${kol}_odom.tum
   if [ ! -s $T ]; then
-    printf "%-24s %-15s odometri yok\n" "$AD" $kol | tee -a ozet.txt; continue
+    printf "%-24s %-17s odometri yok\n" "$AD" $kol | tee -a ozet.txt; continue
   fi
   # İz kaybı pozlarını (tam (0,0,0)) ayır.
   python3 - $T <<EOF
@@ -50,12 +50,12 @@ EOF
   read SIFIR TOPLAM SURE < ${T%.tum}_sifir.txt
   g() { awk -v k=rmse "\$1==k {printf \"%.3f\", \$2}" <<<"$1"; }
   if [ "$(wc -l < ${T%.tum}_temiz.tum)" -lt 10 ]; then
-    printf "%-24s %-15s APE %8s m   APE_temiz %8s m   iz_kaybi %d/%d poz   KAYIP (baştan)\n" \
+    printf "%-24s %-17s APE %8s m   APE_temiz %8s m   iz_kaybi %d/%d poz   KAYIP (baştan)\n" \
       "$AD" $kol - - $SIFIR $TOPLAM | tee -a ozet.txt; continue
   fi
   A=$(evo_ape tum gps_fix_odometry.tum $T -a --t_max_diff 0.05 2>&1)
   B=$(evo_ape tum gps_fix_odometry.tum ${T%.tum}_temiz.tum -a --t_max_diff 0.05 2>&1)
-  printf "%-24s %-15s APE %8s m   APE_temiz %8s m   iz_kaybi %d/%d poz   süre %s s\n" \
+  printf "%-24s %-17s APE %8s m   APE_temiz %8s m   iz_kaybi %d/%d poz   süre %s s\n" \
     "$AD" $kol "$(g "$A")" "$(g "$B")" $SIFIR $TOPLAM $SURE | tee -a ozet.txt
 done
 # Yörünge çizimi (iz kaybı pozları çıkarılmış, referansa hizalı, üstten görünüş).

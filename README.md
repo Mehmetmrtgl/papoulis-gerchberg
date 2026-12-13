@@ -132,7 +132,7 @@ RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 
 | `PG_FINAL_FORCE`, `PG_KEEP_LIDAR`, `PG_HOLE_FILL`, `PG_EXTRINSIC`, `PG_NEAREST`, `PG_LPF_PAD`, `PG_AUTO_CROP` | PG düzeltmeleri, [aşağıda](#pg-düzeltmeleri-pg-duzeltmeleri-dalı) | hepsi açık |
 | `PG_FILL_BETWEEN`, `PG_FILL_TAU` | iki LiDAR çizgisi arasını doldurma (9. düzeltme) ve aynı yüzey sınırı (0.2 = %20; -1.0 = sınır yok; ondalıklı yaz) | `false`, `0.2` |
 | `PG_VISIBILITY`, `PG_VISIBILITY_TAU` | görünürlük kontrolü (10. düzeltme) ve sınırı (0.2: nokta önündeki yüzeyden en az %20 uzaksa atılır; ondalıklı yaz) | `false`, `0.2` |
-| `ICP_DENEY` | `ICP_ODOM=true` iken ek deney kolları (boşlukla ayrılmış): `kontrol lidar_pikseli zed seyrek`; aşağıda | boş |
+| `ICP_DENEY` | `ICP_ODOM=true` iken ek deney kolları (boşlukla ayrılmış): `kontrol lidar_pikseli zed seyrek eslesme eslesme_kontrol`; aşağıda | boş |
 | `LU_LIDAR_OFFSET` | `true`: LU, LiDAR'ın `base_link`'e göre konumunu (0.04, 0, 0.3787 m) hesaba katar; aşağıda | `false` |
 | `ICP_ODOM` | `true`: yalnız derinlikten ICP odometrisi yapan iki kol daha koşar (`pg_derinlik`, `lidar`; aşağıda) | `false` |
 | `BAG_RATE` | oynatma hızı | 0.5 |
@@ -177,6 +177,13 @@ odometrisini neden değiştirdiğini bir seferde tek bir şeyi değiştirerek ay
 | `lidar_pikseli` | PG, yalnız en yeni taramanın LiDAR noktalarının düştüğü piksellerde | LiDAR çizgileri arasındaki PG değerleri yok, nokta sayısı LiDAR kadar |
 | `zed` | PG'siz ham ZED derinliği (her 4 pikselden biri) | PG füzyonu yok, stereo derinliğin kendisi |
 | `seyrek` | PG, her 16 pikselden biri | öndeki nokta sayısı ~16 kat az |
+| `eslesme` | taramanın bütün noktaları + taramanın boş bıraktığı hücrelere PG | eşleştirme `eslesme=tarama` (aşağıda) |
+| `eslesme_kontrol` | ham LiDAR noktaları, hiçbir şey eklenmez | eşleştirme `eslesme=tarama`; bulut ham tarama, `lidar` koluyla aynı sonucu vermeli |
+
+`eslesme` kolları `pg_bulut`'u `eslesme=tarama` ile çalıştırır: görüntü değil tarama sürer. Her tarama bir kez
+kullanılır, bulut taramanın kendi damgası ve LiDAR çerçevesiyle yayınlanır ve taramanın bütün noktalarını aynen
+taşır. Kameranın gördüğü bölgede taramanın hiçbir noktasının düşmediği 4x4 piksel hücrelerine, taramaya zamanca
+en yakın PG karesinin derinliği eklenir. En yakın kare 0.1 s'den uzaksa tarama ham yayınlanır (günlükte sayılır).
 
 ICP ayarları (`sensor_system/config/citrusfarm_icp_odom.yaml`) RTAB-Map'in kendi 3B LiDAR örneğinden aynen
 alındı; bu veriye göre ayarlanmadı. Taramalar düzeltilmiyor (deskew), çünkü kayıttaki LiDAR noktalarında

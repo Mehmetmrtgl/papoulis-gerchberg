@@ -15,7 +15,20 @@ hareketi düzeltilmeden görüntünün zamanına konur.
   lidar         : ham LiDAR noktalarının kendisi (denetim: bulut ham taramanın aynısı, yalnız damgası ve
                   eşleşmesi görüntüden)
 depth_topic ZED'in ham derinliğine bağlanırsa öndeki derinlik PG'siz stereo olur.
+
+[pg-eslesme] eslesme parametresi bulutun hangi zamana ve çerçeveye konacağını seçer:
+  goruntu : yukarıdaki davranış (varsayılan). Görüntü ile tarama sync_slop içinde eşlenir; bulut görüntünün
+            damgası ve kamera çerçevesiyle yayınlanır; bir tarama birden çok görüntüyle eşlenebilir ya da
+            hiç kullanılmayabilir; kameranın gördüğü bölgedeki LiDAR noktaları atılır.
+  tarama  : her ham tarama bir kez kullanılır. Bulut taramanın damgası ve LiDAR çerçevesiyle yayınlanır ve
+            taramanın bütün noktalarını aynen taşır. on_kaynak=goruntu iken kameranın gördüğü bölgede
+            taramanın hiçbir noktasının düşmediği decimation hücrelerine, taramaya zamanca en yakın PG
+            karesinin derinliği eklenir (LiDAR çerçevesine çevrilerek). En yakın kare sync_slop'tan uzaksa
+            ya da kamera bilgisi / TF henüz yoksa ham tarama olduğu gibi yayınlanır (sayılır).
+            on_kaynak=lidar iken hiçbir şey eklenmez: bulut ham taramanın aynısıdır (denetim).
 """
+from collections import deque
+
 import message_filters
 import numpy as np
 import rclpy
@@ -78,6 +91,36 @@ def birlestir(depth, K, lidar_pts, R_cl, t_cl, decimation=4, on_kaynak="goruntu"
     return np.vstack([on, disari]), len(on), len(disari)
 
 
+def doldur(depth, K, lidar_pts, R_cl, t_cl, decimation=4):
+    """[pg-eslesme] lidar_pts: Nx3 LiDAR çerçevesinde (aynen korunur); depth, K, R_cl, t_cl birlestir'deki gibi.
+    Kameranın gördüğü bölgede taramanın hiçbir noktasının düşmediği decimation x decimation hücrelerine
+    hücrenin sol üst pikselindeki derinlik eklenir. Dönüş: (Mx3 nokta LiDAR çerçevesinde, eklenen nokta sayısı);
+    ilk N satır lidar_pts'nin kendisidir."""
+    fx, fy, cx, cy = K
+    H, W = depth.shape
+    pc = lidar_pts @ R_cl.T + t_cl
+    with np.errstate(divide="ignore", invalid="ignore"):
+        uu = fx * pc[:, 0] / pc[:, 2] + cx
+        vv = fy * pc[:, 1] / pc[:, 2] + cy
+    gorunur = (pc[:, 2] > 0) & (uu >= 0) & (uu < W) & (vv >= 0) & (vv < H)
+    v, u = np.mgrid[0:H:decimation, 0:W:decimation]
+    d = depth[::decimation, ::decimation]
+    dolu = np.zeros(d.shape, dtype=bool)
+    dolu[(vv[gorunur] // decimation).astype(np.int64), (uu[gorunur] // decimation).astype(np.int64)] = True
+    m = np.isfinite(d) & (d > 0) & ~dolu
+    z = d[m].astype(np.float64)
+    ek_c = np.stack([(u[m] - cx) * z / fx, (v[m] - cy) * z / fy, z], axis=1)
+    ek_l = (ek_c - t_cl) @ R_cl          # satır vektörleri için R_cl^T (p - t_cl)
+    return np.vstack([lidar_pts, ek_l]), len(ek_l)
+
+
+def stamp_sn(stamp) -> float:
+    return stamp.sec + stamp.nanosec * 1e-9
+
+
+ESLESMELER = ("goruntu", "tarama")
+
+
 def xyz_bulut(header, pts) -> PointCloud2:
     msg = PointCloud2()
     msg.header = header
@@ -100,6 +143,11 @@ class PgBulut(Node):
         self.on_kaynak = str(self.declare_parameter("on_kaynak", "goruntu").value)
         if self.on_kaynak not in ON_KAYNAKLAR:
             raise ValueError(f"on_kaynak {self.on_kaynak!r} olamaz; seçenekler: {ON_KAYNAKLAR}")
+        self.eslesme = str(self.declare_parameter("eslesme", "goruntu").value)
+        if self.eslesme not in ESLESMELER:
+            raise ValueError(f"eslesme {self.eslesme!r} olamaz; seçenekler: {ESLESMELER}")
+        if self.eslesme == "tarama" and self.on_kaynak == "lidar_pikseli":
+            raise ValueError("eslesme=tarama ile on_kaynak yalnız goruntu ya da lidar olabilir")
         self.bridge = CvBridge()
         self.K = None
         self.T = {}
@@ -107,11 +155,26 @@ class PgBulut(Node):
         self.tf_buffer = tf2_ros.Buffer()
         self.tf_listener = tf2_ros.TransformListener(self.tf_buffer, self)
         self.create_subscription(CameraInfo, info_topic, self.info_cb, 10)
+        self.pub = self.create_publisher(PointCloud2, "cloud", 10)
+        if self.eslesme == "tarama":
+            self.slop = slop
+            # En yakın kare belli olana (taramadan sonraki ilk kare gelene) kadar tarama bekletilir; kare
+            # hiç gelmezse, tarama zamanından bu kadar (s) yeni bir tarama gelince ham yayınlanır.
+            self.bekleme = float(self.declare_parameter("tarama_bekleme", 1.0).value)
+            self.kareler = deque(maxlen=60)
+            self.taramalar = deque()
+            self.es = [0, 0, 0, 0.0]   # tarama, eklenen PG noktası, ham yayınlanan tarama, toplam |dt|
+            self.create_subscription(Image, depth_topic, self.kare_cb, 10)
+            self.create_subscription(PointCloud2, lidar_topic, self.tarama_cb, 10)
+            self.get_logger().info(f"pg_bulut [eslesme=tarama]: her {lidar_topic} taraması kendi damgası ve "
+                                   f"çerçevesiyle, bütün noktalarıyla + boş hücrelere en yakın {depth_topic} "
+                                   f"karesi (on_kaynak={self.on_kaynak}, decimation {self.decimation}, "
+                                   f"en çok {slop} s) -> cloud")
+            return
         subs = [message_filters.Subscriber(self, Image, depth_topic),
                 message_filters.Subscriber(self, PointCloud2, lidar_topic)]
         self.ats = message_filters.ApproximateTimeSynchronizer(subs, 30, slop)
         self.ats.registerCallback(self.cb)
-        self.pub = self.create_publisher(PointCloud2, "cloud", 10)
         self.get_logger().info(f"pg_bulut: ön bölge on_kaynak={self.on_kaynak} ({depth_topic}, decimation "
                                f"{self.decimation}) + {lidar_topic}'tan kameranın görmediği noktalar -> cloud")
 
@@ -145,6 +208,49 @@ class PgBulut(Node):
         if s[0] % 100 == 0:
             self.get_logger().info(f"pg_bulut: {s[0]} kare, kare başına ort. {s[1] / s[0]:.0f} PG noktası + "
                                    f"{s[2] / s[0]:.0f} kameranın görmediği LiDAR noktası")
+
+    # ---- [pg-eslesme] eslesme=tarama ----
+    def kare_cb(self, img):
+        self.kareler.append((stamp_sn(img.header.stamp), img))
+        self.isle()
+
+    def tarama_cb(self, scan):
+        self.taramalar.append((stamp_sn(scan.header.stamp), scan))
+        self.isle()
+
+    def isle(self):
+        while self.taramalar:
+            ts, scan = self.taramalar[0]
+            kare_geldi = bool(self.kareler) and self.kareler[-1][0] >= ts
+            if not kare_geldi and self.taramalar[-1][0] - ts <= self.bekleme:
+                return
+            self.taramalar.popleft()
+            self.tarama_yayinla(ts, scan)
+
+    def tarama_yayinla(self, ts, scan):
+        pts = lidar_xyz(scan)
+        n_ek, dt = 0, None
+        if self.on_kaynak == "goruntu" and self.kareler and self.K is not None:
+            tk, img = min(self.kareler, key=lambda k: abs(k[0] - ts))
+            dt = abs(tk - ts)
+            T = self.donusum(scan.header.frame_id, img.header.frame_id) if dt <= self.slop else None
+            if T is not None:
+                depth = self.bridge.imgmsg_to_cv2(img, desired_encoding="32FC1")
+                pts, n_ek = doldur(depth, self.K, pts, T[0], T[1], self.decimation)
+            else:
+                dt = None
+        self.pub.publish(xyz_bulut(scan.header, pts))
+        e = self.es
+        e[0] += 1; e[1] += n_ek
+        if dt is None:
+            e[2] += self.on_kaynak == "goruntu"
+        else:
+            e[3] += dt
+        if e[0] % 100 == 0:
+            n_es = e[0] - e[2]
+            self.get_logger().info(f"pg_bulut: {e[0]} tarama, eşlenen taramada ort. {e[1] / max(n_es, 1):.0f} PG "
+                                   f"noktası eklendi, ort. |dt| {1000 * e[3] / max(n_es, 1):.1f} ms; "
+                                   f"{e[2]} tarama PG karesiz (ham) yayınlandı")
 
 
 def main():

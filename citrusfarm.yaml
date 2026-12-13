@@ -34,7 +34,7 @@ environment:
   PG_FILL_TAU: "0.2"       # ara doldurmada aynı yüzey sınırı (0.2 = %20); -1.0: sınır yok. Ondalıklı yaz.
   PG_VISIBILITY: "false"   # LU'nun eski taramalarından, önünde en yeni taramanın ölçtüğü yüzey olan noktaları at
   PG_VISIBILITY_TAU: "0.2" # görünürlükte sınır: nokta önündeki yüzeyden en az bu oranda uzaksa atılır. Ondalıklı yaz.
-  ICP_DENEY: ""            # ICP_ODOM=true iken ek deney kolları (boşlukla): kontrol lidar_pikseli zed seyrek
+  ICP_DENEY: ""            # ICP_ODOM=true iken ek deney kolları (boşlukla): kontrol lidar_pikseli zed seyrek eslesme eslesme_kontrol
   LU_LIDAR_OFFSET: "false" # true: LU, LiDAR'ın base_link'e göre konumunu (0.04 0 0.3787 m, citrusfarm_tf) hesaba katar
   ICP_ODOM: "false"        # true: yalnız derinlikten ICP odometrisi de hesapla (pg_derinlik ve lidar kolları)
   BAG_RATE: "0.5"       # oynatma hızı (tezin ROS 1 koşuları 0.5)
@@ -135,16 +135,20 @@ windows:
         #   lidar_pikseli : ön bölge PG, yalnız en yeni taramanın LiDAR noktalarının düştüğü piksellerde
         #   zed           : ön bölge PG'siz ham ZED derinliği (her 4 pikselden biri)
         #   seyrek        : ön bölge PG, her 16 pikselden biri
+        #   [pg-eslesme] eslesme=tarama: bulut her taramanın kendi damgası ve çerçevesiyle, bütün noktalarıyla
+        #   eslesme         : + kameranın gördüğü bölgede taramanın boş bıraktığı hücrelere en yakın PG karesi
+        #   eslesme_kontrol : hiçbir şey eklenmez (bulut ham tarama; lidar koluyla aynı sonucu vermeli)
         if [ "$ICP_ODOM" = "true" ] && [ -n "$ICP_DENEY" ]; then
           for k in $ICP_DENEY; do
-            D=/zed2i/zed_node/depth/camera_info; P=/islam/pg_depth; ON=goruntu; DEC=4
+            D=/zed2i/zed_node/depth/camera_info; P=/islam/pg_depth; ON=goruntu; DEC=4; ES=goruntu
             case $k in
               kontrol) ON=lidar;; lidar_pikseli) ON=lidar_pikseli;; seyrek) DEC=16;;
+              eslesme) ES=tarama;; eslesme_kontrol) ES=tarama; ON=lidar;;
               zed) P=/zed2i/zed_node/depth/depth_registered;;
               *) echo "bilinmeyen deney kolu: $k"; continue;;
             esac
             ros2 run sfitc pg_bulut --ros-args -r __ns:=/rtabmap/d_$k -p use_sim_time:=true \
-              -p decimation:=$DEC -p on_kaynak:=$ON -p depth_topic:=$P -p camera_info_topic:=$D \
+              -p decimation:=$DEC -p on_kaynak:=$ON -p eslesme:=$ES -p depth_topic:=$P -p camera_info_topic:=$D \
               -p lidar_topic:=/velodyne_points > /app/results/$RUN_NAME.d_$k.bulut.log 2>&1 &
             ros2 run rtabmap_odom icp_odometry --ros-args -r __ns:=/rtabmap/d_$k \
               --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_icp_odom.yaml \
@@ -161,7 +165,8 @@ windows:
         mkdir -p results/$RUN_NAME && ros2 bag record -s mcap -o results/$RUN_NAME/odom \
           /rtabmap/zed/odom /rtabmap/pg/odom /gps/fix/odometry /jackal_velocity_controller/odom \
           /rtabmap/pg_derinlik/odom /rtabmap/lidar/odom \
-          /rtabmap/d_kontrol/odom /rtabmap/d_lidar_pikseli/odom /rtabmap/d_zed/odom /rtabmap/d_seyrek/odom
+          /rtabmap/d_kontrol/odom /rtabmap/d_lidar_pikseli/odom /rtabmap/d_zed/odom /rtabmap/d_seyrek/odom \
+          /rtabmap/d_eslesme/odom /rtabmap/d_eslesme_kontrol/odom
       - /app/scripts/citrusfarm_oynat.sh
 
   - window_name: izleme
