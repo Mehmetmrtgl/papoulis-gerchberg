@@ -20,12 +20,13 @@ depth_topic ZED'in ham derinliğine bağlanırsa öndeki derinlik PG'siz stereo 
   goruntu : yukarıdaki davranış (varsayılan). Görüntü ile tarama sync_slop içinde eşlenir; bulut görüntünün
             damgası ve kamera çerçevesiyle yayınlanır; bir tarama birden çok görüntüyle eşlenebilir ya da
             hiç kullanılmayabilir; kameranın gördüğü bölgedeki LiDAR noktaları atılır.
-  tarama  : her ham tarama bir kez kullanılır. Bulut taramanın damgası ve LiDAR çerçevesiyle yayınlanır ve
-            taramanın bütün noktalarını aynen taşır. on_kaynak=goruntu iken kameranın gördüğü bölgede
+  tarama  : her ham tarama bir kez kullanılır. Bulut ham tarama mesajının kendisidir (damgası, LiDAR çerçevesi,
+            bütün noktaları ve alanları aynen); eklenen noktalar sonuna konur. on_kaynak=goruntu iken kameranın gördüğü bölgede
             taramanın hiçbir noktasının düşmediği decimation hücrelerine, taramaya zamanca en yakın PG
             karesinin derinliği eklenir (LiDAR çerçevesine çevrilerek). En yakın kare sync_slop'tan uzaksa
             ya da kamera bilgisi / TF henüz yoksa ham tarama olduğu gibi yayınlanır (sayılır).
-            on_kaynak=lidar iken hiçbir şey eklenmez: bulut ham taramanın aynısıdır (denetim).
+            Eklenen noktaların x, y, z dışındaki alanları (intensity, ring) 0'dır.
+            on_kaynak=lidar iken hiçbir şey eklenmez: ham tarama mesajı olduğu gibi yayınlanır (denetim).
 """
 from collections import deque
 
@@ -112,6 +113,24 @@ def doldur(depth, K, lidar_pts, R_cl, t_cl, decimation=4):
     ek_c = np.stack([(u[m] - cx) * z / fx, (v[m] - cy) * z / fy, z], axis=1)
     ek_l = (ek_c - t_cl) @ R_cl          # satır vektörleri için R_cl^T (p - t_cl)
     return np.vstack([lidar_pts, ek_l]), len(ek_l)
+
+
+def bulut_ekle(scan: PointCloud2, ek: np.ndarray) -> PointCloud2:
+    """[pg-eslesme] Ham tarama mesajı aynen (bütün alanlarıyla) + sonuna ek noktalar (Mx3, aynı çerçevede).
+    Ek noktaların x, y, z dışındaki alanları 0. Ek yoksa mesajın kendisi döner."""
+    if len(ek) == 0:
+        return scan
+    f = {x.name: x.offset for x in scan.fields}
+    ek_b = np.zeros((len(ek), scan.point_step), dtype=np.uint8)
+    for i, k in enumerate("xyz"):
+        ek_b[:, f[k]:f[k] + 4] = np.ascontiguousarray(ek[:, i], dtype="<f4").view(np.uint8).reshape(-1, 4)
+    msg = PointCloud2()
+    msg.header, msg.fields, msg.is_bigendian = scan.header, scan.fields, scan.is_bigendian
+    msg.point_step, msg.is_dense = scan.point_step, scan.is_dense
+    msg.height, msg.width = 1, scan.width * scan.height + len(ek)
+    msg.row_step = msg.point_step * msg.width
+    msg.data = bytes(scan.data) + ek_b.tobytes()
+    return msg
 
 
 def stamp_sn(stamp) -> float:
@@ -228,20 +247,20 @@ class PgBulut(Node):
             self.tarama_yayinla(ts, scan)
 
     def tarama_yayinla(self, ts, scan):
-        pts = lidar_xyz(scan)
-        n_ek, dt = 0, None
+        ek, dt = np.empty((0, 3)), None
         if self.on_kaynak == "goruntu" and self.kareler and self.K is not None:
             tk, img = min(self.kareler, key=lambda k: abs(k[0] - ts))
             dt = abs(tk - ts)
             T = self.donusum(scan.header.frame_id, img.header.frame_id) if dt <= self.slop else None
             if T is not None:
                 depth = self.bridge.imgmsg_to_cv2(img, desired_encoding="32FC1")
-                pts, n_ek = doldur(depth, self.K, pts, T[0], T[1], self.decimation)
+                pts = lidar_xyz(scan)
+                ek = doldur(depth, self.K, pts, T[0], T[1], self.decimation)[0][len(pts):]
             else:
                 dt = None
-        self.pub.publish(xyz_bulut(scan.header, pts))
+        self.pub.publish(bulut_ekle(scan, ek))
         e = self.es
-        e[0] += 1; e[1] += n_ek
+        e[0] += 1; e[1] += len(ek)
         if dt is None:
             e[2] += self.on_kaynak == "goruntu"
         else:

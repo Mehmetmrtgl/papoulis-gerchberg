@@ -178,11 +178,11 @@ odometrisini neden değiştirdiğini bir seferde tek bir şeyi değiştirerek ay
 | `zed` | PG'siz ham ZED derinliği (her 4 pikselden biri) | PG füzyonu yok, stereo derinliğin kendisi |
 | `seyrek` | PG, her 16 pikselden biri | öndeki nokta sayısı ~16 kat az |
 | `eslesme` | taramanın bütün noktaları + taramanın boş bıraktığı hücrelere PG | eşleştirme `eslesme=tarama` (aşağıda) |
-| `eslesme_kontrol` | ham LiDAR noktaları, hiçbir şey eklenmez | eşleştirme `eslesme=tarama`; bulut ham tarama, `lidar` koluyla aynı sonucu vermeli |
+| `eslesme_kontrol` | ham LiDAR noktaları, hiçbir şey eklenmez | eşleştirme `eslesme=tarama`; bulut ham tarama mesajının kendisi, `lidar` koluyla aynı sonucu vermeli |
 
 `eslesme` kolları `pg_bulut`'u `eslesme=tarama` ile çalıştırır: görüntü değil tarama sürer. Her tarama bir kez
-kullanılır, bulut taramanın kendi damgası ve LiDAR çerçevesiyle yayınlanır ve taramanın bütün noktalarını aynen
-taşır. Kameranın gördüğü bölgede taramanın hiçbir noktasının düşmediği 4x4 piksel hücrelerine, taramaya zamanca
+kullanılır; bulut ham tarama mesajının kendisidir (damgası, LiDAR çerçevesi, bütün noktaları ve `intensity`/`ring`
+alanları aynen), eklenen noktalar sonuna konur (bu noktaların `intensity`/`ring` alanları 0). Kameranın gördüğü bölgede taramanın hiçbir noktasının düşmediği 4x4 piksel hücrelerine, taramaya zamanca
 en yakın PG karesinin derinliği eklenir. En yakın kare 0.1 s'den uzaksa tarama ham yayınlanır (günlükte sayılır).
 
 ICP ayarları (`sensor_system/config/citrusfarm_icp_odom.yaml`) RTAB-Map'in kendi 3B LiDAR örneğinden aynen
