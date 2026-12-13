@@ -133,6 +133,7 @@ RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 
 | `PG_FILL_BETWEEN`, `PG_FILL_TAU` | iki LiDAR çizgisi arasını doldurma (9. düzeltme) ve aynı yüzey sınırı (0.2 = %20; -1.0 = sınır yok; ondalıklı yaz) | `false`, `0.2` |
 | `PG_VISIBILITY`, `PG_VISIBILITY_TAU` | görünürlük kontrolü (10. düzeltme) ve sınırı (0.2: nokta önündeki yüzeyden en az %20 uzaksa atılır; ondalıklı yaz) | `false`, `0.2` |
 | `ICP_DENEY` | `ICP_ODOM=true` iken ek deney kolları (boşlukla ayrılmış): `kontrol lidar_pikseli zed seyrek eslesme eslesme_kontrol`; aşağıda | boş |
+| `ZED_IMU_GOVDE` | `true`: ZED IMU'su gövde kuralında (z yukarı) yerleşir; `false`: tezdeki gibi kameranın optik çerçevesiyle aynı; bilinen sorun 13 | `false` |
 | `LU_LIDAR_OFFSET` | `true`: LU, LiDAR'ın `base_link`'e göre konumunu (0.04, 0, 0.3787 m) hesaba katar; aşağıda | `false` |
 | `ICP_ODOM` | `true`: yalnız derinlikten ICP odometrisi yapan iki kol daha koşar (`pg_derinlik`, `lidar`; aşağıda) | `false` |
 | `BAG_RATE` | oynatma hızı | 0.5 |
@@ -296,6 +297,18 @@ Algoritma değiştirilmedi. Değişiklikler hattın uçtan uca çalışması iç
     (`/jackal_velocity_controller/odom`) veriyor; bunda yalpa, yunuslama ve yükseklik yok (LU'nun uyguladığı
     dönüşümde üçü de 0). Yolda zemin taramadan taramaya 1–4° eğiliyor; eski taramaların zemin noktaları şimdiki
     zeminin birkaç on cm altına ya da üstüne düşüyor. Düzeltilmedi.
+
+13. **ZED IMU'sunun çerçevesi optik kabul ediliyor.** `citrusfarm_tf.launch.py` (tezin `all.launch`'ındaki
+    gibi) `zed2i_imu_link`'i `zed2i_base_link`'le aynı sayıyor; zincirde `zed2i_base_link` kameranın optik
+    kuralında (z ileri). Kayıttaki IMU verisi ise gövde kuralında: duruyorken ivmeölçer kendi +z'sinde
+    9.75 m/s² ölçüyor. Önceki zincirle bu özgül kuvvet `base_link`'te +z'den 90.2° sapıyor (ileriyi gösteriyor);
+    U dönüşlerinde jiroskobun baskın ekseni 34 dönüşün 34'ünde `base_link` x. Görsel kolların (zed, pg)
+    odometri çerçevesi GPS'e göre 70–108° eğik başlıyor ve APE'lerinin dikey parçası yatay kadar büyük.
+    Seçenek `ZED_IMU_GOVDE=true` (varsayılan kapalı): IMU optik çerçeveye göre yalnız döndürülür
+    (x_imu = z_opt, y_imu = −x_opt, z_imu = −y_opt); kayıtta fabrika kamera-IMU dönüşümü olmadığı için öteleme
+    0, eksenler tam paralel varsayılır. `scripts/imu_kontrol.py` ile denetim: özgül kuvvet +z'den 1.2°;
+    U dönüşlerinde baskın eksen 34/34 z, işaret 34/34 GPS'le aynı, jiroskop / GPS dönüş açısı medyan 0.989;
+    bütün parçalarda `base_link` ω_z ile GPS yön hızı korelasyonu +0.983 (önceki zincirle +0.004).
 
 ## PG düzeltmeleri (`pg-duzeltmeleri` dalı)
 

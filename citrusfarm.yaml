@@ -35,6 +35,8 @@ environment:
   PG_VISIBILITY: "false"   # LU'nun eski taramalarından, önünde en yeni taramanın ölçtüğü yüzey olan noktaları at
   PG_VISIBILITY_TAU: "0.2" # görünürlükte sınır: nokta önündeki yüzeyden en az bu oranda uzaksa atılır. Ondalıklı yaz.
   ICP_DENEY: ""            # ICP_ODOM=true iken ek deney kolları (boşlukla): kontrol lidar_pikseli zed seyrek eslesme eslesme_kontrol
+  ZED_IMU_GOVDE: "false"   # true: zed2i_imu_link gövde kuralında (z yukarı); false: tezdeki gibi kameranın optik
+                           # çerçevesiyle aynı (IMU'nun +z'si base_link'in +x'ine düşer). Denetim: scripts/imu_kontrol.py
   LU_LIDAR_OFFSET: "false" # true: LU, LiDAR'ın base_link'e göre konumunu (0.04 0 0.3787 m, citrusfarm_tf) hesaba katar
   ICP_ODOM: "false"        # true: yalnız derinlikten ICP odometrisi de hesapla (pg_derinlik ve lidar kolları)
   BAG_RATE: "0.5"       # oynatma hızı (tezin ROS 1 koşuları 0.5)
@@ -46,7 +48,7 @@ shell_command_before:
 windows:
   - window_name: altyapi
     panes:
-      - ros2 launch sensor_system citrusfarm_tf.launch.py use_sim_time:=true
+      - ros2 launch sensor_system citrusfarm_tf.launch.py use_sim_time:=true zed_imu_govde:=$ZED_IMU_GOVDE
 
   - window_name: fuzyon
     layout: even-vertical
