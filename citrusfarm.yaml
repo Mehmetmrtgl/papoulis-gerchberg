@@ -138,21 +138,25 @@ windows:
         #   [pg-eslesme] eslesme=tarama: bulut her taramanın kendi damgası ve çerçevesiyle, bütün noktalarıyla
         #   eslesme         : + kameranın gördüğü bölgede taramanın boş bıraktığı hücrelere en yakın PG karesi
         #   eslesme_kontrol : hiçbir şey eklenmez (bulut ham tarama; lidar koluyla aynı sonucu vermeli)
+        #   pg_bulut taramayı PG karesi gelene kadar beklettiği için bulutlar bazen art arda gelir; RTAB-Map
+        #   varsayılanı (always_process_most_recent_frame) art arda gelen taramanın eskisini atar. eslesme
+        #   kollarında hiçbir tarama atılmasın diye bu kapatılır ve kuyruk büyütülür.
         if [ "$ICP_ODOM" = "true" ] && [ -n "$ICP_DENEY" ]; then
           for k in $ICP_DENEY; do
-            D=/zed2i/zed_node/depth/camera_info; P=/islam/pg_depth; ON=goruntu; DEC=4; ES=goruntu
+            D=/zed2i/zed_node/depth/camera_info; P=/islam/pg_depth; ON=goruntu; DEC=4; ES=goruntu; IC=""
             case $k in
               kontrol) ON=lidar;; lidar_pikseli) ON=lidar_pikseli;; seyrek) DEC=16;;
               eslesme) ES=tarama;; eslesme_kontrol) ES=tarama; ON=lidar;;
               zed) P=/zed2i/zed_node/depth/depth_registered;;
               *) echo "bilinmeyen deney kolu: $k"; continue;;
             esac
+            if [ "$ES" = tarama ]; then IC="-p always_process_most_recent_frame:=false -p topic_queue_size:=10"; fi
             ros2 run sfitc pg_bulut --ros-args -r __ns:=/rtabmap/d_$k -p use_sim_time:=true \
               -p decimation:=$DEC -p on_kaynak:=$ON -p eslesme:=$ES -p depth_topic:=$P -p camera_info_topic:=$D \
               -p lidar_topic:=/velodyne_points > /app/results/$RUN_NAME.d_$k.bulut.log 2>&1 &
             ros2 run rtabmap_odom icp_odometry --ros-args -r __ns:=/rtabmap/d_$k \
               --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_icp_odom.yaml \
-              -p use_sim_time:=true -r scan_cloud:=/rtabmap/d_$k/cloud -r imu:=imu_not_used \
+              -p use_sim_time:=true $IC -r scan_cloud:=/rtabmap/d_$k/cloud -r imu:=imu_not_used \
               > /app/results/$RUN_NAME.d_$k.icp.log 2>&1 &
           done
           wait
