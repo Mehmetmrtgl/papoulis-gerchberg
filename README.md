@@ -154,6 +154,23 @@ Her kol için bir satır yazar ve `results/<RUN_NAME>/degerlendirme/` altına y�
 - `APE_temiz`: iz kaybı pozları ((0,0,0)) çıkarılmış hâli. İz kaybı yoksa ikisi aynıdır.
 - `iz_kaybi`: odometrinin kaybolduğu poz sayısı. RTAB-Map iz kaybedince bir daha başlamaz (tezdeki gibi).
 
+**Bölüm bölüm ölçütler** (`scripts/bolum_degerlendir.py`; değerlendirme betiği kendiliğinden çalıştırır, `ozet.txt`
+değişmez). GPS-RTK yolu, yön değişim hızına göre düz sıralar ve dönüşler diye bölünür (`--esik`, varsayılan
+5 °/s; 2 m'lik parçalar; bölümler yalnız GPS'ten çıkar, bütün kollar aynı bölümlerle değerlendirilir). Her kol ve
+bölüm türü (`hepsi`, `duz`, `donus`) için `degerlendirme/bolumler.txt` ve `bolumler.csv` (bölümler tek tek
+`bolum_listesi.csv`'de, çizimi `bolumler.png`):
+
+- `ape_yatay`, `ape_dikey`: APE'nin aynı hizalamayla yatay ve dikey parçaları (APE² = yatay² + dikey²).
+  `hizalama_egim_derece`: hizalamanın odometriyi yataydan eğdiği açı.
+- `donus_orani`: odometrinin ölçtüğü dönüş açılarının GPS'inkine oranı (1: tam; 0.98: %2 eksik).
+- `yon_kaymasi_derece_100m`: bölümler boyunca biriken yön hatası (mutlak), 100 m başına; `_net` işaretli hâli.
+- `yol_orani`: odometrinin yol uzunluğunun GPS'inkine oranı.
+- `ape_yalniz`, `ape_yalniz_yon`, `ape_yalniz_uzunluk`: GPS yoluna yalnız o türün yön ve/veya uzunluk hataları
+  eklenince çıkan yatay APE. Bu paylar toplanmaz; türlerin hataları birbirini götürebilir.
+
+Birden çok koşunun ortalaması: `python3 scripts/bolum_degerlendir.py --ozet results/<ad>_*` (koşu adının
+sonundaki `_<sayı>` atılarak gruplanır; `--csv dosya` bütün satırları da yazar).
+
 İki kol aynı oynatmadan beslenir: `/rtabmap/zed/odom` yalnız ZED derinliğiyle, `/rtabmap/pg/odom` PG
 derinliğiyle. Renkli görüntü, kalibrasyon ve IMU iki kolda da aynıdır.
 

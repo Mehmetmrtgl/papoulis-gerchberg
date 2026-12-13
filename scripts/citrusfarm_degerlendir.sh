@@ -7,7 +7,8 @@
 # İki sayı verilir:
 #   APE        : RTAB-Map'in yayınladığı bütün pozlar. İz kaybolunca RTAB-Map (0,0,0) yayınlar; bunlar da sayılır.
 #   APE_temiz  : (0,0,0) pozları çıkarılmış. İz kaybı yoksa ikisi aynıdır.
-# Çıktılar: results/<RUN_NAME>/degerlendirme/ (TUM dosyaları, ozet.txt, yorunge_trajectories.png)
+# Çıktılar: results/<RUN_NAME>/degerlendirme/ (TUM dosyaları, ozet.txt, yorunge_trajectories.png;
+#   bölüm bölüm ölçütler: bolumler.txt, bolumler.csv, bolum_listesi.csv, bolumler.png; bkz. bolum_degerlendir.py)
 set -euo pipefail
 [ $# -ge 1 ] || { echo "Kullanım: $0 <RUN_NAME> [...]" >&2; exit 1; }
 for ad in "$@"; do
@@ -64,5 +65,8 @@ if [ -n "$TEMIZ" ]; then
   evo_traj tum $TEMIZ --ref gps_fix_odometry.tum -a --t_max_diff 0.05 --plot_mode xy \
     --save_plot yorunge.png > evo_plot.log 2>&1 || echo "$AD: çizim yapılamadı (evo_plot.log)"
 fi
+# Bölüm bölüm (düz sıra / dönüş) ölçütleri; yatay ve dikey APE parçaları. ozet.txt bundan etkilenmez.
+python3 /app/scripts/bolum_degerlendir.py "$K" > bolum.log 2>&1 \
+  || echo "$AD: bölüm değerlendirmesi yapılamadı (degerlendirme/bolum.log)"
 '
 done
