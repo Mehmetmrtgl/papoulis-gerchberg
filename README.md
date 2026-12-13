@@ -169,6 +169,16 @@ bölüm türü (`hepsi`, `duz`, `donus`) için `degerlendirme/bolumler.txt` ve `
 - `ape_yalniz`, `ape_yalniz_yon`, `ape_yalniz_uzunluk`: GPS yoluna yalnız o türün yön ve/veya uzunluk hataları
   eklenince çıkan yatay APE. Bu paylar toplanmaz; türlerin hataları birbirini götürebilir.
 
+**GPS çerçevesi** (`GPS_CERCEVESI=true ./scripts/citrusfarm_degerlendir.sh <RUN_NAME>`, varsayılan kapalı).
+Veri seti, GPS-RTK konumunun alıcının merkezine ait olduğunu ve ATE'den önce kestirimlerin GPS çerçevesine
+taşınması gerektiğini söylüyor. Varsayılan değerlendirme `base_link` konumunu doğrudan alıcının konumuyla
+karşılaştırır. Seçenek açıkken her poz alıcıya taşınır: p + R·l, l = base_link → gps_rtk = (−0.18, 0, 0.5317) m
+(veri setinin `04` ve `05` kalibrasyonları; `scripts/tum_gps_cercevesi.py`; (0,0,0) iz kaybı pozları olduğu gibi
+kalır). Çıktılar `degerlendirme_gps/`'e yazılır, `degerlendirme/` değişmez. 29 tam koşuda APE_temiz farkı (GPS
+çerçevesi − varsayılan): görsel kollar ortalama −0.019 m (−0.066 … +0.036), ICP kolları −0.036 m (−0.090 …
++0.019), göreli −%0.3; yol oranı en çok 0.0016, hizalama eğimi en çok 0.01° değişiyor. `DEG_NICE=<n>`:
+container'daki değerlendirme süreçlerinin nice değeri (varsayılan 0).
+
 Birden çok koşunun ortalaması: `python3 scripts/bolum_degerlendir.py --ozet results/<ad>_*` (koşu adının
 sonundaki `_<sayı>` atılarak gruplanır; `--csv dosya` bütün satırları da yazar).
 

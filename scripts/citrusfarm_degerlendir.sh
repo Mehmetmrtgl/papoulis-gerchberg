@@ -9,16 +9,25 @@
 #   APE_temiz  : (0,0,0) pozları çıkarılmış. İz kaybı yoksa ikisi aynıdır.
 # Çıktılar: results/<RUN_NAME>/degerlendirme/ (TUM dosyaları, ozet.txt, yorunge_trajectories.png;
 #   bölüm bölüm ölçütler: bolumler.txt, bolumler.csv, bolum_listesi.csv, bolumler.png; bkz. bolum_degerlendir.py)
+# Seçenekler (ortam değişkeni):
+#   GPS_CERCEVESI=true  kestirimler APE'den önce GPS alıcısının merkezine taşınır: p + R·l, l = base_link -> gps_rtk
+#                       (veri setinin 04 ve 05 kalibrasyonları; scripts/tum_gps_cercevesi.py). Çıktılar
+#                       results/<RUN_NAME>/degerlendirme_gps/ klasörüne yazılır, degerlendirme/ değişmez.
+#                       Varsayılan false: base_link konumu doğrudan GPS alıcısının konumuyla karşılaştırılır.
+#   DEG_NICE=<n>        container'daki değerlendirme süreçlerinin nice değeri (varsayılan 0)
 set -euo pipefail
 [ $# -ge 1 ] || { echo "Kullanım: $0 <RUN_NAME> [...]" >&2; exit 1; }
 for ad in "$@"; do
-  docker exec -e AD="$ad" -e MPLBACKEND=Agg pg_ros2 bash -c '
+  docker exec -e AD="$ad" -e GPS_CERCEVESI="${GPS_CERCEVESI:-false}" -e MPLBACKEND=Agg pg_ros2 \
+    nice -n "${DEG_NICE:-0}" bash -c '
 set -euo pipefail
 export PATH=/opt/arac/bin:$PATH
 evo_config set plot_backend Agg > /dev/null 2>&1 || true
 K=/app/results/$AD
 [ -d "$K/odom" ] || { echo "$AD: $K/odom yok" >&2; exit 1; }
-rm -rf "$K/degerlendirme"; mkdir -p "$K/degerlendirme"; cd "$K/degerlendirme"
+DEG=degerlendirme
+if [ "$GPS_CERCEVESI" = true ]; then DEG=degerlendirme_gps; fi
+rm -rf "$K/$DEG"; mkdir -p "$K/$DEG"; cd "$K/$DEG"
 # Kayıtta mesajı olan kollar (evo, kayıtta olmayan bir topic istenirse hiçbirini çıkarmıyor).
 # ICP_ODOM=true koşularında yalnız derinlikten iki kol daha var: pg_derinlik, lidar.
 VAR=$(python3 - <<PY
@@ -33,6 +42,11 @@ TOPICLER=""; for k in $VAR; do TOPICLER="$TOPICLER /rtabmap/$k/odom"; done
 EK=""; for k in $VAR; do case $k in pg_derinlik|lidar|d_*) EK="$EK $k";; esac; done
 evo_traj bag2 ../odom /gps/fix/odometry $TOPICLER --save_as_tum > evo_traj.log 2>&1 || true
 [ -s gps_fix_odometry.tum ] || { echo "$AD: kayıtta referans (/gps/fix/odometry) yok" >&2; exit 1; }
+# GPS_CERCEVESI=true: kestirimler GPS alıcısının merkezine taşınır; (0,0,0) iz kaybı pozları olduğu gibi kalır.
+if [ "$DEG" = degerlendirme_gps ]; then
+  KESTIRIM=$(ls rtabmap_*_odom.tum 2>/dev/null || true)
+  if [ -n "$KESTIRIM" ]; then python3 /app/scripts/tum_gps_cercevesi.py $KESTIRIM > cerceve.txt; fi
+fi
 : > ozet.txt
 for kol in zed pg $EK; do
   T=rtabmap_${kol}_odom.tum
@@ -66,7 +80,7 @@ if [ -n "$TEMIZ" ]; then
     --save_plot yorunge.png > evo_plot.log 2>&1 || echo "$AD: çizim yapılamadı (evo_plot.log)"
 fi
 # Bölüm bölüm (düz sıra / dönüş) ölçütleri; yatay ve dikey APE parçaları. ozet.txt bundan etkilenmez.
-python3 /app/scripts/bolum_degerlendir.py "$K" > bolum.log 2>&1 \
-  || echo "$AD: bölüm değerlendirmesi yapılamadı (degerlendirme/bolum.log)"
+python3 /app/scripts/bolum_degerlendir.py --dizin "$DEG" "$K" > bolum.log 2>&1 \
+  || echo "$AD: bölüm değerlendirmesi yapılamadı ($DEG/bolum.log)"
 '
 done

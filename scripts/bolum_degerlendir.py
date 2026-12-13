@@ -13,6 +13,8 @@ Kullanım:
       Var olan bolumler.csv'leri okur, koşu adının sonundaki _<sayı> atılarak gruplar, kol başına ortalamayı yazar.
 
 Seçenekler: --esik 5.0 (°/s)  --parca 2.0 (m)  --pay 1 (parça)  --tmax 0.05 (s)  --bosluk 0.5 (s)
+            --dizin degerlendirme (koşu klasöründe okunan ve yazılan alt klasör; GPS_CERCEVESI=true ile
+            citrusfarm_degerlendir.sh degerlendirme_gps verir)
 
 Tanımlar:
   Eşleştirme ve hizalama evo_ape -a ile aynı: kısa yörüngenin her pozuna uzun yörüngedeki en yakın poz (en çok
@@ -279,7 +281,7 @@ def ciz(yol, B, a):
 
 
 def kos_isle(klasor, a):
-    d = os.path.join(klasor, "degerlendirme")
+    d = os.path.join(klasor, a.dizin)
     ad = os.path.basename(os.path.normpath(klasor))
     gf = os.path.join(d, "gps_fix_odometry.tum")
     if not os.path.isfile(gf):
@@ -323,7 +325,7 @@ def ozet(klasorler, a):
     for k in klasorler:
         if not os.path.isdir(k):
             continue
-        f = os.path.join(k, "degerlendirme", "bolumler.csv")
+        f = os.path.join(k, a.dizin, "bolumler.csv")
         if not os.path.isfile(f):
             print(f"{k}: bolumler.csv yok", file=sys.stderr)
             continue
@@ -360,11 +362,13 @@ def main():
     p.add_argument("--bosluk", type=float, default=0.5, help="odometride bundan uzun boşluğa düşen çapa geçersiz (s)")
     p.add_argument("--ozet", action="store_true", help="var olan bolumler.csv'lerden grup ortalamaları")
     p.add_argument("--csv", help="--ozet ile: bütün satırları bu dosyaya da yaz")
+    p.add_argument("--dizin", default="degerlendirme", help="koşu klasöründeki değerlendirme alt klasörü")
     a = p.parse_args()
     if a.ozet:
         ozet(a.klasor, a)
         return 0
-    print(f"parametreler: esik={a.esik} °/s parca={a.parca} m pay={a.pay} tmax={a.tmax} s bosluk={a.bosluk} s")
+    print(f"parametreler: esik={a.esik} °/s parca={a.parca} m pay={a.pay} tmax={a.tmax} s bosluk={a.bosluk} s "
+          f"dizin={a.dizin}")
     ok = [kos_isle(k, a) for k in a.klasor]
     return 0 if all(ok) else 1
 
