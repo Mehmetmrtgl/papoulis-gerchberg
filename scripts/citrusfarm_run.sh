@@ -25,6 +25,9 @@
 #   ZED_IMU_GOVDE true: ZED IMU'su gövde kuralında (z yukarı); false: optik çerçeveyle aynı, tezdeki (false)
 #   LU_LIDAR_OFFSET true: LU LiDAR'ın base_link'e göre konumunu (0.04 0 0.3787 m) hesaba katar (false)
 #   ICP_ODOM      true: yalnız derinlikten ICP odometrisi de (pg_derinlik ve lidar kolları) (false)
+#   ODOM_3DOF     true: bütün odometri kollarında Reg/Force3DoF (z, roll, pitch 0)          (false)
+#   ODOM_F2M_YERCEKIMI true: görsel kollar F2F yerine F2M + yerel BA + IMU yerçekimi bağı;
+#                 ZED_IMU_GOVDE=true ister, yoksa hat başlamaz                         (false)
 #   BAG_RATE      oynatma hızı                                          (0.5)
 #   BAG_DURATION  yalnızca ilk N saniyeyi oynat; boşsa bütün kayıt (1287 s)
 #   OTOMATIK_DUR  1: kayıt bitince hat kendini durdurur                 (1)
@@ -37,7 +40,7 @@ KOK="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$KOK/docker"
 
 DEGISKENLER=(RUN_NAME LU_HISTORY PG_ITER PG_FILTER PG_NCUTOFF PG_CROP_TOP PG_CROP_BOTTOM PG_CROP_LEFT
-             PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL PG_EXTRINSIC PG_NEAREST PG_LPF_PAD PG_AUTO_CROP PG_FILL_BETWEEN PG_FILL_TAU PG_VISIBILITY PG_VISIBILITY_TAU ICP_DENEY ZED_IMU_GOVDE LU_LIDAR_OFFSET ICP_ODOM BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
+             PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL PG_EXTRINSIC PG_NEAREST PG_LPF_PAD PG_AUTO_CROP PG_FILL_BETWEEN PG_FILL_TAU PG_VISIBILITY PG_VISIBILITY_TAU ICP_DENEY ZED_IMU_GOVDE LU_LIDAR_OFFSET ICP_ODOM ODOM_3DOF ODOM_F2M_YERCEKIMI BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
 
 docker compose up -d
 # Değişen dosyalar için hızlı (artımlı) derleme.
@@ -59,6 +62,9 @@ cfg = yaml.safe_load(open("/app/citrusfarm.yaml"))
 for k in "'"${DEGISKENLER[*]}"'".split():
     if os.environ.get(k):
         cfg["environment"][k] = os.environ[k]
+e = cfg["environment"]
+if str(e.get("ODOM_F2M_YERCEKIMI")).lower() == "true" and str(e.get("ZED_IMU_GOVDE")).lower() != "true":
+    raise SystemExit("ODOM_F2M_YERCEKIMI=true için ZED_IMU_GOVDE=true gerekli: yerçekimi bağı IMU yöneliminden gelir (bilinen sorun 13)")
 yaml.safe_dump(cfg, open("/tmp/citrusfarm_run.yaml", "w"), sort_keys=False, allow_unicode=True)
 ad = cfg["environment"]["RUN_NAME"]
 os.makedirs(f"/app/results/{ad}", exist_ok=True)

@@ -1,0 +1,10 @@
+# ODOM_3DOF=true ile bütün odometri kollarına (rgbd_odometry: zed, pg; icp_odometry: pg_derinlik, lidar, d_*)
+# kolun kendi ayar dosyasından sonra verilir. Varsayılan (ODOM_3DOF=false) bu dosyayı hiç vermez.
+# Reg/Force3DoF (kurulu RTAB-Map 0.23.14'te doğrulandı):
+#   Odometry.cpp: başlangıç pozunun z, roll, pitch'i 0 yapılır (IMU'dan gelen roll/pitch de); her adımda
+#     vz, vroll, vpitch = 0; IMU'dan gelen dönme tahmini de 3 serbestliğe indirgenir.
+#   Registration.cpp, RegistrationVis.cpp: görselde 6 serbestlik dereceli PnP sonucu x, y, yaw'a indirgenir.
+#   RegistrationIcp.cpp: ICP'de libpointmatcher doğrudan 2B çözer (force2D).
+/**:
+  ros__parameters:
+    Reg/Force3DoF: "true"

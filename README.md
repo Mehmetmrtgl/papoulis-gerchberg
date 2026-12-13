@@ -137,6 +137,8 @@ RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 
 | `ZED_IMU_GOVDE` | `true`: ZED IMU'su gövde kuralında (z yukarı) yerleşir; `false`: tezdeki gibi kameranın optik çerçevesiyle aynı; bilinen sorun 13 | `false` |
 | `LU_LIDAR_OFFSET` | `true`: LU, LiDAR'ın `base_link`'e göre konumunu (0.04, 0, 0.3787 m) hesaba katar; aşağıda | `false` |
 | `ICP_ODOM` | `true`: yalnız derinlikten ICP odometrisi yapan iki kol daha koşar (`pg_derinlik`, `lidar`; aşağıda) | `false` |
+| `ODOM_3DOF` | `true`: bütün odometri kollarında `Reg/Force3DoF`; odometri düzlemde kalır (z, roll, pitch 0); bilinen sorun 15 | `false` |
+| `ODOM_F2M_YERCEKIMI` | `true`: görsel kollar (zed, pg) F2F yerine F2M; yerel BA'ya her karede IMU'dan yerçekimi bağı; `ZED_IMU_GOVDE=true` ister; bilinen sorun 15 | `false` |
 | `BAG_RATE` | oynatma hızı | 0.5 |
 | `BAG_DURATION` | yalnız ilk N saniye | bütün kayıt |
 | `BEKLE` | `1`: betik hat bitene kadar bekler (art arda koşular için) | 0 |
@@ -336,6 +338,31 @@ Algoritma değiştirilmedi. Değişiklikler hattın uçtan uca çalışması iç
     arasında: fx 525.03 / 527.56, fy 525.03 / 528.56, cx 648.51 / 647.20 (1.3 px, 0.14°), cy 357.39 / 357.25.
     Düzeltilmedi. Denetim: `scripts/kalibrasyon_karsilastir.py <kalibrasyon klasörü> [--bag ...]`; dosyalar
     https://ucr-robotics.s3.us-west-2.amazonaws.com/citrus-farm-dataset/Calibration/results/
+
+15. **Görsel odometri roll ve pitch'i kısıtlamıyor.** Görsel kollar (zed, pg) RTAB-Map'in F2F odometrisini
+    kullanıyor (`Odom/Strategy=1`, tezdeki gibi). Kurulu RTAB-Map 0.23.14'te (kaynak: `0.23.14-humble` etiketi;
+    `Parameters.h` kurulu olanla bayt bayt aynı) F2F'te IMU iki yerde kullanılıyor: ilk karede başlangıç yönelimi
+    (`Odometry.cpp`, `framesProcessed() == 0`) ve her karede dönme tahmini. PnP sonucu 6 serbestlikte kalıyor;
+    `OdometryF2F.cpp`'de yerçekimi kısıtı yok. `ZED_IMU_GOVDE=true` ile iki koşuda başlangıç düz, ama SE(3)
+    hizalamanın eğimi 27–35° ve dikey APE yataydan büyük (ortalama zed 6.30 / 4.32 m, pg 4.75 / 3.94 m).
+    İki seçenek eklendi, ikisi de varsayılan kapalı; koşulmadı:
+    - `ODOM_3DOF=true`: bütün kollarda `Reg/Force3DoF=true` (`config/citrusfarm_odom_3dof.yaml`). Kaynakta:
+      başlangıç pozunun z, roll ve pitch'i 0 yapılır, IMU'dan geleninki de (`Odometry::reset`); her adımın
+      dönüşümünde z, roll, pitch 0 (`Odometry.cpp`); görselde PnP sonucu ve tahmin `to3DoF()` ile x, y, yaw'a
+      indirgenir (`Registration.cpp`, `RegistrationVis.cpp`); ICP'de libpointmatcher (kurulu kütüphaneye statik
+      bağlı) 2B çözer (`force2D`, `RegistrationIcp.cpp`).
+    - `ODOM_F2M_YERCEKIMI=true`: görsel kollarda `Odom/Strategy=0` (F2M), `OdomF2M/BundleAdjustment=1` (g2o),
+      `Optimizer/GravitySigma=0.3` (`config/citrusfarm_odom_f2m_yercekimi.yaml`; son ikisi bu derlemede zaten
+      varsayılan). Kaynakta: IMU verisi varken her karenin yerel BA'sına o anın IMU yöneliminden bir yerçekimi
+      bağı eklenir, anahtar karelerinki saklanır (`OdometryF2M.cpp`); g2o'da `EdgeSBACamGravity`, yalnız roll ve
+      pitch'ten kurulur (yaw 0), bilgi matrisi 1/σ² (`OptimizerG2O.cpp`). F2F'ten F2M'e geçiş kendi başına da bir
+      değişiklik (yerel öznitelik haritası, anahtar kareler, BA); iki kolu birlikte değiştirir.
+      `ZED_IMU_GOVDE=true` değilse `citrusfarm_run.sh` başlamaz.
+    Ek parametre dosyaları kolun kendi dosyasından sonra verilir (`scripts/odom_secenekleri.sh`). Üst üste binme
+    veri oynatmadan kuru başlatmayla denetlendi: `ros2 param get` ile `Odom/Strategy` 0, `OdomF2M/BundleAdjustment`
+    1, `Optimizer/GravitySigma` 0.3, `Reg/Force3DoF` true; temel dosyanın parametreleri değişmedi. RTAB-Map
+    başlangıçta yalnız varsayılandan farklı parametreleri yazar; `Odom/Strategy=0` varsayılan olduğu için günlükte
+    görünmez, `parametreler.txt`'te görünür.
 
 ## PG düzeltmeleri (`pg-duzeltmeleri` dalı)
 

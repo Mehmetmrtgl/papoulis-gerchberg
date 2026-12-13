@@ -39,12 +39,17 @@ environment:
                            # çerçevesiyle aynı (IMU'nun +z'si base_link'in +x'ine düşer). Denetim: scripts/imu_kontrol.py
   LU_LIDAR_OFFSET: "false" # true: LU, LiDAR'ın base_link'e göre konumunu (0.04 0 0.3787 m, citrusfarm_tf) hesaba katar
   ICP_ODOM: "false"        # true: yalnız derinlikten ICP odometrisi de hesapla (pg_derinlik ve lidar kolları)
+  # RTAB-Map odometri seçenekleri (scripts/odom_secenekleri.sh). Kapalıyken odometri tezdeki gibi.
+  ODOM_3DOF: "false"       # true: bütün kollarda Reg/Force3DoF (z, roll, pitch 0); config/citrusfarm_odom_3dof.yaml
+  ODOM_F2M_YERCEKIMI: "false" # true: görsel kollar F2M + yerel BA + IMU yerçekimi bağı (citrusfarm_odom_f2m_yercekimi.yaml);
+                           # ZED_IMU_GOVDE=true ister
   BAG_RATE: "0.5"       # oynatma hızı (tezin ROS 1 koşuları 0.5)
   BAG_DURATION: ""      # boş: bütün kayıt (1287 s). Kısa deneme için örn. 200
   CITRUS_BAG: /citrus/01_13B_Jackal
   OTOMATIK_DUR: "1"     # 1: kayıt bitince hat kendini durdurur
 shell_command_before:
   - . /etc/profile.d/sfitc.sh
+  - . /app/scripts/odom_secenekleri.sh   # ODOM_EK_GORSEL, ODOM_EK_ICP (seçenekler kapalıyken boş)
 windows:
   - window_name: altyapi
     panes:
@@ -92,7 +97,7 @@ windows:
     panes:
       - |
         ros2 run rtabmap_odom rgbd_odometry --ros-args -r __ns:=/rtabmap/zed \
-          --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_odom.yaml \
+          --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_odom.yaml $ODOM_EK_GORSEL \
           -p use_sim_time:=true \
           -r rgb/image:=/zed2i/zed_node/left/image_rect_color \
           -r depth/image:=/zed2i/zed_node/depth/depth_registered \
@@ -100,7 +105,7 @@ windows:
           -r imu:=/zed2i/zed_node/imu/data
       - |
         ros2 run rtabmap_odom rgbd_odometry --ros-args -r __ns:=/rtabmap/pg \
-          --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_odom.yaml \
+          --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_odom.yaml $ODOM_EK_GORSEL \
           -p use_sim_time:=true \
           -r rgb/image:=/zed2i/zed_node/left/image_rect_color \
           -r depth/image:=/islam/pg_depth \
@@ -120,14 +125,14 @@ windows:
       - |
         if [ "$ICP_ODOM" = "true" ]; then
           ros2 run rtabmap_odom icp_odometry --ros-args -r __ns:=/rtabmap/pg_derinlik \
-            --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_icp_odom.yaml \
+            --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_icp_odom.yaml $ODOM_EK_ICP \
             -p use_sim_time:=true \
             -r scan_cloud:=/rtabmap/pg_derinlik/cloud -r imu:=imu_not_used
         else echo "ICP_ODOM=$ICP_ODOM: pg_derinlik kolu kapalı"; fi
       - |
         if [ "$ICP_ODOM" = "true" ]; then
           ros2 run rtabmap_odom icp_odometry --ros-args -r __ns:=/rtabmap/lidar \
-            --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_icp_odom.yaml \
+            --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_icp_odom.yaml $ODOM_EK_ICP \
             -p use_sim_time:=true \
             -r scan_cloud:=/velodyne_points -r imu:=imu_not_used
         else echo "ICP_ODOM=$ICP_ODOM: lidar kolu kapalı"; fi
@@ -157,7 +162,7 @@ windows:
               -p decimation:=$DEC -p on_kaynak:=$ON -p eslesme:=$ES -p depth_topic:=$P -p camera_info_topic:=$D \
               -p lidar_topic:=/velodyne_points > /app/results/$RUN_NAME.d_$k.bulut.log 2>&1 &
             ros2 run rtabmap_odom icp_odometry --ros-args -r __ns:=/rtabmap/d_$k \
-              --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_icp_odom.yaml \
+              --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_icp_odom.yaml $ODOM_EK_ICP \
               -p use_sim_time:=true $IC -r scan_cloud:=/rtabmap/d_$k/cloud -r imu:=imu_not_used \
               > /app/results/$RUN_NAME.d_$k.icp.log 2>&1 &
           done

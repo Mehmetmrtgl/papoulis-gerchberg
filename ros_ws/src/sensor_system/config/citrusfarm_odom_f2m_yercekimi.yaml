@@ -1,0 +1,14 @@
+# ODOM_F2M_YERCEKIMI=true ile görsel kollara (rgbd_odometry: zed, pg) citrusfarm_odom.yaml'dan sonra verilir.
+# Varsayılan (ODOM_F2M_YERCEKIMI=false) bu dosyayı hiç vermez; görsel odometri tezdeki gibi F2F kalır.
+# Kurulu RTAB-Map 0.23.14'te doğrulandı:
+#   OdometryF2M.cpp: yerel BA açıksa (sba_), Optimizer/GravitySigma > 0 ve IMU verisi varsa her karenin BA'sına o
+#     anın IMU yöneliminden bir yerçekimi bağı (Link::kGravity) eklenir; anahtar karelerin bağları saklanır.
+#   OptimizerG2O.cpp (optimizeBA): bu bağlar EdgeSBACamGravity kenarı olur, bilgi matrisi 1/GravitySigma².
+#   OdometryF2F.cpp'de yerçekimi kısıtı yok.
+# OdomF2M/BundleAdjustment 1 (g2o) ve Optimizer/GravitySigma 0.3 bu derlemede zaten varsayılan; açıkça yazıldı.
+# Yalnız ZED_IMU_GOVDE=true ile anlamlı (yerçekimi IMU yöneliminden gelir); citrusfarm_run.sh bunu denetler.
+/**:
+  ros__parameters:
+    Odom/Strategy: "0"
+    OdomF2M/BundleAdjustment: "1"
+    Optimizer/GravitySigma: "0.3"
