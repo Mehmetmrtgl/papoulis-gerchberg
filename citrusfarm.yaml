@@ -50,7 +50,7 @@ environment:
   PG_LPF_MASKELI: "false"  # maskeli (normalize) süzgeç: ZED'in ölçmediği LiDAR'sız pikseller süzgeçte sıfır ağırlıklı;
                            # boşluk başlangıcı komşu ZED-geçerli piksellere sızmaz
   ICP_DENEY: ""            # ICP_ODOM=true iken ek deney kolları (boşlukla): kontrol lidar_pikseli zed seyrek eslesme eslesme_kontrol
-  GORSEL_DENEY: ""         # ek görsel odometri kolları (boşlukla): pg_son seyrek1 seyrek10 (gorsel_deney penceresi)
+  GORSEL_DENEY: ""         # ek görsel odometri kolları (boşlukla): pg_son seyrek1 seyrek10 pg_ekf (gorsel_deney penceresi)
   ODOM_BILGI: "false"      # true: görsel kolların odom_info_lite konusu da kaydedilir (öznitelik, inlier, iz kaybı)
   ZED_IMU_GOVDE: "false"   # true: zed2i_imu_link gövde kuralında (z yukarı); false: tezdeki gibi kameranın optik
                            # çerçevesiyle aynı (IMU'nun +z'si base_link'in +x'ine düşer). Denetim: scripts/imu_kontrol.py
@@ -202,16 +202,20 @@ windows:
         #              girdi görüntüsü /islam/son/vlp_depth (publish_aux)
         #   seyrek10 : yalnız LiDAR pikselleri, LU = 10, LU_MAX_NOKTA=32000: /islam/s10/vlp_depth (bu zincirin PG
         #              düğümü ana hattın ayarıyla koşar, PG çıktısı kullanılmaz)
+        #   pg_ekf   : pg_son'un PG ayarı, ama LU = 10 ve taramalar tekerlek odometrisi yerine EKF ile taşınır
+        #              (robot_localization ekf_node, config/citrusfarm_ekf_lu.yaml: zed kolunun VO'su diferansiyel,
+        #              tekerlekten yalnız ileri hız, ZED jiroskobu; kovaryanslar scripts/lu_ekf/ekf_kovaryans.py'den).
+        #              Derinlik /islam/ekf/pg_depth; EKF çıktısı /ekf/odom. ZED_IMU_GOVDE=true ister.
         # Her zincirin LU'su ve PG düğümü ayrı adla ve ayrı konularla koşar; PG düğümleri fusion_performance_*.csv'yi
         # results/<RUN_NAME>/<zincir>/logs/ altına yazar. Günlükler: results/<RUN_NAME>.<ad>.{lu,pg,odom}.log
         if [ -n "$GORSEL_DENEY" ]; then
-          SON=false; S10=false
-          for k in $GORSEL_DENEY; do case $k in pg_son|seyrek1) SON=true;; seyrek10) S10=true;; esac; done
+          SON=false; S10=false; EKF=false
+          for k in $GORSEL_DENEY; do case $k in pg_son|seyrek1) SON=true;; seyrek10) S10=true;; pg_ekf) EKF=true;; esac; done
           if [ "$LU_LIDAR_OFFSET" = "true" ]; then OFS="lidar_offset_x:=0.04 lidar_offset_y:=0.0 lidar_offset_z:=0.3787"; else OFS=""; fi
           zincir() {
-            Z=$1; ZH=$2; ZN=$3; ZI=$4; ZM=$5; ZA=$6
+            Z=$1; ZH=$2; ZN=$3; ZI=$4; ZM=$5; ZA=$6; ZO=${7:-/jackal_velocity_controller/odom}
             ros2 launch sfitc_cpp lu.launch.py node_name:=lu_$Z cumulative_origin_topic:=/islam/$Z/cumulative_origin_point_cloud \
-              pc_history_size:=$ZH odom_topic:=/jackal_velocity_controller/odom max_points_per_scan:=$ZN $OFS \
+              pc_history_size:=$ZH odom_topic:=$ZO max_points_per_scan:=$ZN $OFS \
               > /app/results/$RUN_NAME.$Z.lu.log 2>&1 &
             mkdir -p /app/results/$RUN_NAME/$Z
             ( cd /app/results/$RUN_NAME/$Z && exec ros2 run sfitc pg --ros-args -r __node:=pg_$Z \
@@ -256,9 +260,18 @@ windows:
           }
           if [ "$SON" = true ]; then zincir son 1 32000 5 true 0.25; fi
           if [ "$S10" = true ]; then zincir s10 10 32000 $PG_ITER $PG_LPF_MASKELI $PG_ZED_AGIRLIK; fi
+          if [ "$EKF" = true ]; then
+            python3 /app/scripts/lu_ekf/ekf_kovaryans.py --ros-args -p use_sim_time:=true -p k:=10.0 \
+              > /app/results/$RUN_NAME.ekf_kovaryans.log 2>&1 &
+            ros2 run robot_localization ekf_node --ros-args -r __node:=ekf_lu \
+              --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_ekf_lu.yaml \
+              -r odometry/filtered:=/ekf/odom > /app/results/$RUN_NAME.ekf.log 2>&1 &
+            zincir ekf 10 32000 5 true 0.25 /ekf/odom
+          fi
           for k in $GORSEL_DENEY; do
             case $k in
               pg_son) D=/islam/son/pg_depth;; seyrek1) D=/islam/son/vlp_depth;; seyrek10) D=/islam/s10/vlp_depth;;
+              pg_ekf) D=/islam/ekf/pg_depth;;
               *) echo "bilinmeyen görsel deney kolu: $k"; continue;;
             esac
             ros2 run rtabmap_odom rgbd_odometry --ros-args -r __ns:=/rtabmap/$k \
@@ -279,6 +292,7 @@ windows:
         # GORSEL_DENEY kollarının odometrisi; ODOM_BILGI=true ise bütün görsel kolların odom_info_lite'ı (ikisi de
         # varsayılanda boş: kayıt komutu öncekiyle aynı).
         KAYIT_EK=""; for k in $GORSEL_DENEY; do KAYIT_EK="$KAYIT_EK /rtabmap/$k/odom"; done
+        case " $GORSEL_DENEY " in *" pg_ekf "*) KAYIT_EK="$KAYIT_EK /ekf/odom";; esac
         if [ "$ODOM_BILGI" = "true" ]; then for k in zed pg $GORSEL_DENEY; do KAYIT_EK="$KAYIT_EK /rtabmap/$k/odom_info_lite"; done; fi
         mkdir -p results/$RUN_NAME && ros2 bag record -s mcap -o results/$RUN_NAME/odom \
           /rtabmap/zed/odom /rtabmap/pg/odom /gps/fix/odometry /jackal_velocity_controller/odom \

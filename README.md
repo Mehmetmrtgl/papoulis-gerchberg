@@ -139,7 +139,7 @@ RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 
 | `PG_ZED_AGIRLIK` | ZED'in her yinelemede yumuşak geri konması (13. düzeltme), a: (1 − a)·x + a·ZED; ondalıklı yaz | `0.0` |
 | `PG_BOSLUK_GECERSIZ`, `PG_BOSLUK_R` | PG'den sonra ZED'in ölçmediği ve r px içinde girdi LiDAR'ı olmayan pikselleri sil (11. düzeltme); varsayılan ayarda etkisiz, `PG_FILL_BETWEEN=true` ile anlamlı | `false`, `3` |
 | `ICP_DENEY` | `ICP_ODOM=true` iken ek deney kolları (boşlukla ayrılmış): `kontrol lidar_pikseli zed seyrek eslesme eslesme_kontrol`; aşağıda | boş |
-| `GORSEL_DENEY` | ek görsel odometri kolları (boşlukla ayrılmış): `pg_son seyrek1 seyrek10`; aynı `rgbd_odometry` ayarı, yalnız derinlik kaynağı farklı; aşağıda | boş |
+| `GORSEL_DENEY` | ek görsel odometri kolları (boşlukla ayrılmış): `pg_son seyrek1 seyrek10 pg_ekf`; aynı `rgbd_odometry` ayarı, yalnız derinlik kaynağı farklı; aşağıda | boş |
 | `ODOM_BILGI` | `true`: görsel kolların `odom_info_lite` konusu da kaydedilir (kare başına derinliği geçerli nokta, inlier, iz kaybı) | `false` |
 | `ZED_IMU_GOVDE` | `true`: ZED IMU'su gövde kuralında (z yukarı) yerleşir; `false`: tezdeki gibi kameranın optik çerçevesiyle aynı; bilinen sorun 13 | `false` |
 | `LU_LIDAR_OFFSET` | `true`: LU, LiDAR'ın `base_link`'e göre konumunu (0.04, 0, 0.3787 m) hesaba katar; aşağıda | `false` |
@@ -214,6 +214,7 @@ konularla koşar (`gorsel_deney` penceresi); ana hat değişmez. Odometri `/rtab
 | `pg_son` | Aşama 1'in son PG değişkeni: LU = 1, `LU_MAX_NOKTA=32000`, `PG_LPF_MASKELI=true`, `PG_ZED_AGIRLIK=0.25`, `PG_ITER=5`; öteki PG ayarları ana hattınki (`/islam/son/pg_depth`) |
 | `seyrek1` | yalnız LiDAR pikselleri, geri kalanı geçersiz; aynı LU = 1 sınırsız zincirin PG düğümünün girdi görüntüsü (`/islam/son/vlp_depth`, `publish_aux`) |
 | `seyrek10` | yalnız LiDAR pikselleri; LU = 10, `LU_MAX_NOKTA=32000` (`/islam/s10/vlp_depth`; bu zincirin PG çıktısı kullanılmaz) |
+| `pg_ekf` | `pg_son`'un PG ayarı, ama LU = 10 ve taramalar tekerlek odometrisi yerine EKF ile taşınır (`/islam/ekf/pg_depth`). EKF: robot_localization `ekf_node`, `config/citrusfarm_ekf_lu.yaml`; girdiler `zed` kolunun VO'su (diferansiyel, 6 serbestlik), tekerlekten yalnız ileri hız, ZED jiroskobu; kovaryanslar `scripts/lu_ekf/ekf_kovaryans.py`'den (çevrimdışı denemeyle aynı, k = 10). Çıktı `/ekf/odom`, kayda girer. `ZED_IMU_GOVDE=true` ister |
 
 **Deney kolları (`ICP_DENEY`):** `pg_derinlik` kolunun aynısı (`pg_bulut` + ICP); yan ve arka hep ham LiDAR,
 yalnız kameranın gördüğü bölge değişir (`pg_bulut` parametresi `on_kaynak`). Amaç, PG'yi eklemenin ICP
