@@ -384,6 +384,7 @@ ayrı kapatılabilir.
 | 8 | Bant her karede LiDAR'ın düştüğü alan (LiDAR piksellerini çevreleyen dikdörtgen) | `pg_auto_crop` | `PG_AUTO_CROP=true` | 4 |
 | 9 | ZED'in ölçmediği ama iki LiDAR çizgisi arasında kalan piksellerde PG'nin değeri yayınlanır | `pg_fill_between`, `pg_fill_tau`, `lidar_ring_deg` | `PG_FILL_BETWEEN=false` (seçenek), `PG_FILL_TAU=0.2` | 10 |
 | 10 | LU'nun eski taramalarından, LiDAR'ın şimdiki yerinden görünmeyen noktalar atılır | `pg_visibility`, `pg_visibility_tau`, `lidar_raw_topic` | `PG_VISIBILITY=false` (seçenek), `PG_VISIBILITY_TAU=0.2` | 11 |
+| 11 | PG'den sonra ZED'in ölçmediği ve r px içinde girdi LiDAR pikseli olmayan yayın pikselleri silinir. Varsayılan ayarda (2 açık, 9 kapalı) yayındaki ZED-geçersiz piksellerin hepsi LiDAR pikseli; hiçbir piksel silinmez (çevrimdışı 240 karede 0). 9 açıkken r = 3 ile yayının %5–11'i (2 kare) | `pg_bosluk_gecersiz`, `pg_bosluk_r` | `PG_BOSLUK_GECERSIZ=false` (seçenek), `PG_BOSLUK_R=3` | 7, 10 |
 
 9\. düzeltmenin kuralı: ZED'in ölçmediği bir piksel, (1) onu içine alan G × 9 piksellik her pencerede LiDAR
 noktası varsa ve (2) hemen üstündeki ve altındaki LiDAR çizgisi aynı yüzeydeyse (büyük / küçük ≤ 1 +

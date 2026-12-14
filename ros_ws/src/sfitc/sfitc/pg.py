@@ -411,6 +411,19 @@ def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cac
     return pg_depth_img, zed_depth_cropped, vlp_depth_cropped
 
 
+def hole_invalid_mask(pg_depth_img, zed_depth_original, vlp_depth, r):
+    """[pg-duzeltmeleri] pg_bosluk_gecersiz: yayında değeri olan, ZED'in ölçmediği ve r px (öklid) içinde girdi LiDAR
+    pikseli olmayan pikseller (bool). vlp_depth: PG'ye giren LiDAR'ın derinlik görüntüsü (bütün görüntü)."""
+    lidar = cp.isfinite(vlp_depth)
+    if not bool(lidar.any()):
+        yakin = cp.zeros_like(lidar)
+    elif r > 0:
+        yakin = cupyx.scipy.ndimage.distance_transform_edt(~lidar) <= r
+    else:
+        yakin = lidar
+    return cp.isfinite(pg_depth_img) & ~cp.isfinite(zed_depth_original) & ~yakin
+
+
 # ----------------------------
 # Projection (unchanged)
 # ----------------------------
@@ -619,6 +632,9 @@ class SensorFusionNode(Node):
         self.declare_parameter("pg_visibility", False)
         self.declare_parameter("pg_visibility_tau", 0.2)  # nokta, önündeki yüzeyden en az bu oranda uzaksa atılır
         self.declare_parameter("lidar_raw_topic", "/velodyne_points")  # en yeni ham tarama (halka alanıyla)
+        # PG'den sonra: ZED'in ölçmediği ve r px içinde girdi LiDAR pikseli olmayan yayın piksellerini sil
+        self.declare_parameter("pg_bosluk_gecersiz", False)
+        self.declare_parameter("pg_bosluk_r", 3)  # r, piksel (öklid uzaklığı)
 
         # ---- Read params ----
         self.ZED_DEPTH_TOPIC = self.get_parameter("zed_depth_topic").value
@@ -677,6 +693,9 @@ class SensorFusionNode(Node):
         self.LIDAR_RAW_TOPIC = str(self.get_parameter("lidar_raw_topic").value)
         self.raw_scans = {}            # görünürlük: son ham taramalar, başlık damgasına göre
         self.vis_stats = [0, 0, 0, 0]  # kare, en yeni taraması bulunamayan kare, toplam nokta, atılan nokta
+        self.PG_BOSLUK_GECERSIZ = bool(self.get_parameter("pg_bosluk_gecersiz").value)
+        self.PG_BOSLUK_R = int(self.get_parameter("pg_bosluk_r").value)
+        self.bosluk_stats = [0, 0, 0]  # kare, silinen piksel, silmeden önceki yayın pikseli
         if self.PG_FILL_BETWEEN and self.PG_HOLE_FILL != "lidar":
             raise ValueError("pg_fill_between yalnız pg_hole_fill=lidar ile kullanılabilir (inpaint ZED'in ölçmediği "
                              "yeri ~0 m'den başlatıyor; bu değerler yayınlanmamalı)")
@@ -800,6 +819,7 @@ class SensorFusionNode(Node):
             self.raw_sub = self.create_subscription(PointCloud2, self.LIDAR_RAW_TOPIC, self.raw_scan_callback, 30)
             self.get_logger().info(f"Görünürlük kontrolü açık: en yeni tarama {self.LIDAR_RAW_TOPIC}, "
                                    f"sınır %{100 * self.PG_VISIBILITY_TAU:.0f}")
+        self.get_logger().info(f"pg_bosluk_gecersiz={self.PG_BOSLUK_GECERSIZ}, pg_bosluk_r={self.PG_BOSLUK_R}")
 
     def raw_scan_callback(self, msg: PointCloud2):
         st = msg.header.stamp
@@ -1002,6 +1022,21 @@ class SensorFusionNode(Node):
             fill_tau=self.PG_FILL_TAU,
             fill_heights=self.fill_heights,
         )
+
+        if self.PG_BOSLUK_GECERSIZ:
+            # [pg-duzeltmeleri] ZED'in ölçmediği ve yakınında (r px) girdi LiDAR'ı olmayan piksellerde PG'nin değeri
+            # yalnız başlangıçtan ve süzgeçten gelir; bunlar yayından silinir. Varsayılan ayarda (pg_keep_lidar açık,
+            # pg_fill_between kapalı) yayındaki ZED-geçersiz piksellerin hepsi LiDAR pikseli: hiçbir şey silinmez.
+            sil = hole_invalid_mask(pg_depth_img, zed_depth_original, vlp_depth, self.PG_BOSLUK_R)
+            self.bosluk_stats[0] += 1
+            self.bosluk_stats[1] += int(cp.count_nonzero(sil))
+            self.bosluk_stats[2] += int(cp.count_nonzero(cp.isfinite(pg_depth_img)))
+            pg_depth_img[sil] = cp.nan
+            if self.bosluk_stats[0] % 100 == 0:
+                n, s, y = self.bosluk_stats
+                self.get_logger().info(f"Boşluk geçersiz kılma (r = {self.PG_BOSLUK_R} px): son {n} karede yayın "
+                                       f"piksellerinin %{100 * s / max(y, 1):.3f}'i silindi (kare başına {s / n:.0f})")
+                self.bosluk_stats = [0, 0, 0]
 
         zed_depth = cp.pad(
             zed_depth_cropped,

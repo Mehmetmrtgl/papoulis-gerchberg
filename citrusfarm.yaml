@@ -34,6 +34,10 @@ environment:
   PG_FILL_TAU: "0.2"       # ara doldurmada aynı yüzey sınırı (0.2 = %20); -1.0: sınır yok. Ondalıklı yaz.
   PG_VISIBILITY: "false"   # LU'nun eski taramalarından, önünde en yeni taramanın ölçtüğü yüzey olan noktaları at
   PG_VISIBILITY_TAU: "0.2" # görünürlükte sınır: nokta önündeki yüzeyden en az bu oranda uzaksa atılır. Ondalıklı yaz.
+  PG_BOSLUK_GECERSIZ: "false" # PG'den sonra ZED'in ölçmediği ve r px içinde girdi LiDAR'ı olmayan pikselleri sil.
+                           # Varsayılan ayarda etkisiz (yayındaki ZED-geçersiz pikseller zaten yalnız LiDAR pikselleri);
+                           # PG_FILL_BETWEEN=true ile anlamlı.
+  PG_BOSLUK_R: "3"         # r, piksel (tam sayı)
   ICP_DENEY: ""            # ICP_ODOM=true iken ek deney kolları (boşlukla): kontrol lidar_pikseli zed seyrek eslesme eslesme_kontrol
   ZED_IMU_GOVDE: "false"   # true: zed2i_imu_link gövde kuralında (z yukarı); false: tezdeki gibi kameranın optik
                            # çerçevesiyle aynı (IMU'nun +z'si base_link'in +x'ine düşer). Denetim: scripts/imu_kontrol.py
@@ -88,6 +92,8 @@ windows:
           -p pg_fill_tau:=$PG_FILL_TAU \
           -p pg_visibility:=$PG_VISIBILITY \
           -p pg_visibility_tau:=$PG_VISIBILITY_TAU \
+          -p pg_bosluk_gecersiz:=$PG_BOSLUK_GECERSIZ \
+          -p pg_bosluk_r:=$PG_BOSLUK_R \
           -p zed_h_angle:=102.0 -p zed_v_angle:=56.0 -p zed_max:=20.0 -p lidar_max:=40.0 \
           -p publish_pc:=false \
           -p sync_slop:=0.1
