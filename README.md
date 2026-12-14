@@ -135,6 +135,7 @@ RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 
 | `PG_FILL_BETWEEN`, `PG_FILL_TAU` | iki LiDAR çizgisi arasını doldurma (9. düzeltme) ve aynı yüzey sınırı (0.2 = %20; -1.0 = sınır yok; ondalıklı yaz) | `false`, `0.2` |
 | `PG_VISIBILITY`, `PG_VISIBILITY_TAU` | görünürlük kontrolü (10. düzeltme) ve sınırı (0.2: nokta önündeki yüzeyden en az %20 uzaksa atılır; ondalıklı yaz) | `false`, `0.2` |
 | `PG_LPF_MASKELI` | maskeli (normalize) süzgeç (12. düzeltme): ZED'in ölçmediği LiDAR'sız pikseller süzgeçte sıfır ağırlıklı | `false` |
+| `PG_ZED_AGIRLIK` | ZED'in her yinelemede yumuşak geri konması (13. düzeltme), a: (1 − a)·x + a·ZED; ondalıklı yaz | `0.0` |
 | `PG_BOSLUK_GECERSIZ`, `PG_BOSLUK_R` | PG'den sonra ZED'in ölçmediği ve r px içinde girdi LiDAR'ı olmayan pikselleri sil (11. düzeltme); varsayılan ayarda etkisiz, `PG_FILL_BETWEEN=true` ile anlamlı | `false`, `3` |
 | `ICP_DENEY` | `ICP_ODOM=true` iken ek deney kolları (boşlukla ayrılmış): `kontrol lidar_pikseli zed seyrek eslesme eslesme_kontrol`; aşağıda | boş |
 | `ZED_IMU_GOVDE` | `true`: ZED IMU'su gövde kuralında (z yukarı) yerleşir; `false`: tezdeki gibi kameranın optik çerçevesiyle aynı; bilinen sorun 13 | `false` |
@@ -393,6 +394,7 @@ ayrı kapatılabilir.
 | 10 | LU'nun eski taramalarından, LiDAR'ın şimdiki yerinden görünmeyen noktalar atılır | `pg_visibility`, `pg_visibility_tau`, `lidar_raw_topic` | `PG_VISIBILITY=false` (seçenek), `PG_VISIBILITY_TAU=0.2` | 11 |
 | 11 | PG'den sonra ZED'in ölçmediği ve r px içinde girdi LiDAR pikseli olmayan yayın pikselleri silinir. Varsayılan ayarda (2 açık, 9 kapalı) yayındaki ZED-geçersiz piksellerin hepsi LiDAR pikseli; hiçbir piksel silinmez (çevrimdışı 240 karede 0). 9 açıkken r = 3 ile yayının %5–11'i (2 kare) | `pg_bosluk_gecersiz`, `pg_bosluk_r` | `PG_BOSLUK_GECERSIZ=false` (seçenek), `PG_BOSLUK_R=3` | 7, 10 |
 | 12 | Maskeli (normalize) süzgeç: süz(x·w) / süz(w), w ZED-geçerli ve LiDAR piksellerinde 1, ZED'in ölçmediği LiDAR'sız piksellerde 0; boşluk başlangıcı ZED-geçerli komşulara sızmaz | `pg_lpf_maskeli` | `PG_LPF_MASKELI=false` (seçenek) | 2 |
+| 13 | ZED'in her yinelemede yumuşak geri konması: süzgeçten sonra ZED-geçerli piksellerde (1 − a)·x + a·ZED; PG ZED'i yalnız başlangıç olarak kullanıyordu | `pg_zed_agirlik` | `PG_ZED_AGIRLIK=0.0` (seçenek) | – |
 
 9\. düzeltmenin kuralı: ZED'in ölçmediği bir piksel, (1) onu içine alan G × 9 piksellik her pencerede LiDAR
 noktası varsa ve (2) hemen üstündeki ve altındaki LiDAR çizgisi aynı yüzeydeyse (büyük / küçük ≤ 1 +

@@ -41,6 +41,7 @@ environment:
                            # Varsayılan ayarda etkisiz (yayındaki ZED-geçersiz pikseller zaten yalnız LiDAR pikselleri);
                            # PG_FILL_BETWEEN=true ile anlamlı.
   PG_BOSLUK_R: "3"         # r, piksel (tam sayı)
+  PG_ZED_AGIRLIK: "0.0"    # ZED'in her yinelemede yumuşak geri konması: (1 − a)·x + a·ZED; 0.0 kapalı. Ondalıklı yaz.
   PG_LPF_MASKELI: "false"  # maskeli (normalize) süzgeç: ZED'in ölçmediği LiDAR'sız pikseller süzgeçte sıfır ağırlıklı;
                            # boşluk başlangıcı komşu ZED-geçerli piksellere sızmaz
   ICP_DENEY: ""            # ICP_ODOM=true iken ek deney kolları (boşlukla): kontrol lidar_pikseli zed seyrek eslesme eslesme_kontrol
@@ -100,6 +101,7 @@ windows:
           -p pg_bosluk_gecersiz:=$PG_BOSLUK_GECERSIZ \
           -p pg_bosluk_r:=$PG_BOSLUK_R \
           -p pg_lpf_maskeli:=$PG_LPF_MASKELI \
+          -p pg_zed_agirlik:=$PG_ZED_AGIRLIK \
           -p zed_h_angle:=102.0 -p zed_v_angle:=56.0 -p zed_max:=20.0 -p lidar_max:=40.0 \
           -p publish_pc:=false \
           -p sync_slop:=0.1
