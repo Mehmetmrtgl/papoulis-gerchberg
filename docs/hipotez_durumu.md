@@ -12,7 +12,7 @@ etkilenmez). Özet: `results/yatay_ozet.py` → `results/yatay_ozet.log`.
 | # | Hipotez (kısa) | Durum | Kanıt | Sıradaki |
 |---|---|---|---|---|
 | H1 | ZED'in ölçmediği kenar piksellerindeki bilgisiz derinlik (boşluk başlangıcının belirlediği) öznitelik derinliğini ve yol uzunluğunu saptırıyor | derinlikte **destekleniyor**; odometride **belirsiz** (karar kuralı) | Bisection: uzamayı 3. düzeltme yapıyor (0.976 → 1.037). PG her yinelemede yalnız LiDAR piksellerini yerine koyuyor, ZED yalnız başlangıç; süzgeç boşluğun başlangıcını komşu ZED-geçerli piksellere sızdırıyor (240 kare: |PG − ZED| / ZED boşluğa 0–1 px %7.4, boşluğa yakın ve LiDAR'dan > 10 px uzak %7.8; ikisinden de uzak %0.5). pg kolunun ORB noktalarının %75'i boşluğa ≤ 3 px. H8 (saklanan LiDAR, düz bölümler) ORB noktalarında işaretli medyan sapma: ZED +%0.2, PG lidar başl. +%1.8 (LU = 1) / +%3.4 (LU = 10), PG tez başl. −%9.0 / −%4.3: işaret başlangıçla ve yol uzunluğunun değişimiyle aynı. Sızıntıyı kesen iki seçenek (varsayılan kapalı: maskeli süzgeç `PG_LPF_MASKELI`, ZED başlangıcı `PG_HOLE_FILL=zed`) noktalardaki sapmayı +%0.5 / +%0.7 (LU = 1), +%2.4 / +%2.5'e (LU = 10) indiriyor; LU = 10'da kalan sapma görünür LiDAR'ın yakınında (H2a) Odometri testi (2 koşu, `PG_LPF_MASKELI=true`): pg yatay yol 1.0311 / 1.0293 (başvuru 1.0373), düşüş 0.006 / 0.008: gürültünün üstünde, eşiğin (0.010) altında; zed'e göre fazlanın ~%25'i. Yatay APE pg 3.51 / 3.79 (başvuru 4.12 / 3.77), yorumlanmadı. | Son deney yapıldı; yeni koşu yok |
-| H2a | LU'nun tekerlek odometrisiyle biriktirmesi PG noktalarına yön hatası taşıyor | **destekleniyor** (H8) | H8, LU = 10, düz bölümler: görünür LiDAR'a 0–3 px kaynaklarda (çoğu eski taramalardan) işaretli medyan sapma PG +%3.7, halkalar arası doğrusal +%4.3, ZED −%0.6; LU = 1'de bu yakınlıkta kaynak yok. Eski taramalar şimdiki taramanın gizli halkasından ~%4 uzak görünüyor Doğrusal ara değer LU = 1'de %3.6, LU = 10'da %5.7 (eski taramalar hatayı artırıyor). | Açık iş: LU'nun hareket telafisinin doğrulanması |
+| H2a | LU'nun tekerlek odometrisiyle biriktirmesi PG noktalarına yön hatası taşıyor | **destekleniyor** (H8) | H8, LU = 10, düz bölümler: görünür LiDAR'a 0–3 px kaynaklarda (çoğu eski taramalardan) işaretli medyan sapma PG +%3.7, halkalar arası doğrusal +%4.3, ZED −%0.6; LU = 1'de bu yakınlıkta kaynak yok. Eski taramalar şimdiki taramanın gizli halkasından ~%4 uzak görünüyor Doğrusal ara değer LU = 1'de %3.6, LU = 10'da %5.7 (eski taramalar hatayı artırıyor). EKF aktarımı (çevrimdışı, 2026-12-14): görünür LiDAR'a ≤ 3 px sapma PG +%1.3 → +%0.4, doğrusal +%4.0 → −%0.7 (tekerlek → EKF, sınama); medyan |göreli| düzlerde %5.0 → %4.6 (LU = 1 %5.1). Ortalama |hata| LU = 1'e göre sınamada −0.024 m [−0.036, −0.013], geliştirmede +0.030 m [+0.015, +0.046] | 04_13D'de yineleme; gecikmeli VO ile çevrimdışı deneme; canlı plan results/lu_ekf/canli_plan.md (onay bekliyor) |
 | H2b | Kamera karesi ile LiDAR taraması arasındaki zaman farkı | **desteklenmedi** (dönüş yönü testi) | Dolgunun dönüş başına eklediği yön hatası dönüş yönüyle işaret değiştirmiyor (sol +0.5°, sağ +0.6°), yön hızıyla ilişkisiz (r ≈ 0) | T4 ile doğrudan ölçüm |
 | H2c | Derinlik süreksizliklerinde hayalet yüzeyler | açık | — | T1, T2 |
 | H3 | Dolgunun yumuşak yüzeyleri sıra koridorunda ICP'yi kısaltıyor (düzde kısalma) | açık (yeniden) | Yatay ölçüyle reddedilmişti: eslesme dönüşte 0.972, düzde 0.973. Yatay kısalmanın çoğu tutum kaymasından: 3B'de eslesme 0.995, kontrol 1.007. 3B'de kontrol koluna göre kısalma dönüşte −%0.9, düzde −%1.3 (eslesme_tam_1, _2; iki koşu neredeyse aynı). Kısalma iki türde de var, düzde biraz fazla | Gerekirse bölüm bölüm 3B oranla sınama |
@@ -264,3 +264,31 @@ etkilenmez). Özet: `results/yatay_ozet.py` → `results/yatay_ozet.log`.
   - Dönüş yönü ile tarla ucu yalnız 01 ve 02'de örtüşük.
   - Öneri: 04_13D (dönüşler art arda aynı yönde, net −359°; 120 GB, 769 s) ve 07_14B (başka blok, sıralar kuzey–güney;
     158 GB, 1014 s).
+- 2026-12-14, LU aktarımı: tekerlek odometrisi yerine EKF (çevrimdışı, odometri koşusu yok).
+  - Plan önceden yazıldı: `results/lu_ekf/plan.md`. Betikler `scripts/lu_ekf/` (1763a00); düzenek seçenekleri `faz1.py`
+    (70f5e86, varsayılan kapalı, varsayılan çıktı bit bit aynı).
+  - Tekerlek: ileri yol GPS'e göre %12.5 uzun (VO %1.9); roll/pitch yok.
+  - Düzlerde 1 s'de jiroskoptan pitch medyan 0.83° / p90 2.50° (7.6 / 22.9 px), roll 0.59° / 1.77° (kenarda 6.6 / 19.7 px);
+    kaldıraç terimi < 0.7 px.
+  - VO'nun kare başına dönme titreşimi jiroskoba göre roll 0.48°, pitch 0.92°, yaw 0.30°. RTAB-Map'in twist'i kendi poz
+    artışlarıyla tutmuyor (roll/yaw sd 0.66°).
+  - EKF: robot_localization 3.5.5. VO diferansiyel 6 serbestlik, tekerlek yalnız vx, jiroskop açısal hız (sabit sapma
+    çıkarıldı); kovaryanslar ölçülen gürültüden; VO/tekerlek oranı k = 10, 100, 1000; kayıt 4× hızla oynatıldı.
+  - GPS-RTK'ya göre EKF: yatay APE 9.6–9.9 m (VO 4.7), dikey 2.0–2.4 m (VO 6.5), yol oranı 1.016–1.026, U dönüşü medyan
+    |yön hatası| 1.2° (VO 0.7°). Hepsi akıl sağlığı eşiğinde; 1 s'de pitch jiroskoba göre sd 0.15–0.24° (VO 0.99°).
+  - VO kaybı yok; en uzun boşluk 0.2 s.
+  - Geliştirme yarısı (642 kare, düz): LU = 1'e göre ortalama |hata| farkı:
+    - EKF +0.030 (üç ayar aynı);
+    - VO +0.053;
+    - tekerlek +0.068;
+    - LU = 3 +0.013;
+    - LU = 5 +0.029 m.
+    - Medyan: EKF %4.72, LU = 1 %5.11.
+  - Sınama yarısı (630 kare, bir kez; EKF k = 10 ve LU = 3, kurala göre):
+    - EKF − LU = 1: −0.024 m [−0.036, −0.013], noktaların %75.9'unda iyi; dönüşlerde −0.011 m [−0.022, −0.001].
+    - EKF − ZED: −0.027 m [−0.039, −0.016].
+    - Tekerlek +0.029 m; LU = 3 +0.006 m.
+    - Önceden yazılan kazanma kuralı sağlandı; canlı plan yazıldı, koşulmadı.
+  - Geliştirmedeki fazlanın çoğu 4–8 m'deki noktalardan (ağaç tepeleri; büyük olasılıkla örtme ya da yaprak derinliği,
+    sınanmadı).
+

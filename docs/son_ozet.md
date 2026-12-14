@@ -327,6 +327,83 @@ Bulgular:
   - Yorum: Bu dizide e'nin APE üstünlüğü tekrarlanabilir ve kaynağı belli: c ve d'deki dönüş başına sapmanın e'de olmaması.
     Genel bir özellik olduğu gösterilmedi.
 
+## 5e. LU aktarımı: tekerlek odometrisi yerine EKF (H2a; çevrimdışı, odometri koşusu yok)
+
+Soru: LU = 10, düzlerde bile LU = 1'den kötü. Taramaları tekerlek odometrisi yerine görsel odometri ağırlıklı bir EKF ile
+taşımak birikimi yeniden yararlı kılar mı?
+
+Plan koşulardan önce yazıldı: `results/lu_ekf/plan.md`. Betikler `scripts/lu_ekf/`; düzenek seçenekleri `faz1.py`'de
+(varsayılan kapalı).
+
+Tekerlek odometrisinin sorunları (ölçüm, `gurultu.py`):
+- **İleri yol:** GPS'e göre 1 s'lik pencerelerde %12.5 uzun (VO %1.9).
+- **Roll/pitch:** görmüyor (2B). Düzlerde 1 s'de jiroskoptan:
+
+  | | medyan | p90 |
+  |---|---|---|
+  | pitch değişimi | 0.83° (7.6 px) | 2.5° (22.9 px) |
+  | roll değişimi | 0.59° (görüntü kenarında 6.6 px) | 1.8° (19.7 px) |
+
+  - Görüntüdeki kayma derinlikten neredeyse bağımsız: dönme merkezi kamerada olmadığı için gelen ek terim 10 m'de bile
+    < 0.7 px.
+  - Metrik kayma (pitch, medyan / p90): 10 m'de 15 / 44 cm, 20 m'de 29 / 87 cm.
+  - Halka aralığı 18 px.
+
+EKF:
+- **Paket:** robot_localization 3.5.5 ekf_node (konteynerde kurulu). Tam 3B.
+- **Girdiler:**
+  - ZED kolunun VO'su (faz2_3): diferansiyel modda, 6 serbestlik. Twist değil, çünkü RTAB-Map'in twist'i kendi poz
+    artışlarıyla tutmuyor (roll/yaw'da kare başına sd 0.66°).
+  - Tekerlek: yalnız ileri hız.
+  - Jiroskop: açısal hızlar, sabit sapma çıkarılarak.
+- **Kovaryanslar ölçülen gürültüden.** VO'nun kare başına dönme titreşimi (pitch 0.9°) düzeltilecek pitch değişimi kadar
+  büyük; bu yüzden kısa vadeli dönmeyi jiroskop belirliyor.
+- **Tarama:** doğrusal hız için VO saniye başına tekerlekten k = 10 / 100 / 1000 kat kesin. Pozlar elle ortalanmadı.
+- **VO kaybı:** ZED kolunda yok (yalnız ilk kare boş, en uzun boşluk 0.2 s). EKF'nin yalnız tekerlek + IMU ile sürdüğü
+  süre ~0.
+
+GPS-RTK doğrulaması (faz2_3):
+
+| Kaynak | Yatay APE (m) | Dikey APE (m) | Yatay yol oranı | U dönüşü medyan \|yön hatası\| | 1 s'de jiroskoba göre pitch sd |
+|---|---|---|---|---|---|
+| ZED VO | 4.73 | 6.49 | 1.012 | 0.7° | 0.99° |
+| EKF k = 10 | 9.93 | 2.06 | 1.026 | 1.2° | 0.17° |
+| EKF k = 100 | 9.63 | 2.44 | 1.016 | 1.2° | 0.24° |
+| EKF k = 1000 | 9.55 | 2.04 | 1.016 | 1.2° | 0.15° |
+| tekerlek | (hizalama aynada) | – | 1.122 | – | 2.32° (roll/pitch yok) |
+
+- EKF'nin uzun vadeli yatay APE'si VO'dan kötü: jiroskop dönüşleri ~%1 az ölçüyor ve durum vektöründe sapma yok.
+- LU için önemli olan kısa vadeli dönme jiroskopla örtüşüyor.
+- Üç ayar da önceden yazılan akıl sağlığı eşiğini geçti.
+
+Aşama 1 düzeneği, son PG ayarı, saklanan halkalar, ana düzen, düz bölümler. Fark: aynı noktalarda LU = 1'e göre ortalama
+|hata| farkı [%95].
+
+| Girdi | Geliştirme: medyan, fark | Sınama: medyan, fark | Sınama: PG − ZED | ≤ 3 px sapma PG / doğrusal |
+|---|---|---|---|---|
+| LU = 1 (bugünkü son PG) | %5.11 | %5.08 | −0.003 m | — |
+| LU = 10 tekerlek (sınırsız) | %5.16, +0.068 [+0.052, +0.084] | %5.01, +0.029 [+0.019, +0.042] | +0.025 m | +%1.3 / +%4.0 |
+| LU = 10 EKF (k = 10) | %4.72, +0.030 [+0.015, +0.046] | %4.60, −0.024 [−0.036, −0.013] | −0.027 [−0.039, −0.016] m | +%0.4 / −%0.7 |
+| LU = 10 VO | %4.87, +0.053 | — | — | +%0.8 / +%0.1 (geliştirme) |
+| LU = 3 tekerlek | %5.09, +0.013 | %5.03, +0.006 [+0.003, +0.010] | +0.003 m | +%0.7 / +%12.2 |
+| LU = 5 tekerlek | %5.11, +0.029 | — | — | — |
+
+Bulgular:
+- **Hata aktarımdan:** tekerlek aktarımı görünür LiDAR'ın yakınında sapma yapıyor; EKF bunu kaldırıyor (H2a destekleniyor).
+  - PG sapması +%1.3 → +%0.4; doğrusal ara değer +%4.0 → −%0.7.
+  - Gökyüzüne düşen LiDAR pikseli %3.0 → %2.1 (LU = 1 %1.7).
+- **EKF aktarımı medyanı bütün yarılarda düşürüyor:**
+  - düzler %5.1 → %4.6–4.7;
+  - noktaların %72–76'sında LU = 1'den iyi;
+  - EKF ayarları aralarında farksız.
+- **Ortalama |hata| tutarsız:**
+  - Sınamada EKF LU = 1'den ve ZED'den iyi (önceden yazılan kural sağlandı); dönüşlerde de −0.011 m [−0.022, −0.001].
+  - Geliştirmede kötü (+0.030 m). Fazlanın çoğu 4–8 m'deki noktalardan (ağaç tepeleri). Bu, büyük olasılıkla eski
+    taramaların başka bakış açısından gördüğü yaprak derinliklerinden; sınanmadı.
+- **Yorum:** EKF, birikimi tekerlekle yapılandan açıkça iyi kılıyor ve tipik noktada LU = 1'i geçiyor. Kuyrukta sonuç
+  sahneye bağlı. Canlı hat planı yazıldı (`results/lu_ekf/canli_plan.md`, koşulmadı); önce başka bir dizide (04_13D) ve
+  canlıdaki VO gecikmesini taklit eden çevrimdışı yinelemeyle sınanmalı.
+
 ## 6. ICP kolları
 
 | Karşılaştırma (aynı koşu içinde, yatay APE) | n | ortalama fark | daha iyi | işaret p |
@@ -349,7 +426,7 @@ Sınırlılık: PG dolgusu ICP'yi kötüleştiriyor (pg_derinlik − lidar +3.94
 | # | Hipotez | Son durum |
 |---|---|---|
 | H1 | ZED'in ölçmediği kenar piksellerindeki bilgisiz derinlik öznitelik derinliğini ve yol uzunluğunu saptırıyor | derinlikte **destekleniyor** (240 kare, H8); odometride **belirsiz** (sızıntıyı kesmek pg'nin yolunu 2/2 koşuda 0.006–0.008 kısaltıyor, eşik 0.010) |
-| H2a | LU'nun tekerlek odometrisiyle biriktirmesi PG'ye hata taşıyor | **destekleniyor** (H8: LU = 10'da görünür LiDAR'ın yakınında PG +%3.7, doğrusal +%4.3, ZED −%0.6; doğrusal ara değer %3.6 → %5.7) |
+| H2a | LU'nun tekerlek odometrisiyle biriktirmesi PG'ye hata taşıyor | **destekleniyor** (H8: LU = 10'da görünür LiDAR'ın yakınında PG +%3.7, doğrusal +%4.3, ZED −%0.6; doğrusal ara değer %3.6 → %5.7). EKF aktarımı sapmayı kaldırıyor (+%1.3 → +%0.4) ve medyanı düşürüyor; ortalama hatada sınamada LU = 1'den iyi, geliştirmede kötü (bölüm 5e) |
 | H2b | Kamera–LiDAR zaman farkı | desteklenmedi |
 | H2c | Derinlik süreksizliklerinde hayalet yüzeyler | açık |
 | H3 | Yumuşak yüzeyler ICP'yi kısaltıyor | açık |
@@ -366,8 +443,10 @@ Sınırlılık: PG dolgusu ICP'yi kötüleştiriyor (pg_derinlik − lidar +3.94
 
 - **Deskew (H4, T5):** ICP'nin hatası dönüşlerde; taramalarda nokta zamanı yok. IMU'yla tarama içi dönme düzeltmesi
   (aday Microstrain GX5) ve sonra dönüş yönü testinin yinelenmesi.
-- **LU birikimi (H2a):** LU = 10'da eski taramalar şimdiki taramadan ~%4 uzak görünüyor. Tekerlek odometrisiyle hareket
-  telafisinin ve tarama zaman damgasının doğrulanması; LU = 1 ile hat koşusu (E3).
+- **LU birikimi (H2a):**
+  - EKF aktarımı çevrimdışı denendi (bölüm 5e).
+  - Sırada: 04_13D'de yineleme ve canlıdaki VO gecikmesini taklit eden çevrimdışı deneme.
+  - Canlı plan `results/lu_ekf/canli_plan.md`'de; onay bekliyor.
 - **F2M + yerçekimi (H7):** `ODOM_F2M_YERCEKIMI` hazır, beklemede (yatay APE dikey kaymayı zaten dışarıda bırakıyor).
 - **LU kör dilimi odometride:** `LU_MAX_NOKTA=32000` hazır, hatla koşulmadı (derinlikte etkisi: atılan dilimde %6.1 → %5.3).
 - Koşudan koşuya oynamanın kaynağı (T7) ve dış kalibrasyonun veriyle denetimi (H6).
