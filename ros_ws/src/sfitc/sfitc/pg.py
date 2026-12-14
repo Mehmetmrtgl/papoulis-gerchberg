@@ -192,9 +192,14 @@ class LPFCache:
 
 
 def pg(zed_depth, vlp_depth, lpf_cache: LPFCache, filter_type, ncutoff, butter_order, threshold, logger,
-       final_force=False, pad=0, gecerli=None, zed_olcum=None, zed_agirlik=0.0):
+       final_force=False, pad=0, gecerli=None, zed_olcum=None, zed_agirlik=0.0, rehber=None, rehber_r=4,
+       rehber_eps=1e-3):
     mask = ~cp.isnan(vlp_depth)
     filtered = zed_depth
+    if rehber is not None:
+        # [pg-duzeltmeleri] kenara duyarlı yayılma: süzgeç adımı FFT alçak geçiren yerine ağırlıklı rehberli süzgeç
+        # (rehber: gri kamera görüntüsü). Ağırlık maskeli süzgeçteki gibi (gecerli verilmişse boşluk 0), yoksa hepsi 1.
+        w_r = ((gecerli | mask) if gecerli is not None else cp.ones_like(mask)).astype(filtered.dtype)
     if zed_olcum is not None and zed_agirlik > 0:
         zgec = cp.isfinite(zed_olcum)
     if gecerli is not None:
@@ -206,7 +211,9 @@ def pg(zed_depth, vlp_depth, lpf_cache: LPFCache, filter_type, ncutoff, butter_o
 
     while threshold > 0:
         filtered[mask] = vlp_depth[mask]
-        if gecerli is not None:
+        if rehber is not None:
+            filtered = _rehberli_suz(filtered, rehber, w_r, rehber_r, rehber_eps)
+        elif gecerli is not None:
             pay = _suz(filtered * w, lpf_cache, filter_type, ncutoff, butter_order, logger, pad)
             filtered = cp.where(payda > 1e-3, pay / cp.maximum(payda, 1e-3), filtered)
         elif pad > 0:
@@ -229,6 +236,27 @@ def pg(zed_depth, vlp_depth, lpf_cache: LPFCache, filter_type, ncutoff, butter_o
         filtered[mask] = vlp_depth[mask]
 
     return filtered
+
+
+def _rehberli_suz(x, I, w, r, eps):
+    """[pg-duzeltmeleri] ağırlıklı rehberli süzgeç (He vd. 2013): pencere (2r+1)², rehber I (gri, 0–1), ağırlık w
+    (ölçülmüş 1, boşluk 0). Pencere başına x ≈ a·I + b; a, b ağırlıklı ortalama ve varyanstan. Rehberde kenar olan
+    yerde değerler kenarı geçmez. Desteği (ağırlığı) olmayan pencereler ortalamaya girmez; hiç desteği yoksa x kalır."""
+    k = 2 * int(r) + 1
+
+    def box(a):
+        return cupyx.scipy.ndimage.uniform_filter(a, size=k, mode="reflect")
+
+    W = box(w)
+    Wd = cp.maximum(W, 1e-6)
+    mI = box(w * I) / Wd
+    mp = box(w * x) / Wd
+    a = (box(w * I * x) / Wd - mI * mp) / (box(w * I * I) / Wd - mI * mI + eps)
+    b = mp - a * mI
+    destek = (W > 1e-3).astype(x.dtype)
+    n = box(destek)
+    q = (box(a * destek) * I + box(b * destek)) / cp.maximum(n, 1e-6)
+    return cp.where(n > 1e-6, q, x)
 
 
 def _suz(x, lpf_cache, filter_type, ncutoff, butter_order, logger, pad):
@@ -368,7 +396,7 @@ def zed_preproc(zed_depth_original, zed_max):
 def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cache: LPFCache,
                filter_type, ncutoff, butter_order, threshold, logger, final_force=False,
                keep_lidar=False, hole_fill="inpaint", lpf_pad=0, fill_between=False, fill_tau=0.2,
-               fill_heights=None, lpf_maskeli=False, zed_agirlik=0.0):
+               fill_heights=None, lpf_maskeli=False, zed_agirlik=0.0, rehber=None, rehber_r=4, rehber_eps=1e-3):
     """PG füzyonunun çekirdeği: kırp, ZED'le çelişen LiDAR'ı at, PG, ham ZED'in üstüne yerleştir, ZED'in
     ölçmediği pikselleri sil. synchronized_callback'ten ayrıldı ki çevrimdışı ölçüm aynı kodu çağırsın.
 
@@ -422,6 +450,9 @@ def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cac
         zed_olcum=cp.where(cp.isfinite(zed_depth_original[t:H - b, l:W - r]), zed_depth_original[t:H - b, l:W - r], cp.nan)
         if zed_agirlik > 0 else None,
         zed_agirlik=float(zed_agirlik),
+        rehber=rehber[t:H - b, l:W - r] if rehber is not None else None,
+        rehber_r=int(rehber_r),
+        rehber_eps=float(rehber_eps),
     )
 
     h, w = pg_depth_cropped.shape
@@ -656,6 +687,10 @@ class SensorFusionNode(Node):
         self.declare_parameter("pg_lpf_maskeli", False)
         # ZED'in her yinelemede yumuşak geri konması: (1 − a)·x + a·ZED, ZED-geçerli piksellerde (0.0: kapalı)
         self.declare_parameter("pg_zed_agirlik", 0.0)
+        # kenara duyarlı yayılma: süzgeç adımı gri kamera görüntüsü rehberli ağırlıklı rehberli süzgeç (pencere 2r+1)
+        self.declare_parameter("pg_rehber", False)
+        self.declare_parameter("pg_rehber_r", 4)
+        self.declare_parameter("pg_rehber_eps", 0.001)
         # LiDAR'ı kameraya nasıl düşürmeli: none (tez: kamera LiDAR'ın merkezinde) | tf (TF'teki kalibrasyon)
         self.declare_parameter("lidar_extrinsic", "none")
         self.declare_parameter("lidar_nearest", False)  # pikselde en yakın LiDAR noktası (tez: buluttaki ilk nokta)
@@ -722,6 +757,9 @@ class SensorFusionNode(Node):
         self.PG_ZED_AGIRLIK = float(self.get_parameter("pg_zed_agirlik").value)
         if not 0.0 <= self.PG_ZED_AGIRLIK <= 1.0:
             raise ValueError(f"pg_zed_agirlik 0 ile 1 arasında olmalı, {self.PG_ZED_AGIRLIK} verildi")
+        self.PG_REHBER = bool(self.get_parameter("pg_rehber").value)
+        self.PG_REHBER_R = int(self.get_parameter("pg_rehber_r").value)
+        self.PG_REHBER_EPS = float(self.get_parameter("pg_rehber_eps").value)
         self.LIDAR_EXTRINSIC = str(self.get_parameter("lidar_extrinsic").value)
         self.LIDAR_NEAREST = bool(self.get_parameter("lidar_nearest").value)
         self.PG_LPF_PAD = int(self.get_parameter("pg_lpf_pad").value)
@@ -864,7 +902,8 @@ class SensorFusionNode(Node):
                                    f"sınır %{100 * self.PG_VISIBILITY_TAU:.0f}")
         self.get_logger().info(f"pg_bosluk_gecersiz={self.PG_BOSLUK_GECERSIZ}, pg_bosluk_r={self.PG_BOSLUK_R}")
         self.get_logger().info(f"pg_hole_fill={self.PG_HOLE_FILL}, pg_lpf_maskeli={self.PG_LPF_MASKELI}, "
-                               f"pg_zed_agirlik={self.PG_ZED_AGIRLIK}")
+                               f"pg_zed_agirlik={self.PG_ZED_AGIRLIK}, pg_rehber={self.PG_REHBER} "
+                               f"(r={self.PG_REHBER_R}, eps={self.PG_REHBER_EPS})")
 
     def raw_scan_callback(self, msg: PointCloud2):
         st = msg.header.stamp
@@ -1068,6 +1107,10 @@ class SensorFusionNode(Node):
             fill_heights=self.fill_heights,
             lpf_maskeli=self.PG_LPF_MASKELI,
             zed_agirlik=self.PG_ZED_AGIRLIK,
+            rehber=(cp.asarray(self.bridge.imgmsg_to_cv2(pg_rgb_msg, desired_encoding="mono8"), dtype=cp.float32) / 255.0)
+            if self.PG_REHBER else None,
+            rehber_r=self.PG_REHBER_R,
+            rehber_eps=self.PG_REHBER_EPS,
         )
 
         if self.PG_BOSLUK_GECERSIZ:

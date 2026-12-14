@@ -224,15 +224,19 @@ def lidar_goruntu(pts, ci, HW, baglam):
     return pgm.cart_pts_to_depth_image(xp.asarray(pts), ci, HW, T_cam_lidar=T, nearest=a["nearest"])
 
 
-def pg_calistir(zed_raw, zed_pre, vlp, baglam, hole_fill, maskeli=False):
+def pg_calistir(zed_raw, zed_pre, vlp, baglam, hole_fill, maskeli=False, zed_agirlik=0.0, rehber=None, rehber_r=4,
+                rehber_eps=1e-3, ncut=None, iterasyon=None):
     """Düğümün synchronized_callback'indeki sırayla: (kırpma) -> fuse_depth. Dönüş (numpy): yayın (H x W),
     PG'nin başlangıcı ve iç sonucu (H x W, bant dışı NaN), kırpma. hole_fill: inpaint | lidar | zed;
-    maskeli: pg_lpf_maskeli (normalize süzgeç)."""
+    maskeli: pg_lpf_maskeli; zed_agirlik: pg_zed_agirlik; rehber: gri görüntü (0–1, xp dizisi) verilirse pg_rehber;
+    ncut / iterasyon: PG_NCUTOFF / PG_ITER yerine."""
     a = AYAR[baglam]
     crop = pgm.lidar_crop(vlp, KIRP_720P) if a["auto_crop"] else (KIRP_TEZ if baglam == "A" else KIRP_720P)
-    yay, ilk, _ = pgm.fuse_depth(zed_raw, zed_pre, vlp, crop, DIFF_MAX, pgm.LPFCache(), "gaussian", NCUT, BUTTER, ITER, Log(),
+    yay, ilk, _ = pgm.fuse_depth(zed_raw, zed_pre, vlp, crop, DIFF_MAX, pgm.LPFCache(), "gaussian",
+                                 NCUT if ncut is None else ncut, BUTTER, ITER if iterasyon is None else iterasyon, Log(),
                                  final_force=a["final_force"], keep_lidar=a["keep_lidar"], hole_fill=hole_fill,
-                                 lpf_pad=a["lpf_pad"], fill_between=False, lpf_maskeli=maskeli)
+                                 lpf_pad=a["lpf_pad"], fill_between=False, lpf_maskeli=maskeli, zed_agirlik=zed_agirlik,
+                                 rehber=rehber, rehber_r=rehber_r, rehber_eps=rehber_eps)
     H, W = zed_raw.shape
     t, b, l, r = crop
     ilk_t, ic_t = np.full((H, W), np.nan, np.float32), np.full((H, W), np.nan, np.float32)

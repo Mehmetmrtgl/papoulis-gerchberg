@@ -41,6 +41,9 @@ environment:
                            # Varsayılan ayarda etkisiz (yayındaki ZED-geçersiz pikseller zaten yalnız LiDAR pikselleri);
                            # PG_FILL_BETWEEN=true ile anlamlı.
   PG_BOSLUK_R: "3"         # r, piksel (tam sayı)
+  PG_REHBER: "false"       # kenara duyarlı yayılma: süzgeç adımı gri kamera rehberli ağırlıklı rehberli süzgeç
+  PG_REHBER_R: "4"         # rehberli süzgecin yarıçapı r (pencere 2r+1), piksel
+  PG_REHBER_EPS: "0.001"   # rehberli süzgecin eps'i (gri 0–1 ölçeğinde); ondalıklı yaz
   PG_ZED_AGIRLIK: "0.0"    # ZED'in her yinelemede yumuşak geri konması: (1 − a)·x + a·ZED; 0.0 kapalı. Ondalıklı yaz.
   PG_LPF_MASKELI: "false"  # maskeli (normalize) süzgeç: ZED'in ölçmediği LiDAR'sız pikseller süzgeçte sıfır ağırlıklı;
                            # boşluk başlangıcı komşu ZED-geçerli piksellere sızmaz
@@ -102,6 +105,7 @@ windows:
           -p pg_bosluk_r:=$PG_BOSLUK_R \
           -p pg_lpf_maskeli:=$PG_LPF_MASKELI \
           -p pg_zed_agirlik:=$PG_ZED_AGIRLIK \
+          -p pg_rehber:=$PG_REHBER -p pg_rehber_r:=$PG_REHBER_R -p pg_rehber_eps:=$PG_REHBER_EPS \
           -p zed_h_angle:=102.0 -p zed_v_angle:=56.0 -p zed_max:=20.0 -p lidar_max:=40.0 \
           -p publish_pc:=false \
           -p sync_slop:=0.1
