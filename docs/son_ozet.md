@@ -171,6 +171,17 @@ eşleştirilmiş ortalama |hata|): LU = 1 −0.169 m; α = 0.25 −0.009 m; rehb
 −0.0005 m. Görünür LiDAR'a 10–20 px: LiDAR %18.3, PG %6.6, ZED %6.8. Sonuç: PG, LiDAR'ın ölçmediği yerde tek başına LiDAR'dan
 belirgin iyi; bu noktalarda PG'nin değeri ZED'e çok yakın, yani kazanç kameranın ölçümünden geliyor.
 
+Makale metni için (ölçüm: `scripts/pg_harness/lidar_pikseli.py`, bütün kayıt, her 4 s'de bir kare, 318 kare):
+- PG'nin kapsaması saklanan halka noktalarında %69 (sınama yarısı, düz): ZED'in ölçmediği pikseller yayınlanmaz (girdi
+  LiDAR pikselleri dışında), bu yüzden kapsama ZED'inkiyle aynı.
+- Girdi LiDAR piksellerinde yayınlanan PG, LiDAR'a piksellerin %99.97'sinde (LU = 1) / %99.92'sinde (LU = 10) tam eşit
+  (PG_FINAL_FORCE). Kalan piksellerin hepsinde |ZED − LiDAR| > 50 m: tezin tutarlılık eşiği (PG_DIFF_MAX) o LiDAR noktasını
+  PG'nin girdisinden atıyor.
+- Aynı piksellerde (ZED-geçerli) ZED LiDAR'dan medyan |ZED − LiDAR|/LiDAR %6.3 ayrılıyor (LU = 1, en yeni tarama; düz
+  %6.4); LU = 10'da %8.2 (düz %7.9; ZED'e bölünce düz %7.8). LU = 10'daki fazlalığın bir kısmı birikimin kendisinden
+  (eski taramalar tekerlek odometrisiyle taşınıyor). İşaretli medyan (ZED − LiDAR)/LiDAR +%1.1 (LU = 1), +%1.4 (LU = 10).
+  Önceki ölçüm (240 kare, varsayılan LU = 10, |PG − ZED|/ZED LiDAR piksellerinde) %7.84.
+
 ## 6. ICP kolları
 
 | Karşılaştırma (aynı koşu içinde, yatay APE) | n | ortalama fark | daha iyi | işaret p |
