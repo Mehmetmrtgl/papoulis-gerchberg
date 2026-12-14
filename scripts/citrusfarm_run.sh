@@ -79,7 +79,7 @@ e = cfg["environment"]
 if str(e.get("ODOM_F2M_YERCEKIMI")).lower() == "true" and str(e.get("ZED_IMU_GOVDE")).lower() != "true":
     raise SystemExit("ODOM_F2M_YERCEKIMI=true için ZED_IMU_GOVDE=true gerekli: yerçekimi bağı IMU yöneliminden gelir (bilinen sorun 13)")
 if "pg_ekf" in str(e.get("GORSEL_DENEY") or "").split() and str(e.get("ZED_IMU_GOVDE")).lower() != "true":
-    raise SystemExit("GORSEL_DENEY'de pg_ekf için ZED_IMU_GOVDE=true gerekli: EKF'nin jiroskop kovaryansı ve sapması gövde kuralındaki IMU dönmesiyle hesaplandı")
+    raise SystemExit("GORSEL_DENEY içinde pg_ekf varsa ZED_IMU_GOVDE=true gerekli: EKF jiroskop kovaryansı ve sapması gövde kuralındaki IMU dönmesiyle hesaplandı")
 yaml.safe_dump(cfg, open("/tmp/citrusfarm_run.yaml", "w"), sort_keys=False, allow_unicode=True)
 ad = cfg["environment"]["RUN_NAME"]
 os.makedirs(f"/app/results/{ad}", exist_ok=True)
