@@ -2,6 +2,30 @@
 
 Dal `hipotez-testleri`. Tezin sonuçlar bölümü için kısa özet; ayrıntılar ve bütün koşular `docs/hipotez_durumu.md`'de.
 
+## Ana sonuçlar
+
+- **Ana iddia, odometri düzeyinde.**
+  - Aynı RTAB-Map görsel odometrisi yalnız seyrek LiDAR derinliğiyle izi sürdüremiyor. LU = 1'de 6.7 s'de, LU = 10'da
+    (nokta sınırı yok) 46 s / 44 m'de çöküyor (6/6 koşu).
+  - PG derinliğiyle bütün diziyi (1287 s, 1.5 km) tamamlıyor.
+  - İkisi birlikte izdeyken (ilk 44 m) doğrulukları aynı: yatay APE 0.279 / 0.287 m, fark 7 mm.
+  - Kazanç doğrulukta değil kapsamada: derinliği geçerli ORB noktası 740 → 1714, inlier 65 → 192 / kare (bölüm 5c).
+- **Yeni ve varsayılan PG.**
+  - Aşama 1'in değişkeni (pg_son) varsayılan PG'nin yol uzamasını gideriyor: |yatay yol oranı − 1| 0.037 → 0.018 (6/6).
+  - Ama yatay APE'si daha büyük: 5.35 m'ye karşı 3.54 m (6/6).
+  - Fark yön hatasının birikiminden:
+    - pg_son, ZED gibi, U dönüşlerinde saat yönünün tersine ortalama +0.45° fazla dönüyor; bunun çoğu sol dönüşlerde. 34
+      dönüşte bu +15–17°'ye birikiyor.
+    - Varsayılan PG'de bu sapma yok. Onun dönüş hatası iki yönde simetrik ve bu rotada (sağ–sol sırayla) kendini götürüyor
+      (bölüm 5d).
+- **Sınırlılık: tek dizi.**
+  - Bütün odometri sonuçları tek dizide (01_13B_Jackal).
+  - Koşular aynı kaydı yeniden oynatıyor; bağımsız rota tekrarı değiller (aynı dönüşün hatası koşular arasında r 0.93–0.96).
+  - Bu dizide dönüş yönü tarla ucuyla tam örtüşüyor: sol U dönüşleri hep bir uçta, sağlar öbüründe.
+  - Dönüş sapmasındaki fark, dönüşler arası saçılmaya göre (34 U + 2 küçük dönüş) pg_son − varsayılan PG için 1.7, ZED −
+    varsayılan PG için 1.5 standart hata.
+  - Genelleme için başka dizi gerekiyor (bölüm 8).
+
 ## Düzen ve ölçüler
 
 - Veri: CitrusFarm `01_13B_Jackal` (1287 s; ZED2i 720p, VLP-16, tekerlek odometrisi, GPS-RTK). Hat ROS 2'de, bag hız 1.0.
@@ -223,6 +247,80 @@ Bulgular:
 - Sınırlılık: Vis/DepthAsMask öznitelikleri yalnız derinliği geçerli piksellerde arıyor; seyrek LiDAR için özniteliği her yerde
   arayıp derinliği yalnız LiDAR pikselinde kullanan bir görsel odometri denenmedi. ICP kollarında PG dolgusu zararlı (bölüm 6).
 
+## 5d. Yön hatasının ayrıştırılması (H10; yeni koşu yok)
+
+Kapsam: Aşama 2'nin 6 koşusu; kollar c (pg_son), d (zed), e (pg).
+
+Yöntem:
+- Betik `scripts/yon_ayristir.py`. Bölümler bolum_degerlendir.py'ninki; yeniden hesaplanan bölüm değerleri bolum_listesi.csv
+  ile birebir denetlenir. Çıktı `results/faz2/yon_ayristir.txt`.
+- dphi: bölüm boyunca biriken yön hatası (+: saat yönü tersi).
+- Model: U ve küçük dönüşlerde dphi = s·Γ + b (Γ: GPS'in dönüşü).
+  - s: ölçek hatası; dönüş yönüne göre işaret değiştirir.
+  - b: dönüş başına, yönden bağımsız sapma.
+
+Rota:
+- 34 U dönüşü, kesin sırayla sağ–sol (17/17; art arda aynı yön hiç yok). Net dönüş ≈ 0.
+- Sol U dönüşlerinin hepsi tarlanın bir ucunda, sağların hepsi öbür ucunda.
+
+| Kol | Sol U, ort. dphi | Sağ U, ort. dphi | s (%) | b (°/dönüş) | Σ sol U | Σ sağ U | Σ düz | Toplam |
+|---|---|---|---|---|---|---|---|---|
+| c pg_son | +1.02° | +0.04° | +0.26 | +0.48 | +17.4° | +0.7° | +4.6° | +21.8° |
+| d zed | +0.90° | +0.05° | +0.22 | +0.42 | +15.2° | +0.8° | −1.9° | +13.3° |
+| e pg | −0.43° | +0.59° | −0.28 | +0.05 | −7.2° | +10.0° | +6.1° | +7.9° |
+
+Değerler 6 koşunun ortalaması.
+
+Karşı-olgusal yön payı: yalnız seçilen yön hataları uygulanmış yapay yörüngenin yatay APE'si (m).
+
+| Kol | Hepsi | b çıkarılınca | Yalnız b | Yalnız düzler |
+|---|---|---|---|---|
+| c pg_son | 5.53 | 2.93 | 2.87 | 3.07 |
+| d zed | 4.88 | 2.68 | 2.54 | 2.94 |
+| e pg | 2.16 | 2.04 | 0.43 | 2.40 |
+
+Bulgular:
+- **e'nin hataları neden götürüşüyor:**
+  - e'nin U dönüşü hatası simetrik eksik ölçme: sol −0.43°, sağ +0.59° (s −%0.28, b ≈ 0).
+  - Dönüşler sırayla yön değiştirdiği için her çift birbirini götürüyor. Bu bileşenin birikimi −0.2…+0.6° arasında kalıyor.
+  - e'nin düzlerdeki parça başına hataları en büyük (mutlak 8.3 °/100 m; c 5.7, d 5.9), ama yön payına katkısı en küçük:
+    yalnız düzlerle yön payı e 2.40, c 3.07, d 2.94 m (net düz kayması e +0.67, c +0.50, d −0.21 °/100 m).
+  - Bütün kollarda ardışık bölümlerin kalanları ters ilişkili (r −0.24…−0.31): hatanın bir kısmı sonraki bölümde geri dönüyor.
+    Bu e'ye özgü değil.
+- **c ve d neden biriktiriyor:**
+  - Modelde her U dönüşüne yönden bağımsız bir saat yönü tersi sapma düşüyor: b +0.48 / +0.42°.
+  - Bu sapma küçük bir ölçek fazlasıyla (s +%0.26 / +%0.22) birleşince hata neredeyse yalnız sol dönüşlerde görünüyor: sol
+    +1.0 / +0.9°, sağ ≈ 0.
+  - 34 dönüşte +15–17°'ye birikiyor.
+  - Yalnız b çıkarılınca yön payı c'de 5.53 → 2.93, d'de 4.88 → 2.68 m oluyor (e'de 2.16 → 2.04).
+  - Yani e'nin yön payındaki üstünlüğünün çoğu, bu bileşenin e'de olmamasından.
+- **c ile d aynı:**
+  - b farkı +0.06°/dönüş (koşu içinde SE 0.14; 4/6 koşu).
+  - Aynı dönüşte dphi korelasyonu r = 0.82; sol/sağ düzeni aynı.
+  - c'nin d'den fazlası çoğunlukla düzlerden: +0.7 °/100 m (5/6, anlamlı değil).
+- **ZED jiroskobu:**
+  - z sapması (base_link), üç kestirim:
+    - dururken −0.038 °/s (yalnız 2 aralık, 12 s);
+    - düzlerde, GPS'e göre −0.029 ± 0.028 °/s (36 bölüm, 691 s);
+    - bütün kayıtta, GPS'e göre −0.053 °/s.
+  - SDK yöneliminin dururken yaw kayması −0.034 °/s.
+  - Hepsi saat yönünde. Tümlevlenseydi U dönüşü başına −0.43° verirdi; bu, gözlenen sapmanın ters işaretlisi.
+  - Dönüş kalanları dönüş süresiyle artmıyor (r −0.03…+0.09).
+  - RTAB-Map F2F, IMU'yu yalnız dönme tahmini (guess) için kullanıyor (0.23.14, Odometry.cpp). e aynı IMU'yu alıyor ama
+    sapması yok.
+  - Sonuç: saat yönü tersi kayma jiroskop sapmasıyla açıklanmıyor.
+- **Kare başına inlier:** c ve d'de sol U dönüşlerinde sağdakinden 6–7 az (%3); e'de 1.6 az.
+- **Sistematik mi, rastlantı mı:**
+  - Yeniden oynatmalarda tekrarlanıyor (6/6; aynı dönüşün hatası koşular arasında r 0.93–0.96). Yani koşudan koşuya gürültü
+    değil.
+  - Koşu içindeki 36 ayrı dönüşe göre (34 U + 2 küçük) c ve d'nin b'si sıfırdan ~2 SE uzak; e ile farkı 1.7 (c) ve 1.5 (d)
+    SE.
+  - e'nin kendi dönüş hatasının götürüşmesi bu rotada deterministik (dönüşler sırayla). Art arda aynı yönde dönülen bir rotada
+    birikir.
+  - Sol dönüşler hep aynı uçta. Bu yüzden c ve d'nin hatası dönüş yönünün değil, o ucun sahnesinin özelliği olabilir.
+  - Yorum: Bu dizide e'nin APE üstünlüğü tekrarlanabilir ve kaynağı belli: c ve d'deki dönüş başına sapmanın e'de olmaması.
+    Genel bir özellik olduğu gösterilmedi.
+
 ## 6. ICP kolları
 
 | Karşılaştırma (aynı koşu içinde, yatay APE) | n | ortalama fark | daha iyi | işaret p |
@@ -255,7 +353,7 @@ Sınırlılık: PG dolgusu ICP'yi kötüleştiriyor (pg_derinlik − lidar +3.94
 | H7 | Görsel odometride roll/pitch kısıtsız | beklemede (ODOM_3DOF görsel kollarda iz kaybı; F2M + yerçekimi bekliyor) |
 | H8 | PG derinliği ZED'den doğru | **reddedildi** (saklanan LiDAR'a göre; LU = 1'de doğrusal ara değeri de geçemiyor) |
 | H9 | PG'nin kamerayla doldurduğu derinlik, LiDAR'ın ölçmediği yerde tek başına LiDAR'dan doğru | **destekleniyor** (derinlik: çevrimdışı, iki yarıda; odometri: yalnız LiDAR derinliğiyle aynı görsel odometri izi sürdüremiyor, 6/6) |
-| H10 | Aşama 1'in iyileştirmeleri odometriye taşınır | **kısmen**: yol uzunluğunda evet (0.037 → 0.018, 6/6), yatay APE'de hayır (+1.81 m, 6/6; yön hatalarının götürüşmesi) |
+| H10 | Aşama 1'in iyileştirmeleri odometriye taşınır | **kısmen**: yol uzunluğunda evet (0.037 → 0.018, 6/6), yatay APE'de hayır (+1.81 m, 6/6). Fark: pg_son ve zed'de U dönüşü başına ~+0.45° saat yönü tersi sapma (çoğu sol dönüşlerde), varsayılan pg'de yok; jiroskop sapması değil. Tek dizide, dönüş yönü tarla ucuyla örtüşük (bölüm 5d) |
 | T7 | Koşudan koşuya oynama | açık |
 
 ## 8. Açık işler (gelecek çalışma)
@@ -267,7 +365,15 @@ Sınırlılık: PG dolgusu ICP'yi kötüleştiriyor (pg_derinlik − lidar +3.94
 - **F2M + yerçekimi (H7):** `ODOM_F2M_YERCEKIMI` hazır, beklemede (yatay APE dikey kaymayı zaten dışarıda bırakıyor).
 - **LU kör dilimi odometride:** `LU_MAX_NOKTA=32000` hazır, hatla koşulmadı (derinlikte etkisi: atılan dilimde %6.1 → %5.3).
 - Koşudan koşuya oynamanın kaynağı (T7) ve dış kalibrasyonun veriyle denetimi (H6).
-- **Seyrek LiDAR için başka görsel odometri:** özniteliği her yerde arayıp derinliği yalnız LiDAR pikselinde kullanan bir
-  yöntem (Vis/DepthAsMask kapalı ya da LiDAR'ı ölçek için kullanan yöntemler) denenmedi (bölüm 5c).
-- **Dönüşlerdeki net yön kayması (H10):** zed ve pg_son dönüşlerde saat yönü tersine +2.6 / +2.9 °/100 m biriktiriyor;
-  varsayılan pg'nin düşük APE'si bunun dönüşleri eksik ölçmesiyle götürülmesinden. Kaynağı açık.
+- **Adalet denetimi (Vis/DepthAsMask kapalı):**
+  - Plan `results/adalet/plan.md`; onay bekliyor.
+  - Çevrimdışı ölçüm (Aşama 1 kareleri): maske kapalıyken derinliği geçerli ORB noktası LU = 1'de 111 → 18, LU = 10'da
+    792 → 127 / kare.
+  - LiDAR'ı ölçek için kullanan öteki yöntemler denenmedi.
+- **Dönüş sapması (H10):**
+  - pg_son ve zed sol U dönüşlerinde ~+1° fazla dönüyor.
+  - Bu dizide dönüş yönü tarla ucuyla örtüşük; jiroskop sapması değil.
+  - Yön ile ucun ayrıştığı dizilerde (04_13D, 07_14B) sınanacak.
+- **Genelleme (tek dizi):**
+  - Öteki 6 Jackal dizisinde aynı 8 konu var.
+  - Plan `results/genelleme/plan.md`: 04_13D ve 07_14B; onay bekliyor.

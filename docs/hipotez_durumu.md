@@ -22,7 +22,7 @@ etkilenmez). Özet: `results/yatay_ozet.py` → `results/yatay_ozet.log`.
 | H7 | Görsel odometride roll/pitch kısıtsız; dikey hata ve hizalama eğimi bundan, derinlikten değil | beklemede (kullanıcı kararı, 2026-12-14) | Kurulu RTAB-Map 0.23.14'te F2F'te IMU yalnız başlangıç yönelimi ve dönme tahmini için kullanılıyor; roll/pitch kısıtı yok. IMU düzeltmesiyle başlangıç düz ama eğim 28–34°, dikey APE yataydan büyük. Derinliğin dikeye etkisi bu veriyle dışlanamıyor: 1–8 açık 11 koşuda pg dikeyde 9/11 daha iyi (ort. −1.24 m, işaret p = 0.065) ODOM_3DOF (`Reg/Force3DoF`, bütün kollar; IMU düzeltmesi açık, hız 1.0; 2 koşu + 1 denetim): görsel kollar iki 3DoF koşusunda da ilk ~9 s'de izini kaybediyor (6DoF'ta da inlier'ın 40–60'a düştüğü yerde; `Odom/ResetCountdown=0` olduğu için yeniden başlamıyor), ölçülemedi. ICP kollarının yatay APE'si 3DoF / 6DoF: lidar 7.68, 7.71 / 8.25 m (kol deterministik; dof3_2 denetimle aynı 12 758 taramayı işledi, −0.54 m ayarın etkisi, tek dizide), pg_derinlik 13.56, 13.04 / 11.47 m (tek denetim koşusu). | ODOM_3DOF görsel kollar için burada durdu (iz sıfırlama eklenmeyecek), belgelenmiş seçenek olarak kalıyor. ODOM_F2M_YERCEKIMI beklemede: yatay APE dikey kaymayı zaten dışarıda bırakıyor ve derinlik kalitesiyle ilgili değil |
 | H8 | PG derinliği ZED derinliğinden doğru (saklanan LiDAR halkalarıyla sınama) | **reddedildi** (saklanan LiDAR'a göre) | 1266 kare, 6.0 milyon kaynak; ana karşılaştırma düz bölümler (735 kare). Aynı piksellerde medyan |göreli hata|: LU = 1 ZED %5.2 [5.1, 5.3], PG varsayılan %5.0 [4.9, 5.2]; eşleştirilmiş ortalama |hata| PG − ZED +0.11 m [+0.09, +0.13], PG noktaların %49.6'sında daha iyi. LU = 10 (canlıdaki yoğunluk): PG %5.7 [5.5, 5.9], +0.31 m [+0.26, +0.36]; boşluğa yakında +0.61 m, ORB noktalarında +0.51 m. Halkalar arası doğrusal ara değer LU = 1'de en iyi (%3.6; kapsama %67), LU = 10'da kötüleşiyor (%5.7, büyük kuyruk; PG ortalamada 0.62 m daha iyi). Dönüşlerde ZED kötüleşmiyor (%4.7). Sınırlar: kaynak yalnız LiDAR'ın döndüğü yerde; LiDAR'dan türeyen yöntemler kaynakla zamanlamayı ve kalibrasyonu paylaşıyor; halka saklamak girdiyi seyrekleştiriyor PG'nin LiDAR etkisi yerel (|PG − ZED| LiDAR'a 0–1 px %5.2, 5–10 px %2.0; sızıntısız 10–20 px %0.5); görüntüde iki halka arası ~18 px (kenarda ~29 px), gizli halka görünür LiDAR'dan çoğunlukla > 10 px uzak. | Son deney yapıldı |
 | H9 | PG'nin kamerayla doldurduğu derinlik, LiDAR'ın ölçmediği yerde tek başına LiDAR'dan doğru (saklanan halkalar) | **destekleniyor** (derinlik: çevrimdışı, geliştirme ve sınama yarısında; odometri: aynı görsel odometride yalnız LiDAR derinliği izi sürdüremiyor, 6/6 koşu) | Aşama 1 (önceden yazılmış plan: `results/faz1/plan.md`; seçim yalnız ilk yarıda). Son değişken LU = 1 sınırsız + maskeli süzgeç + `PG_ZED_AGIRLIK=0.25` + 5 yineleme. Düz bölümler, her 4. halka: sınamada PG medyan |göreli| %5.07 [4.91, 5.24], tek başına LiDAR (en yakın) %11.33 [10.77, 11.83]; aynı noktalarda ortalama |hata| −0.66 m [−0.72, −0.59], PG noktaların %65.5'inde iyi (geliştirmede −1.44 m [−1.79, −1.10], %65). Dönüşlerde −0.58 m, tek halka düzeninde −0.59 m. Kapsama PG %69 (ZED-geçerli), LiDAR %100. ORB noktaları (maskeli çıkarım): seyrek LiDAR 109, PG 1711. Bu noktalarda PG ZED'le neredeyse aynı (−3 mm); doğrusal ara değer başvuru olarak %3.6 | Aşama 2 (6 koşu): seyrek1 (LU = 1) 6.7 s / 0.1 m'de, seyrek10 (LU = 10) 46.2 s / 44.4 m'de çöküyor (6/6); pg_son ve zed bütün kayıtta izde. Derinliği geçerli nokta/kare 83 / 740 / 1714, inlier/kare 16 / 65 / 192. seyrek10 çökene kadarki 44 m'de doğrulukları aynı (pg_son − seyrek10 yatay APE +0.007 m) |
-| H10 | Aşama 1'in iyileştirmeleri odometriye taşınır (pg_son, bugünkü varsayılan pg'den iyi) | **kısmen**: yol uzunluğunda destekleniyor, yatay APE'de reddedildi (ters) | 6 eşli koşu: |yol oranı − 1| 0.037 → 0.018 (6/6, işaret ve permütasyon p = 0.031; zed 0.013). Yatay APE pg_son − pg +1.81 m [+1.11, +2.33] (pg 6/6 iyi, p = 0.031); fark yön payından (+3.36 m). pg'nin parça başına yön hataları en büyük (mutlak 8.5 °/100 m; zed 6.2, pg_son 6.5) ama birbirini götürüyor (net 0.5; zed 0.9, pg_son 1.4): dönüşleri %0.8 eksik ölçüyor (dönüş oranı 0.992), zed ve pg_son dönüşlerde saat yönü tersine net +2.6 / +2.9 °/100 m biriktiriyor | dönüşlerdeki net yön kaymasının kaynağı (pg_son ve zed'de ortak) |
+| H10 | Aşama 1'in iyileştirmeleri odometriye taşınır (pg_son, bugünkü varsayılan pg'den iyi) | **kısmen**: yol uzunluğunda destekleniyor, yatay APE'de reddedildi (ters) | 6 eşli koşu: |yol oranı − 1| 0.037 → 0.018 (6/6, işaret ve permütasyon p = 0.031; zed 0.013). Yatay APE pg_son − pg +1.81 m [+1.11, +2.33] (pg 6/6 iyi, p = 0.031); fark yön payından (+3.36 m). pg'nin parça başına yön hataları en büyük (mutlak 8.5 °/100 m; zed 6.2, pg_son 6.5) ama birbirini götürüyor (net 0.5; zed 0.9, pg_son 1.4): dönüşleri %0.8 eksik ölçüyor (dönüş oranı 0.992), zed ve pg_son dönüşlerde saat yönü tersine net +2.6 / +2.9 °/100 m biriktiriyor. Ayrıştırma (`scripts/yon_ayristir.py`, yeni koşu yok): dphi = s·Γ + b modelinde pg_son b +0.48, zed +0.42, pg +0.05 °/dönüş; sapma neredeyse yalnız sol U dönüşlerinde (sol +1.0 / +0.9 / −0.4°, sağ +0.04 / +0.05 / +0.6°). pg'nin hatası simetrik eksik ölçme (s −%0.28) ve sağ–sol sırayla dönülen bu rotada götürüşüyor. Yalnız b çıkarılınca yön payı pg_son 5.53 → 2.93, zed 4.88 → 2.68 m (pg 2.16 → 2.04). pg_son ile zed aynı (b farkı +0.06, dönüş başına r 0.82). ZED jiroskobu z sapması −0.03…−0.05 °/s (saat yönünde, ters işaret), IMU F2F'de yalnız dönme tahmini: jiroskop değil. Koşu içinde dönüşler arası saçılmaya göre b farkı pg_son − pg 1.7 SE, zed − pg 1.5 SE; dönüş yönü tarla ucuyla örtüşük | başka dizide (04_13D: dönüşler art arda aynı yönde, yön ile uç ayrışık; 07_14B); plan `results/genelleme/plan.md` |
 | T7 | Koşudan koşuya oynama | açık | lidar kolu aynı kareleri işleyince bit bit aynı (7 koşu 9.092); 4 kare eksik koşu 12.35. zed, eslesme, eslesme_kontrol aynı karelerle de ayrılıyor | T7a: karede kullanılan girdilerin kaydı |
 
 ## Günlük
@@ -217,3 +217,50 @@ etkilenmez). Özet: `results/yatay_ozet.py` → `results/yatay_ozet.log`.
   (çöküş zamanları birebir aynı): bu bölümde 6 koşu bağımsız tekrar sayılmamalı. Sınırlılık: RTAB-Map'in Vis/DepthAsMask'i
   (varsayılan) öznitelikleri yalnız derinliği geçerli piksellerde arıyor; seyrek LiDAR'la özniteliği her yerde arayıp derinliği
   yalnız LiDAR pikselinde kullanan bir görsel odometri denenmedi.
+- 2026-12-14, yön ayrıştırması (yeni koşu yok; `scripts/yon_ayristir.py`, 6ce6f5e; çıktı `results/faz2/yon_ayristir.txt`).
+  Kollar pg_son, zed, pg; Aşama 2'nin 6 koşusu.
+  - Rota: 34 U dönüşü kesin sırayla sağ–sol (17/17). Sol U dönüşlerinin hepsi sıra ekseninin bir ucunda (−22…−14 m),
+    sağların hepsi öbür ucunda (+10…+18 m).
+  - Dönüş başına dphi (sol / sağ): pg_son +1.02 / +0.04°, zed +0.90 / +0.05°, pg −0.43 / +0.59°.
+  - Model dphi = s·Γ + b:
+    - s +%0.26 / +%0.22 / −%0.28;
+    - b +0.48 / +0.42 / +0.05 °/dönüş;
+    - koşu içinde b'nin SE'si 0.24 / 0.22 / 0.33.
+  - Toplamlar (sol U, sağ U, düz, hepsi): pg_son +17.4, +0.7, +4.6, +21.8°; zed +15.2, +0.8, −1.9, +13.3°; pg −7.2, +10.0,
+    +6.1, +7.9°.
+  - Karşı-olgusal yön payı (m), hepsi → b çıkarılınca: pg_son 5.53 → 2.93, zed 4.88 → 2.68, pg 2.16 → 2.04. Yalnız b ile:
+    2.87 / 2.54 / 0.43. Yalnız düzlerle: 3.07 / 2.94 / 2.40.
+  - Eşli (6 koşu):
+    - pg_son − pg: b +0.43, Φ_son +13.9°, yön payı +3.36 m (6/6; p 0.031).
+    - zed − pg: b +0.38 (6/6). Düz net −0.87 °/100 m (pg'de düzlerde saat yönü tersi fazla; 0/6).
+    - pg_son − zed: b +0.06 (4/6, p 0.69 / 0.22).
+  - Aynı dönüşlerde kol farkı (koşu içinde): pg_son − pg Δb +0.43 (SE 0.25), zed − pg +0.38 (SE 0.24), pg_son − zed +0.06
+    (SE 0.14).
+  - Aynı dönüşün dphi'si:
+    - kollar arasında r: pg_son–zed 0.82, pg_son–pg 0.50, zed–pg 0.53;
+    - koşular arasında r: 0.93 / 0.96 / 0.93.
+  - Ardışık bölüm kalanları ters ilişkili (r −0.26 / −0.24 / −0.31).
+  - Kare başına inlier, sol − sağ U: −6.1 / −7.2 / −1.6.
+  - Jiroskop z sapması (base_link):
+    - dururken −0.038 °/s (2 aralık, 12 s; −0.003 ve −0.077);
+    - düzlerde GPS'e göre −0.029 ± 0.028 °/s (36 bölüm);
+    - bütün kayıtta −0.053 °/s;
+    - SDK yöneliminin dururken yaw kayması −0.034 °/s.
+    - Tümlevlense U dönüşü başına −0.43° (ters işaret) verirdi. Dönüş kalanı dönüş süresiyle ilişkisiz (r −0.03…+0.09).
+    - RTAB-Map 0.23.14'te F2F, IMU yönelimini yalnız dönme tahmini için kullanıyor (Odometry.cpp); pg aynı IMU'yu alıyor.
+  - Yorum: pg'nin APE üstünlüğü bu dizide tekrarlanabilir ve kaynağı belli (pg_son ve zed'deki dönüş başına sapmanın pg'de
+    olmaması, pg'nin simetrik hatasının sırayla dönüşlerde götürüşmesi). Genelliği gösterilmedi.
+- 2026-12-14, adalet denetimi planı (`results/adalet/plan.md`; onay bekliyor, koşu yok).
+  - `Vis/DepthAsMask` (bool, varsayılan true) kurulu RTAB-Map 0.23.14'te var. Davranış kaynaktan doğrulandı:
+    - maske hem başvuru hem yeni karede öznitelik çıkarımında;
+    - maske kapalıyken nokta derinliği yuvarlanmış pikselden, komşu tahmini yok;
+    - PnP yalnız sonlu 3B'li başvuru noktalarını eşler; `matches` bunların sayısı.
+  - Çevrimdışı (Aşama 1 kareleri; maskeli sayılar Aşama 2'de ölçülenle tutuyor): maske kapalıyken derinliği geçerli nokta
+    LU = 1'de 111 → 18, LU = 10'da 792 → 127 / kare.
+  - Öneri: kuru başlatma + 2 koşu (~50 dk), kollar seyrek1_maskesiz, seyrek10_maskesiz, pg_son, zed, pg.
+- 2026-12-14, genelleme planı (`results/genelleme/plan.md`; onay bekliyor, indirme yok).
+  - Öteki Jackal dizileri 02–07; hepsinde aynı 8 konu (bag dizinlerinden doğrulandı).
+  - Süre 302–1708 s. İndirilecek (base + odom + zed) 47–266 GB.
+  - Dönüş yönü ile tarla ucu yalnız 01 ve 02'de örtüşük.
+  - Öneri: 04_13D (dönüşler art arda aynı yönde, net −359°; 120 GB, 769 s) ve 07_14B (başka blok, sıralar kuzey–güney;
+    158 GB, 1014 s).
