@@ -19,10 +19,13 @@ def generate_launch_description():
         DeclareLaunchArgument('lidar_offset_z', default_value='0.0'),
         # [lu-nokta-siniri] tarama başına en çok nokta; 0: ilk taramanın boyu (önceki davranış)
         DeclareLaunchArgument('max_points_per_scan', default_value='0'),
+        # [gorsel-deney] aynı anda ikinci bir LU zinciri için düğüm adı ve çıkış konusu; varsayılanlar önceki değerler.
+        DeclareLaunchArgument('node_name', default_value='point_cloud_transformer_cpp'),
+        DeclareLaunchArgument('cumulative_origin_topic', default_value='/cumulative_origin_point_cloud'),
         Node(
             package="sfitc_cpp",
             executable="lu",
-            name="point_cloud_transformer_cpp",
+            name=LaunchConfiguration('node_name'),
             output="screen",
             parameters=[{
                 "pc_history_size": ParameterValue(LaunchConfiguration('pc_history_size'), value_type=int),
@@ -33,7 +36,7 @@ def generate_launch_description():
                 "publish_cumulative_origin": True,
                 "point_cloud_transformed": "/transformed_point_cloud",
                 "point_cloud_cumulative": "/cumulative_point_cloud",
-                "point_cloud_cumulative_origin": "/cumulative_origin_point_cloud",
+                "point_cloud_cumulative_origin": LaunchConfiguration('cumulative_origin_topic'),
                 "sync_queue_size": 10,
                 "slop_sec": 0.1,
                 "pub_reliability": "reliable",  # or "reliable"
