@@ -182,6 +182,47 @@ Makale metni için (ölçüm: `scripts/pg_harness/lidar_pikseli.py`, bütün kay
   (eski taramalar tekerlek odometrisiyle taşınıyor). İşaretli medyan (ZED − LiDAR)/LiDAR +%1.1 (LU = 1), +%1.4 (LU = 10).
   Önceki ölçüm (240 kare, varsayılan LU = 10, |PG − ZED|/ZED LiDAR piksellerinde) %7.84.
 
+## 5c. Aşama 2: aynı görsel odometri, yalnız derinlik kaynağı farklı (H9, H10)
+
+Aynı RTAB-Map `rgbd_odometry` ayarı (F2F, ORB, en çok 2000 öznitelik, en az 10 inlier, Vis/DepthAsMask varsayılan açık,
+`Odom/ResetCountdown=0`), IMU düzeltmesi açık, hız 1.0. Beş kol aynı koşuda (eşli); 6 koşu. Kuru başlatmada ve 6 koşunun her
+tam dakikasında kare düşmesi yok. Plan koşulardan önce yazıldı (`results/faz2/plan.md`); özet `scripts/faz2_ozet.py`.
+
+| Kol | Derinlik | İz kaybı (6 koşu) | Derinliği geçerli nokta / kare | Inlier / kare | Yatay APE (m) | Yatay yol oranı | Yön payı (m) |
+|---|---|---|---|---|---|---|---|
+| a `seyrek1` | yalnız LiDAR pikselleri, LU = 1 | 6/6, 6.7 s / 0.12 m'de | 83 | 15.6 | – | – | – |
+| b `seyrek10` | yalnız LiDAR pikselleri, LU = 10 sınırsız | 6/6, 46.2 s / 44.4 m'de | 740 | 65.0 | – | – | – |
+| c `pg_son` | Aşama 1'in son PG değişkeni | 0/6 | 1714 | 192.2 | 5.35 [4.90, 5.91] | 1.018 | 5.53 |
+| d `zed` | ham ZED (son başvuru) | 0/6 | 1713 | 193.5 | 4.58 [4.04, 5.00] | 1.013 | 4.88 |
+| e `pg` | bugünkü varsayılan PG (LU = 10) | 0/6 | 1719 | 177.5 | 3.54 [3.20, 3.80] | 1.037 | 2.16 |
+
+Nokta ve inlier çöküşten önceki karelerde (a, b) ya da bütün kayıtta (c, d, e). APE, yol oranı, yön payı 6 koşu ortalaması
+[en az, en çok]; yön payı: yalnız yön hataları uygulanmış yapay yörüngenin yatay APE'si.
+
+| Eşli (A − B), 6 koşu | Yatay APE (m) | \|yol oranı − 1\| | Yön payı (m) | İşaret / permütasyon p |
+|---|---|---|---|---|
+| c − e (Aşama 1 taşınıyor mu) | +1.81 [+1.11, +2.33] (e 6/6 iyi) | −0.019 (c 6/6 iyi) | +3.36 (e 6/6 iyi) | 0.031 / 0.031 |
+| c − d (son başvuru) | +0.77 [+0.02, +1.55] (d 6/6 iyi) | +0.006 (d 6/6 iyi) | +0.65 (d 5/6 iyi) | APE, oran 0.031; yön 0.22 / 0.062 |
+| e − d | −1.04 [−1.80, −0.30] (e 6/6 iyi) | +0.025 (d 6/6 iyi) | −2.72 (e 6/6 iyi) | 0.031 / 0.031 |
+
+b çökene kadar (44 m, bütün kollar izde): yatay APE b 0.279, c 0.287, d 0.264, e 0.756 m; yol oranı 1.013 / 1.014 / 1.012 /
+1.054. Kaydın ilk 46 s'si koşudan koşuya neredeyse aynı tekrarlanıyor (çöküş zamanları birebir aynı); bu bölümde 6 koşu
+bağımsız tekrar değil, tek gözlem gibi okunmalı.
+
+Bulgular:
+- Ana iddia, odometri düzeyinde: aynı görsel odometri yalnız LiDAR derinliğiyle izi sürdüremiyor (LU = 1 robot hareket etmeden,
+  LU = 10 44 m sonra; 6/6); PG ile bütün kayıt (1287 s) boyunca sürüyor. Kazanç kapsamadan: derinliği geçerli nokta 83 / 740
+  ile 1714, inlier 16 / 65 ile 192. İz sürdükçe seyrek10'un doğruluğu PG ve ZED'inkiyle aynı (fark 7 mm).
+- Aşama 1'in iyileştirmeleri yol uzunluğuna taşınıyor (|oran − 1| 0.037 → 0.018; ZED 0.013), yatay APE'ye taşınmıyor:
+  varsayılan pg'nin APE'si 1.81 m daha küçük. Fark yön hatasından: pg'nin parça başına yön hataları en büyük (mutlak kayma 8.5
+  °/100 m; zed 6.2, pg_son 6.5) ama birbirini götürüyor (net 0.5; zed 0.9, pg_son 1.4). pg dönüşleri %0.8 eksik ölçüyor (dönüş
+  oranı 0.992); zed ve pg_son dönüş büyüklüğünü doğru ölçüp (1.000–1.003) dönüşlerde saat yönü tersine net +2.6 / +2.9
+  °/100 m kayma biriktiriyor. Dikey APE: pg_son 3.70, zed 6.26, pg 4.52 m.
+- pg_son ZED'e yakın ama 6/6 biraz geride (APE +0.77 m, yol oranı +0.006). Nokta ve inlier sayıları aynı (1714 / 1713; 192 /
+  194). LiDAR piksellerinde PG = LiDAR (ZED'den medyan %6.3 farklı) ve çevresindeki birkaç piksel dışında PG ZED'le aynı.
+- Sınırlılık: Vis/DepthAsMask öznitelikleri yalnız derinliği geçerli piksellerde arıyor; seyrek LiDAR için özniteliği her yerde
+  arayıp derinliği yalnız LiDAR pikselinde kullanan bir görsel odometri denenmedi. ICP kollarında PG dolgusu zararlı (bölüm 6).
+
 ## 6. ICP kolları
 
 | Karşılaştırma (aynı koşu içinde, yatay APE) | n | ortalama fark | daha iyi | işaret p |
@@ -213,7 +254,8 @@ Sınırlılık: PG dolgusu ICP'yi kötüleştiriyor (pg_derinlik − lidar +3.94
 | H6 | Dış kalibrasyon hatası yön sapması yapıyor | açık |
 | H7 | Görsel odometride roll/pitch kısıtsız | beklemede (ODOM_3DOF görsel kollarda iz kaybı; F2M + yerçekimi bekliyor) |
 | H8 | PG derinliği ZED'den doğru | **reddedildi** (saklanan LiDAR'a göre; LU = 1'de doğrusal ara değeri de geçemiyor) |
-| H9 | PG'nin kamerayla doldurduğu derinlik, LiDAR'ın ölçmediği yerde tek başına LiDAR'dan doğru | **destekleniyor** (çevrimdışı; geliştirme ve sınama yarısında; odometri: Aşama 2) |
+| H9 | PG'nin kamerayla doldurduğu derinlik, LiDAR'ın ölçmediği yerde tek başına LiDAR'dan doğru | **destekleniyor** (derinlik: çevrimdışı, iki yarıda; odometri: yalnız LiDAR derinliğiyle aynı görsel odometri izi sürdüremiyor, 6/6) |
+| H10 | Aşama 1'in iyileştirmeleri odometriye taşınır | **kısmen**: yol uzunluğunda evet (0.037 → 0.018, 6/6), yatay APE'de hayır (+1.81 m, 6/6; yön hatalarının götürüşmesi) |
 | T7 | Koşudan koşuya oynama | açık |
 
 ## 8. Açık işler (gelecek çalışma)
@@ -225,5 +267,7 @@ Sınırlılık: PG dolgusu ICP'yi kötüleştiriyor (pg_derinlik − lidar +3.94
 - **F2M + yerçekimi (H7):** `ODOM_F2M_YERCEKIMI` hazır, beklemede (yatay APE dikey kaymayı zaten dışarıda bırakıyor).
 - **LU kör dilimi odometride:** `LU_MAX_NOKTA=32000` hazır, hatla koşulmadı (derinlikte etkisi: atılan dilimde %6.1 → %5.3).
 - Koşudan koşuya oynamanın kaynağı (T7) ve dış kalibrasyonun veriyle denetimi (H6).
-- **Aşama 2 (plan, onay bekliyor):** aynı RTAB-Map görsel odometrisi, yalnız derinlik kaynağı değişerek: seyrek LiDAR derinlik
-  görüntüsü, PG son değişkeni, ZED; aynı koşuda eşli 3 kol, 6 koşu.
+- **Seyrek LiDAR için başka görsel odometri:** özniteliği her yerde arayıp derinliği yalnız LiDAR pikselinde kullanan bir
+  yöntem (Vis/DepthAsMask kapalı ya da LiDAR'ı ölçek için kullanan yöntemler) denenmedi (bölüm 5c).
+- **Dönüşlerdeki net yön kayması (H10):** zed ve pg_son dönüşlerde saat yönü tersine +2.6 / +2.9 °/100 m biriktiriyor;
+  varsayılan pg'nin düşük APE'si bunun dönüşleri eksik ölçmesiyle götürülmesinden. Kaynağı açık.
