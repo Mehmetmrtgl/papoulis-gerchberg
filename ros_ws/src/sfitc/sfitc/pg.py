@@ -192,13 +192,22 @@ class LPFCache:
 
 
 def pg(zed_depth, vlp_depth, lpf_cache: LPFCache, filter_type, ncutoff, butter_order, threshold, logger,
-       final_force=False, pad=0):
+       final_force=False, pad=0, gecerli=None):
     mask = ~cp.isnan(vlp_depth)
     filtered = zed_depth
+    if gecerli is not None:
+        # [pg-duzeltmeleri] maskeli (normalize) süzgeç: süz(x·w) / süz(w); w ölçülmüş piksellerde (ZED-geçerli ya da
+        # LiDAR) 1, ZED'in ölçmediği LiDAR'sız piksellerde 0. Boşluğun değeri (başlangıcı) komşulara karışmaz; boşluğun
+        # kendi değeri de yalnız ölçülmüş komşulardan gelir. Paydanın çok küçük olduğu yerde önceki değer kalır.
+        w = (gecerli | mask).astype(filtered.dtype)
+        payda = _suz(w, lpf_cache, filter_type, ncutoff, butter_order, logger, pad)
 
     while threshold > 0:
         filtered[mask] = vlp_depth[mask]
-        if pad > 0:
+        if gecerli is not None:
+            pay = _suz(filtered * w, lpf_cache, filter_type, ncutoff, butter_order, logger, pad)
+            filtered = cp.where(payda > 1e-3, pay / cp.maximum(payda, 1e-3), filtered)
+        elif pad > 0:
             # [pg-duzeltmeleri] FFT görüntüyü dönemli sayar: süzgeç üst kenarı alt kenarla, sol kenarı
             # sağ kenarla karıştırıyordu. Görüntü kenarlarından yansıtılarak pad piksel genişletilir,
             # süzülür, sonra kırpılır.
@@ -214,6 +223,13 @@ def pg(zed_depth, vlp_depth, lpf_cache: LPFCache, filter_type, ncutoff, butter_o
         filtered[mask] = vlp_depth[mask]
 
     return filtered
+
+
+def _suz(x, lpf_cache, filter_type, ncutoff, butter_order, logger, pad):
+    """[pg-duzeltmeleri] maskeli süzgeç için: pg() döngüsündeki süzgecin aynısı (yansıtmalı pay dahil)."""
+    if pad > 0:
+        return lpf_cache.lpf(cp.pad(x, pad, mode="reflect"), filter_type, ncutoff, butter_order, logger)[pad:-pad, pad:-pad]
+    return lpf_cache.lpf(x, filter_type, ncutoff, butter_order, logger)
 
 
 def inpaint_depth_cupy_nanaware(cu_img, iterations=5):
@@ -346,7 +362,7 @@ def zed_preproc(zed_depth_original, zed_max):
 def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cache: LPFCache,
                filter_type, ncutoff, butter_order, threshold, logger, final_force=False,
                keep_lidar=False, hole_fill="inpaint", lpf_pad=0, fill_between=False, fill_tau=0.2,
-               fill_heights=None):
+               fill_heights=None, lpf_maskeli=False):
     """PG füzyonunun çekirdeği: kırp, ZED'le çelişen LiDAR'ı at, PG, ham ZED'in üstüne yerleştir, ZED'in
     ölçmediği pikselleri sil. synchronized_callback'ten ayrıldı ki çevrimdışı ölçüm aynı kodu çağırsın.
 
@@ -373,6 +389,15 @@ def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cac
         fill = nearest_fill(vlp_depth_cropped)
         if fill is not None:
             zed_depth_cropped = cp.where(cp.isnan(zed_raw_cropped), fill, zed_raw_cropped)
+    elif hole_fill == "zed":
+        # [pg-duzeltmeleri] "zed": ZED'in ölçmediği yerde PG en yakın geçerli ZED pikselinden başlar (boşluğa ne
+        # LiDAR'ın arka planı ne ~0 m girer). ZED–LiDAR farkı ham ZED'le ölçülür, "lidar" gibi.
+        zed_raw_cropped = zed_depth_original[t:H - b, l:W - r]
+        zed_raw_cropped = cp.where(cp.isfinite(zed_raw_cropped), zed_raw_cropped, cp.nan)
+        vlp_depth_cropped[cp.abs(zed_raw_cropped - vlp_depth_cropped) > diff_max] = cp.nan
+        fill = nearest_fill(zed_raw_cropped)
+        if fill is not None:
+            zed_depth_cropped = cp.where(cp.isnan(zed_raw_cropped), fill, zed_raw_cropped)
     else:
         vlp_depth_cropped[cp.abs(zed_depth_cropped - vlp_depth_cropped) > diff_max] = cp.nan
 
@@ -387,6 +412,7 @@ def fuse_depth(zed_depth_original, zed_depth, vlp_depth, crop, diff_max, lpf_cac
         logger,
         final_force=final_force,
         pad=lpf_pad,
+        gecerli=cp.isfinite(zed_depth_original[t:H - b, l:W - r]) if lpf_maskeli else None,
     )
 
     h, w = pg_depth_cropped.shape
@@ -616,7 +642,9 @@ class SensorFusionNode(Node):
         # ---- [pg-duzeltmeleri] Düzeltmeler (varsayılanlar tezin davranışı) ----
         self.declare_parameter("pg_final_force", False)  # PG'den çıkarken LiDAR'ı bir kez daha yerine koy
         self.declare_parameter("pg_keep_lidar", False)  # ZED'in ölçmediği ama LiDAR'ın ölçtüğü pikselleri silme
-        self.declare_parameter("pg_hole_fill", "inpaint")  # ZED boşlukları: inpaint (tez) | lidar (en yakın LiDAR)
+        self.declare_parameter("pg_hole_fill", "inpaint")  # ZED boşlukları: inpaint (tez) | lidar (en yakın LiDAR) | zed
+        # maskeli (normalize) süzgeç: ZED'in ölçmediği LiDAR'sız pikseller süzgeçte sıfır ağırlıklı (komşuya sızmaz)
+        self.declare_parameter("pg_lpf_maskeli", False)
         # LiDAR'ı kameraya nasıl düşürmeli: none (tez: kamera LiDAR'ın merkezinde) | tf (TF'teki kalibrasyon)
         self.declare_parameter("lidar_extrinsic", "none")
         self.declare_parameter("lidar_nearest", False)  # pikselde en yakın LiDAR noktası (tez: buluttaki ilk nokta)
@@ -677,8 +705,9 @@ class SensorFusionNode(Node):
         self.PG_FINAL_FORCE = bool(self.get_parameter("pg_final_force").value)
         self.PG_KEEP_LIDAR = bool(self.get_parameter("pg_keep_lidar").value)
         self.PG_HOLE_FILL = str(self.get_parameter("pg_hole_fill").value)
-        if self.PG_HOLE_FILL not in ("inpaint", "lidar"):
-            raise ValueError(f"pg_hole_fill: 'inpaint' ya da 'lidar' olmalı, '{self.PG_HOLE_FILL}' verildi")
+        if self.PG_HOLE_FILL not in ("inpaint", "lidar", "zed"):
+            raise ValueError(f"pg_hole_fill: 'inpaint', 'lidar' ya da 'zed' olmalı, '{self.PG_HOLE_FILL}' verildi")
+        self.PG_LPF_MASKELI = bool(self.get_parameter("pg_lpf_maskeli").value)
         self.LIDAR_EXTRINSIC = str(self.get_parameter("lidar_extrinsic").value)
         self.LIDAR_NEAREST = bool(self.get_parameter("lidar_nearest").value)
         self.PG_LPF_PAD = int(self.get_parameter("pg_lpf_pad").value)
@@ -820,6 +849,7 @@ class SensorFusionNode(Node):
             self.get_logger().info(f"Görünürlük kontrolü açık: en yeni tarama {self.LIDAR_RAW_TOPIC}, "
                                    f"sınır %{100 * self.PG_VISIBILITY_TAU:.0f}")
         self.get_logger().info(f"pg_bosluk_gecersiz={self.PG_BOSLUK_GECERSIZ}, pg_bosluk_r={self.PG_BOSLUK_R}")
+        self.get_logger().info(f"pg_hole_fill={self.PG_HOLE_FILL}, pg_lpf_maskeli={self.PG_LPF_MASKELI}")
 
     def raw_scan_callback(self, msg: PointCloud2):
         st = msg.header.stamp
@@ -1021,6 +1051,7 @@ class SensorFusionNode(Node):
             fill_between=self.PG_FILL_BETWEEN,
             fill_tau=self.PG_FILL_TAU,
             fill_heights=self.fill_heights,
+            lpf_maskeli=self.PG_LPF_MASKELI,
         )
 
         if self.PG_BOSLUK_GECERSIZ:

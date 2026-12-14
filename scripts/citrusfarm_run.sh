@@ -14,7 +14,7 @@
 #   PG_DIFF_MAX   ZED–LiDAR farkı üst sınırı, m                          (50.0)
 #   PG_FINAL_FORCE  true: PG'den çıkarken LiDAR'ı bir kez daha yerine koy (true)
 #   PG_KEEP_LIDAR   true: ZED'in ölçmediği ama LiDAR'ın ölçtüğü pikselleri silme (true)
-#   PG_HOLE_FILL    ZED boşluklarında PG'nin başlangıcı: inpaint (tez) | lidar                (lidar)
+#   PG_HOLE_FILL    ZED boşluklarında PG'nin başlangıcı: inpaint (tez) | lidar | zed (en yakın geçerli ZED) (lidar)
 #   PG_EXTRINSIC    LiDAR→kamera: none (tez, kamera LiDAR'ın merkezinde) | tf (kalibrasyon)   (tf)
 #   PG_NEAREST      true: pikselde en yakın LiDAR noktası (tez: buluttaki ilk, en eski)    (true)
 #   PG_LPF_PAD      süzgeçten önce kenarlardan yansıtma payı, piksel; 0: tez (kenar sarması) (32)
@@ -26,6 +26,7 @@
 #   PG_BOSLUK_GECERSIZ true: PG'den sonra ZED'in ölçmediği ve PG_BOSLUK_R px içinde girdi LiDAR'ı olmayan
 #                 pikseller silinir; varsayılan ayarda etkisiz, PG_FILL_BETWEEN=true ile anlamlı (false)
 #   PG_BOSLUK_R   PG_BOSLUK_GECERSIZ'in r'si, piksel (3)
+#   PG_LPF_MASKELI true: maskeli (normalize) süzgeç; ZED'in ölçmediği LiDAR'sız pikseller sıfır ağırlıklı (false)
 #   ICP_DENEY     ICP_ODOM=true iken ek deney kolları: kontrol lidar_pikseli zed seyrek (boş)
 #   ZED_IMU_GOVDE true: ZED IMU'su gövde kuralında (z yukarı); false: optik çerçeveyle aynı, tezdeki (false)
 #   LU_LIDAR_OFFSET true: LU LiDAR'ın base_link'e göre konumunu (0.04 0 0.3787 m) hesaba katar (false)
@@ -45,7 +46,7 @@ KOK="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$KOK/docker"
 
 DEGISKENLER=(RUN_NAME LU_HISTORY LU_MAX_NOKTA PG_ITER PG_FILTER PG_NCUTOFF PG_CROP_TOP PG_CROP_BOTTOM PG_CROP_LEFT
-             PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL PG_EXTRINSIC PG_NEAREST PG_LPF_PAD PG_AUTO_CROP PG_FILL_BETWEEN PG_FILL_TAU PG_VISIBILITY PG_VISIBILITY_TAU PG_BOSLUK_GECERSIZ PG_BOSLUK_R ICP_DENEY ZED_IMU_GOVDE LU_LIDAR_OFFSET ICP_ODOM ODOM_3DOF ODOM_F2M_YERCEKIMI BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
+             PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL PG_EXTRINSIC PG_NEAREST PG_LPF_PAD PG_AUTO_CROP PG_FILL_BETWEEN PG_FILL_TAU PG_VISIBILITY PG_VISIBILITY_TAU PG_BOSLUK_GECERSIZ PG_BOSLUK_R PG_LPF_MASKELI ICP_DENEY ZED_IMU_GOVDE LU_LIDAR_OFFSET ICP_ODOM ODOM_3DOF ODOM_F2M_YERCEKIMI BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
 
 docker compose up -d
 # Değişen dosyalar için hızlı (artımlı) derleme.
