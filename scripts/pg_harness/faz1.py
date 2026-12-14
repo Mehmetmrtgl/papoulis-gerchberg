@@ -33,6 +33,62 @@ ndix = pgm.cupyx.scipy.ndimage
 HW = (720, 1280)
 AZ_ADIM = 0.2
 GIRDI_TANIM = {"H10": (10, "canli"), "H10s": (10, "sinirsiz"), "H1s": (1, "sinirsiz"), "H1": (1, "canli")}
+# Varsayılan kapalı ekler (LU aktarım denemesi): 'H<n>s' tekerlek odometrisiyle n tarama (sınırsız; n <= 10); 'H<n>@<ad>' --poz
+# ad=TUM ile verilen pozlarla (ör. görsel odometri ya da EKF) n tarama, poz tarama zamanına ara değerle; --kare_ek ile kare başına
+# girdi başına LiDAR pikseli ve gökyüzü pikseline düşen LiDAR pikseli payı (_kare.npz'de).
+EK_LU = {}
+EK_RGB = {}
+KARE_EK = [False]
+
+
+def girdi_coz(gi):
+    if gi in GIRDI_TANIM:
+        return GIRDI_TANIM[gi]
+    m = re.fullmatch(r"H(\d+)s", gi)
+    if m and 1 <= int(m.group(1)) <= 10:
+        return int(m.group(1)), "sinirsiz"
+    m = re.fullmatch(r"H(\d+)@([a-z0-9]+)", gi)
+    if m and m.group(2) in EK_LU and 1 <= int(m.group(1)) <= 10:
+        return int(m.group(1)), m.group(2)
+    raise ValueError(f"bilinmeyen girdi {gi} (H<n>s ya da H<n>@<ad>; ad --poz ile verilmeli)")
+
+
+def lu_sec(lu_ad, lu_c, lu_s):
+    return lu_c if lu_ad == "canli" else (lu_s if lu_ad == "sinirsiz" else EK_LU[lu_ad][1])
+
+
+def tum_poz(T, st):
+    """TUM pozlarından (damga x y z qx qy qz qw) st anındaki poz: konum doğrusal, yönelim slerp; uçlarda sabit."""
+    i = int(np.clip(np.searchsorted(T[:, 0], st), 1, len(T) - 1))
+    a = float(np.clip((st - T[i - 1, 0]) / max(T[i, 0] - T[i - 1, 0], 1e-9), 0.0, 1.0))
+    p = (1 - a) * T[i - 1, 1:4] + a * T[i, 1:4]
+    q0, q1 = T[i - 1, 4:8] / np.linalg.norm(T[i - 1, 4:8]), T[i, 4:8] / np.linalg.norm(T[i, 4:8])
+    c = float(np.dot(q0, q1))
+    if c < 0:
+        q1, c = -q1, -c
+    if c > 0.9995:
+        q = q0 + a * (q1 - q0)
+    else:
+        w = np.arccos(c)
+        q = (np.sin((1 - a) * w) * q0 + np.sin(a * w) * q1) / np.sin(w)
+    q = q / np.linalg.norm(q)
+    return pgm.quat_to_rot(*q).astype(np.float32), p.astype(np.float32)
+
+
+def renkli(m):
+    k = {"bgra8": 4, "bgr8": 3, "rgba8": 4, "rgb8": 3}[m.encoding]
+    im = np.frombuffer(m.data, np.uint8).reshape(m.height, m.step)[:, :m.width * k].reshape(m.height, m.width, k)
+    d = {"bgra8": h.cv2.COLOR_BGRA2RGB, "bgr8": h.cv2.COLOR_BGR2RGB, "rgba8": h.cv2.COLOR_RGBA2RGB}
+    return h.cv2.cvtColor(im, d[m.encoding]) if m.encoding in d else im.copy()
+
+
+def gokyuzu(rgb):
+    """Gökyüzü pikselleri (sunum A3 ile aynı tanım): mavi baskın ve parlak, üst 400 satır, açma 2, kenardan 3 px içerisi."""
+    r, b = rgb[..., 0].astype(np.int32), rgb[..., 2].astype(np.int32)
+    g = (b > r + 40) & (b > 110)
+    g[400:] = False
+    g = ndix.binary_opening(xp.asarray(g), iterations=2, brute_force=True)
+    return h.np_(ndix.binary_erosion(g, iterations=3, brute_force=True)).astype(bool)
 ORB_YALIN = h.cv2.ORB_create(2000, 2.0, 3, 19, 0, 2, h.cv2.ORB_HARRIS_SCORE, 31, 20)
 
 
@@ -127,12 +183,17 @@ def kare_isle(no, s, zed_raw, g, tarama, lu_c, lu_s, odom_c, odom_s, girdiler, v
     kp_yakin = h.np_(ndix.distance_transform_edt(xp.asarray(~m))) <= 2.0
     kare = dict(kare=no, t=s, orb_n=len(kx), orb_zed=gecerli_pay(zed_raw, kx, ky),
                 orb_mask_zed=len(h.orb(g, zed_raw)[0]))
+    gk = gokyuzu(EK_RGB["rgb"]) if KARE_EK[0] else None
     # gerçek girdi (halka saklanmamış): ORB payları ve RTAB-Map gibi maskeli nokta sayısı
     for gi in girdiler:
-        H, lu_ad = GIRDI_TANIM[gi]
-        pts, _, _ = (lu_c if lu_ad == "canli" else lu_s).bulut(H)
+        H, lu_ad = girdi_coz(gi)
+        pts, _, _ = lu_sec(lu_ad, lu_c, lu_s).bulut(H)
         vB = h.lidar_goruntu(pts, CI, HW, "B")
         vBn = h.np_(vB)
+        if KARE_EK[0]:
+            lp = np.isfinite(vBn)
+            kare[f"{gi}_lidar_px"] = int(lp.sum())
+            kare[f"{gi}_gok_payi"] = float(gk[lp].mean()) if lp.any() else np.nan
         kare[f"{gi}_orb_lidar"] = gecerli_pay(vBn, kx, ky)
         kare[f"{gi}_orb_mask_lidar"] = len(h.orb(g, vBn)[0])
         # yayının geçerlilik maskesi değişkenden bağımsız (ZED-geçerli ∪ bant içi LiDAR): ilk değişkenle bir kez
@@ -190,8 +251,8 @@ def kare_isle(no, s, zed_raw, g, tarama, lu_c, lu_s, odom_c, odom_s, girdiler, v
                  kenar=np.where(~iki, 2, np.where(bg / fg - 1 > 0.2, 1, 0)).astype(np.int8), kp_yakin=kp_yakin[v, u],
                  zed=oku(zed_raw, u, v))
         for gi in girdiler:
-            H, lu_ad = GIRDI_TANIM[gi]
-            pts, _, _ = (lu_c if lu_ad == "canli" else lu_s).bulut(H, gizli=gizli)
+            H, lu_ad = girdi_coz(gi)
+            pts, _, _ = lu_sec(lu_ad, lu_c, lu_s).bulut(H, gizli=gizli)
             vB = h.lidar_goruntu(pts, CI, HW, "B")
             d_lid, (iv, iu) = ndix.distance_transform_edt(~xp.isfinite(vB), return_indices=True)
             d_lid, iv, iu = h.np_(d_lid), h.np_(iv), h.np_(iu)
@@ -225,7 +286,16 @@ def main():
     p.add_argument("--bas", type=float, default=0.0)
     p.add_argument("--son", type=float, default=1e9)
     p.add_argument("--adim", type=float, default=1.0)
+    p.add_argument("--poz", action="append", default=[], help="ek poz kaynağı ad=TUM (girdi H<n>@ad için); varsayılan yok")
+    p.add_argument("--kare_ek", action="store_true", help="kare başına LiDAR pikseli ve gökyüzü payı; varsayılan kapalı")
     a = p.parse_args()
+    for pz in a.poz:
+        ad, yol = pz.split("=", 1)
+        T = np.loadtxt(yol, ndmin=2)
+        T = T[np.argsort(T[:, 0], kind="stable")]
+        T = T[~np.all(T[:, 1:4] == 0.0, axis=1)]
+        EK_LU[ad] = (T, h.LU(10, None))
+    KARE_EK[0] = a.kare_ek
     varyantlar = {v: varyant_coz(v) for v in a.varyant.split(",")}
     girdiler = a.girdi.split(",")
     r = h.okuyucu()
@@ -284,6 +354,8 @@ def main():
                         and len(lu_c.halka) >= 10:
                     sec_t = taramalar[-1]
                     oc = odom[int(np.argmin(np.abs(to - s)))][1]
+                    if KARE_EK[0]:
+                        EK_RGB["rgb"] = renkli(rm)
                     kayit += kare_isle(no, s - t0, h.derinlik(dm), h.gri(rm), sec_t[:4], lu_c, lu_s, oc, sec_t[4], girdiler,
                                        varyantlar, F)
                     no += 1
@@ -292,10 +364,14 @@ def main():
             bekleyen = [k for k in kalan if len(k) == 3]
             lu_c.ekle(st, pc, rc, R, t)
             lu_s.ekle(st, ps, rs, R, t)
+            for T_, lu_ in EK_LU.values():
+                lu_.ekle(st, ps, rs, *tum_poz(T_, st))
             taramalar = (taramalar + [(st, ps, rs, np.arange(len(ps)), (R, t))])[-2:]
             for k in kalan:
                 if len(k) == 4 and abs(st - k[0]) <= 0.1 and len(lu_c.halka) >= 10:
                     oc = odom[int(np.argmin(np.abs(to - k[0])))][1]
+                    if KARE_EK[0]:
+                        EK_RGB["rgb"] = renkli(k[2])
                     kayit += kare_isle(no, k[0] - t0, h.derinlik(k[1]), h.gri(k[2]), taramalar[-1][:4], lu_c, lu_s, oc, (R, t),
                                        girdiler, varyantlar, F)
                     no += 1
