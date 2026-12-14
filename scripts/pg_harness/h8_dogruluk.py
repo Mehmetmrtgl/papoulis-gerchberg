@@ -7,15 +7,16 @@ Her saniyenin ilk ZED karesi (~her 10. kare) alınır. LiDAR'ın halkalarının 
 - Düzenler: ana: halka % 4 == j (j = 0..3, her halka bir kez sınanır); ikincil: tek halka (karede bir, sırayla).
 - Girdi: LU = 1 (yalnız o tarama; ana) ve LU = 10 (ikincil; gizli halkalar 10 taramanın hepsinden çıkarılır).
   Canlı LU tarama başına en çok P = (bag'in ilk taramasının boyu) nokta tutuyor, fazlasını (taramanın son dilimi) atıyor:
-  'canlı' bu sınırla, 'sınırsız' sınırsız (yalnız LU = 1).
+  'canlı' bu sınırla, 'sınırsız' sınırsız (LU = 1 ve LU = 10; LU'daki LU_MAX_NOKTA seçeneğinin karşılığı).
 - Kaynak: o taramanın gizli halkaları; tekerlek odometrisiyle tarama zamanından kamera zamanına taşınır (z_ref; taşınmamış
   z_ham da yazılır); kameraya TF ile düşürülür; görüntü dışı ve örtülü olanlar çıkar (örtülü: son 10 taramanın bütün
   noktalarının z-tamponunda 3 px içinde %10'dan yakın bir nokta). Aynı piksele düşen kaynaklardan en yakını kalır.
 - Yöntemler (kaynak pikselinde): PG tez (1–8 kapalı), PG varsayılan (1–8 açık, lidar başlangıcı), PG varsayılan ama tez
-  başlangıcı (yalnız 3 kapalı); her biri yayın ve iç (silmeden önce); PG_BOSLUK_GECERSIZ (r = 3) yayına uygulanmış;
+  başlangıcı (yalnız 3 kapalı), PG varsayılan + maskeli süzgeç (pg_lpf_maskeli), PG varsayılan + ZED başlangıcı
+  (pg_hole_fill=zed); her biri yayın ve iç (silmeden önce); PG_BOSLUK_GECERSIZ (r = 3) yayına uygulanmış;
   ham ZED; zed_preproc; en yakın LiDAR pikseli (NN); sütunda üstteki ve alttaki LiDAR çizgisi arasında doğrusal (ARA).
-- Etiketler: ZED-geçerli; kenar (komşu halkalarda ±0.2° azimutta girdi noktaları: büyük/küçük − 1 > 0.2), düz, tek
-  yanlı; ön/arka plan derinliği; pg ve zed kolunun ORB noktalarına 2 px içinde mi; taramanın atılan diliminde mi.
+- Etiketler: ZED-geçerli; en yakın ZED-geçersiz piksele uzaklık (d_bos, px; geçersizde 0); kenar (komşu halkalarda ±0.2° azimutta girdi noktaları: büyük/küçük − 1 > 0.2), düz, tek
+  yanlı; ön/arka plan derinliği; girdi başına en yakın görünür LiDAR pikseline uzaklık (<girdi>_d_lid, px); pg ve zed kolunun ORB noktalarına 2 px içinde mi; taramanın atılan diliminde mi.
 Çıktı: <çıktı>.npz (kaynak başına bir satır, yöntemler sütun); <çıktı>_ornek.npz (her 300. karenin gri görüntüsü,\nhata haritaları için). Kullanım:
   h8_dogruluk.py <çıktı.npz> [--bas S] [--son S] [--adim S] [--en-cok N]
 """
@@ -32,8 +33,8 @@ from nav_msgs.msg import Odometry
 xp, pgm = h.xp, h.pgm
 ndix = pgm.cupyx.scipy.ndimage
 HW = (720, 1280)
-YONTEM = ["pg_tez", "pg_tez_ic", "pg_L", "pg_L_ic", "pg_T", "pg_T_ic", "pg_bosluk", "nn", "ara"]
-GIRDI = [("H1", 1, "canli"), ("H1s", 1, "sinirsiz"), ("H10", 10, "canli")]
+YONTEM = ["pg_tez", "pg_tez_ic", "pg_L", "pg_L_ic", "pg_T", "pg_T_ic", "pg_M", "pg_M_ic", "pg_Z", "pg_Z_ic", "pg_bosluk", "nn", "ara"]
+GIRDI = [("H1", 1, "canli"), ("H1s", 1, "sinirsiz"), ("H10", 10, "canli"), ("H10s", 10, "sinirsiz")]
 AZ_ADIM = 0.2  # derece (VLP-16, 10 Hz)
 ORNEK = {}     # örnek hata haritaları için: kare no -> gri görüntü (her 300. kare)
 
@@ -91,6 +92,7 @@ def kare_isle(no, s, zed_raw, g, tarama, lu_c, lu_s, odom_c, odom_s):
     zed_pre = pgm.zed_preproc(zed_raw_x, h.ZED_MAX)
     zed_pre_np = h.np_(zed_pre)
     zv = np.isfinite(zed_raw) & (zed_raw > 0)
+    d_bos = h.np_(ndix.distance_transform_edt(xp.asarray(zv))).astype(np.float32)  # en yakın ZED-geçersiz piksele (px)
     # ORB: pg kolu (canlı LU, 10 tarama, bütün halkalar, varsayılan PG) ve zed kolu
     canli10, _, _ = lu_c.bulut(10)
     yay, _, _, _ = h.pg_calistir(zed_raw_x, zed_pre, h.lidar_goruntu(canli10, CI, HW, "B"), "B", "lidar")
@@ -153,7 +155,7 @@ def kare_isle(no, s, zed_raw, g, tarama, lu_c, lu_s, odom_c, odom_s):
         kenar = np.where(~iki, 2, np.where(bg / fg - 1 > 0.2, 1, 0)).astype(np.int8)
         r = dict(kare=np.full(sec.size, no, np.int32), t=np.full(sec.size, s, np.float64), duzen=np.full(sec.size, dno, np.int8),
                  halka=halka.astype(np.int8), u=u.astype(np.int16), v=v.astype(np.int16), z_ref=z.astype(np.float32),
-                 z_ham=z0.astype(np.float32), zed_gecerli=zv[v, u], kenar=kenar, fg=fg.astype(np.float32),
+                 z_ham=z0.astype(np.float32), zed_gecerli=zv[v, u], d_bos=d_bos[v, u], kenar=kenar, fg=fg.astype(np.float32),
                  bg=bg.astype(np.float32), kp_pg=kp["pg"][v, u], kp_zed=kp["zed"][v, u],
                  kesik=idx[km][sec] >= lu_c.P, zed=oku(zed_raw, u, v), zed_pre=zed_pre_np[v, u].astype(np.float32))
         for gad, H, lu_ad in GIRDI:
@@ -163,6 +165,8 @@ def kare_isle(no, s, zed_raw, g, tarama, lu_c, lu_s, odom_c, odom_s):
             yL, _, icL, _ = h.pg_calistir(zed_raw_x, zed_pre, vB, "B", "lidar")
             yT, _, icT, _ = h.pg_calistir(zed_raw_x, zed_pre, vB, "B", "inpaint")
             yA, _, icA, _ = h.pg_calistir(zed_raw_x, zed_pre, vA, "A", "inpaint")
+            yM, _, icM, _ = h.pg_calistir(zed_raw_x, zed_pre, vB, "B", "lidar", maskeli=True)
+            yZ, _, icZ, _ = h.pg_calistir(zed_raw_x, zed_pre, vB, "B", "zed")
             d_lid, (iv, iu) = ndix.distance_transform_edt(~xp.isfinite(vB), return_indices=True)
             d_lid, iv, iu = h.np_(d_lid), h.np_(iv), h.np_(iu)
             vBn = h.np_(vB)
@@ -170,9 +174,10 @@ def kare_isle(no, s, zed_raw, g, tarama, lu_c, lu_s, odom_c, odom_s):
             yb = np.where(sil, np.nan, yL)
             Vh, up, dn = ara_kur(vB)
             for ad, A in (("pg_tez", yA), ("pg_tez_ic", icA), ("pg_L", yL), ("pg_L_ic", icL), ("pg_T", yT), ("pg_T_ic", icT),
-                          ("pg_bosluk", yb)):
+                          ("pg_M", yM), ("pg_M_ic", icM), ("pg_Z", yZ), ("pg_Z_ic", icZ), ("pg_bosluk", yb)):
                 r[f"{gad}_{ad}"] = oku(A, u, v, ic=ad.endswith("_ic"))
             r[f"{gad}_nn"] = vBn[iv[v, u], iu[v, u]].astype(np.float32)
+            r[f"{gad}_d_lid"] = d_lid[v, u].astype(np.float32)
             r[f"{gad}_ara"] = ara_oku(Vh, up, dn, u, v)
             r[f"{gad}_bosluk_silinen"] = np.full(sec.size, int((sil & np.isfinite(yL)).sum()), np.int32)
         kayit.append(r)
