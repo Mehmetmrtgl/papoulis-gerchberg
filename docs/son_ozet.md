@@ -140,6 +140,37 @@ LU'yla %5.3.
 Sonuç: PG derinliği, saklanan LiDAR'a göre ZED'den doğru değil (LU = 1'de aynı, LU = 10'da biraz kötü) ve LU = 1'de halkalar
 arası doğrusal ara değeri geçemiyor. PG'nin LiDAR etkisi birkaç piksellik; halkalar arası ~18–29 px.
 
+## 5b. Aşama 1: kamerayla doldurulmuş PG ile tek başına LiDAR (H9)
+
+Ana iddia: PG seyrek LiDAR'ın boşluklarını kamera derinliğiyle dolduruyor; dolu derinlik, LiDAR'ın ölçmediği yerde tek başına
+LiDAR'dan daha iyi veri. Düzenek H8'inki (saklanan halkalar, odometri yok); "tek başına LiDAR" = en yakın LiDAR pikseli.
+Kaydın ilk yarısında değişken seçildi (önceden yazılmış kural), ikinci yarıda bir kez sınandı. Doğrusal ara değer ve ZED yalnız
+başvuru. Son değişken: LU = 1 sınırsız + maskeli süzgeç + `PG_ZED_AGIRLIK=0.25` + 5 yineleme (11 ms / kare).
+
+Düz bölümler, her 4. halka, medyan |göreli hata| [%95] ve ortalama |hata|:
+
+| Satır | Geliştirme (642 kare) | Sınama (631 kare) |
+|---|---|---|
+| tek başına LiDAR (en yakın), LU = 1 | %11.98 [11.02, 12.82]; 2.97 m | %11.33 [10.77, 11.83]; 1.62 m |
+| PG son değişken | %5.11 [4.95, 5.31]; 0.543 m | %5.07 [4.91, 5.24]; 0.519 m |
+| PG bugünkü hat (LU = 10, V0) | %5.87 [5.53, 6.25]; 0.983 m | %5.45 [5.25, 5.66]; 0.721 m |
+| ZED (başvuru) | %5.16 [4.99, 5.36]; 0.543 m | %5.14 [4.97, 5.31]; 0.521 m |
+| doğrusal ara (başvuru; kapsama %76–78) | %3.70 | %3.57 |
+
+| Eşleştirilmiş (aynı noktalar), ortalama |hata| farkı | Geliştirme | Sınama |
+|---|---|---|
+| PG son − tek başına LiDAR (düz) | −1.44 m [−1.79, −1.10]; PG iyi %65 | −0.66 m [−0.72, −0.59]; %65.5 |
+| aynı, dönüşler | | −0.58 m [−0.65, −0.52] |
+| aynı, tek halka düzeni | | −0.59 m [−0.70, −0.45] |
+| PG son − bugünkü hat | | −0.20 m [−0.23, −0.17] |
+| PG son − ZED | | −0.003 m [−0.004, −0.002] |
+
+Kapsama: PG %64–69 (ZED-geçerli ∪ LiDAR), tek başına LiDAR %100. ORB (RTAB-Map gibi derinlik maskesiyle) kare başına nokta: seyrek
+LiDAR (LU = 1) ~110, PG ~1710; maskesiz noktaların derinliği geçerli payı %0.9 ile %5.6–6.0. Değişken adımları (geliştirme,
+eşleştirilmiş ortalama |hata|): LU = 1 −0.169 m; α = 0.25 −0.009 m; rehberli süzgeç +0.001…+0.015 m (eklenmedi); 5 yineleme
+−0.0005 m. Görünür LiDAR'a 10–20 px: LiDAR %18.3, PG %6.6, ZED %6.8. Sonuç: PG, LiDAR'ın ölçmediği yerde tek başına LiDAR'dan
+belirgin iyi; bu noktalarda PG'nin değeri ZED'e çok yakın, yani kazanç kameranın ölçümünden geliyor.
+
 ## 6. ICP kolları
 
 | Karşılaştırma (aynı koşu içinde, yatay APE) | n | ortalama fark | daha iyi | işaret p |
@@ -153,6 +184,9 @@ lidar kolu aynı taramalarla deterministik: yatay 8.25 m (3B 9.087 m, 12 758 tar
 yönünden: U dönüşleri ortalama 3.1° eksik, işaret dönüş yönüyle değişiyor (sol −2.0°, sağ +4.3°; H4). `ODOM_3DOF`
 (`Reg/Force3DoF`): lidar 7.71 m (aynı 12 758 tarama, deterministik: −0.54 m, tek bag), pg_derinlik 13.56 / 13.04 m (6DoF 11.47,
 tek denetim); görsel kollar 3DoF'ta ilk ~9 s'de izini kaybediyor (2/2), görsel kollar için durduruldu.
+
+Sınırlılık: PG dolgusu ICP'yi kötüleştiriyor (pg_derinlik − lidar +3.94 m, 1/11, p = 0.012; ham tarama + PG dolgusu − kontrol
++4.80 m, 2/2). ICP kolları için yeni iş yapılmadı.
 
 ## 7. Hipotezlerin son durumu
 
@@ -168,6 +202,7 @@ tek denetim); görsel kollar 3DoF'ta ilk ~9 s'de izini kaybediyor (2/2), görsel
 | H6 | Dış kalibrasyon hatası yön sapması yapıyor | açık |
 | H7 | Görsel odometride roll/pitch kısıtsız | beklemede (ODOM_3DOF görsel kollarda iz kaybı; F2M + yerçekimi bekliyor) |
 | H8 | PG derinliği ZED'den doğru | **reddedildi** (saklanan LiDAR'a göre; LU = 1'de doğrusal ara değeri de geçemiyor) |
+| H9 | PG'nin kamerayla doldurduğu derinlik, LiDAR'ın ölçmediği yerde tek başına LiDAR'dan doğru | **destekleniyor** (çevrimdışı; geliştirme ve sınama yarısında; odometri: Aşama 2) |
 | T7 | Koşudan koşuya oynama | açık |
 
 ## 8. Açık işler (gelecek çalışma)
@@ -179,3 +214,5 @@ tek denetim); görsel kollar 3DoF'ta ilk ~9 s'de izini kaybediyor (2/2), görsel
 - **F2M + yerçekimi (H7):** `ODOM_F2M_YERCEKIMI` hazır, beklemede (yatay APE dikey kaymayı zaten dışarıda bırakıyor).
 - **LU kör dilimi odometride:** `LU_MAX_NOKTA=32000` hazır, hatla koşulmadı (derinlikte etkisi: atılan dilimde %6.1 → %5.3).
 - Koşudan koşuya oynamanın kaynağı (T7) ve dış kalibrasyonun veriyle denetimi (H6).
+- **Aşama 2 (plan, onay bekliyor):** aynı RTAB-Map görsel odometrisi, yalnız derinlik kaynağı değişerek: seyrek LiDAR derinlik
+  görüntüsü, PG son değişkeni, ZED; aynı koşuda eşli 3 kol, 6 koşu.
