@@ -14,6 +14,8 @@ start_directory: /app
 environment:
   RUN_NAME: citrus
   LU_HISTORY: "10"      # H: LU kayan pencere boyu (tezin CitrusFarm ayarı 10)
+  LU_MAX_NOKTA: "0"     # LU'da tarama başına en çok nokta. 0: ilk taramanın boyu (önceki davranış; daha büyük
+                        # taramaların son dilimi atılır, bilinen sorun 5). 32000: VLP-16'da hiçbir nokta atılmaz.
   PG_ITER: "10"         # I: PG yineleme sayısı
   PG_FILTER: gaussian   # gaussian | butterworth | brick_wall
   PG_NCUTOFF: "0.16"
@@ -65,7 +67,7 @@ windows:
       - |
         if [ "$LU_LIDAR_OFFSET" = "true" ]; then OFS="lidar_offset_x:=0.04 lidar_offset_y:=0.0 lidar_offset_z:=0.3787"; else OFS=""; fi
         ros2 launch sfitc_cpp lu.launch.py pc_history_size:=$LU_HISTORY \
-          odom_topic:=/jackal_velocity_controller/odom $OFS
+          odom_topic:=/jackal_velocity_controller/odom max_points_per_scan:=$LU_MAX_NOKTA $OFS
       - |
         mkdir -p results/$RUN_NAME && cd results/$RUN_NAME && ros2 run sfitc pg --ros-args \
           -p use_sim_time:=true \

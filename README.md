@@ -126,6 +126,7 @@ RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 
 |---|---|---|
 | `RUN_NAME` | sonuç klasörü: `results/<RUN_NAME>/` | citrus |
 | `LU_HISTORY` | H, LU kayan pencere boyu | 10 |
+| `LU_MAX_NOKTA` | LU'da tarama başına en çok nokta; `0`: ilk taramanın boyu, daha büyük taramaların sonu atılır (bilinen sorun 5); `32000`: hiçbir nokta atılmaz | `0` |
 | `PG_ITER` | I, PG yineleme sayısı | 10 |
 | `PG_FILTER`, `PG_NCUTOFF` | PG alçak geçiren süzgeci | gaussian, 0.16 |
 | `PG_CROP_TOP/BOTTOM/LEFT/RIGHT` | PG'nin kırptığı kenar payları (piksel); tezin 1080p değerleri 250, 320, 70, 10. `PG_AUTO_CROP` açıkken yalnız LiDAR'sız karede kullanılır | 167, 213, 47, 7 |
@@ -133,11 +134,12 @@ RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 
 | `PG_FINAL_FORCE`, `PG_KEEP_LIDAR`, `PG_HOLE_FILL`, `PG_EXTRINSIC`, `PG_NEAREST`, `PG_LPF_PAD`, `PG_AUTO_CROP` | PG düzeltmeleri, [aşağıda](#pg-düzeltmeleri-pg-duzeltmeleri-dalı) | hepsi açık |
 | `PG_FILL_BETWEEN`, `PG_FILL_TAU` | iki LiDAR çizgisi arasını doldurma (9. düzeltme) ve aynı yüzey sınırı (0.2 = %20; -1.0 = sınır yok; ondalıklı yaz) | `false`, `0.2` |
 | `PG_VISIBILITY`, `PG_VISIBILITY_TAU` | görünürlük kontrolü (10. düzeltme) ve sınırı (0.2: nokta önündeki yüzeyden en az %20 uzaksa atılır; ondalıklı yaz) | `false`, `0.2` |
+| `PG_BOSLUK_GECERSIZ`, `PG_BOSLUK_R` | PG'den sonra ZED'in ölçmediği ve r px içinde girdi LiDAR'ı olmayan pikselleri sil (11. düzeltme); varsayılan ayarda etkisiz, `PG_FILL_BETWEEN=true` ile anlamlı | `false`, `3` |
 | `ICP_DENEY` | `ICP_ODOM=true` iken ek deney kolları (boşlukla ayrılmış): `kontrol lidar_pikseli zed seyrek eslesme eslesme_kontrol`; aşağıda | boş |
 | `ZED_IMU_GOVDE` | `true`: ZED IMU'su gövde kuralında (z yukarı) yerleşir; `false`: tezdeki gibi kameranın optik çerçevesiyle aynı; bilinen sorun 13 | `false` |
 | `LU_LIDAR_OFFSET` | `true`: LU, LiDAR'ın `base_link`'e göre konumunu (0.04, 0, 0.3787 m) hesaba katar; aşağıda | `false` |
 | `ICP_ODOM` | `true`: yalnız derinlikten ICP odometrisi yapan iki kol daha koşar (`pg_derinlik`, `lidar`; aşağıda) | `false` |
-| `ODOM_3DOF` | `true`: bütün odometri kollarında `Reg/Force3DoF`; odometri düzlemde kalır (z, roll, pitch 0); bilinen sorun 15 | `false` |
+| `ODOM_3DOF` | `true`: bütün odometri kollarında `Reg/Force3DoF`; odometri düzlemde kalır (z, roll, pitch 0); bilinen sorun 15. Görsel kollar bununla ilk ~9 s'de izini kaybediyor (2/2 koşu) | `false` |
 | `ODOM_F2M_YERCEKIMI` | `true`: görsel kollar (zed, pg) F2F yerine F2M; yerel BA'ya her karede IMU'dan yerçekimi bağı; `ZED_IMU_GOVDE=true` ister; bilinen sorun 15 | `false` |
 | `BAG_RATE` | oynatma hızı | 0.5 |
 | `BAG_DURATION` | yalnız ilk N saniye | bütün kayıt |
@@ -286,7 +288,8 @@ Algoritma değiştirilmedi. Değişiklikler hattın uçtan uca çalışması iç
    kameranın gördüğü açıda. (`lu.py`'de bu sorun yok.) Tam koşularda P hep 20 930 (bag'in ilk taraması). Atılan dilim
    taramanın sonu ve taramanın dikişiyle birlikte dönüyor; zaman zaman kameranın gördüğü yere düşüyor: kameradaki LiDAR
    pikselleri sınırsız LU'ya göre t = 525 s'de %36 az (görüntünün sağ üçte biri boş), t = 807 s'de %21 az, t = 273 s'de
-   aynı (`scripts/pg_harness/lu_kesme_bak.py`).
+   aynı (`scripts/pg_harness/lu_kesme_bak.py`). Seçenek (varsayılan kapalı): `LU_MAX_NOKTA` (lu `max_points_per_scan`);
+   0 önceki davranış, 32000 ile hiçbir nokta atılmaz. Odometriyle henüz koşulmadı.
 6. **PG döngüsü süzgeçle bitiyor.** `pg()` her adımda önce LiDAR'ı yerine koyuyor, sonra süzüyor; son adımdan
    sonra LiDAR yeniden konmadığı için çıktı LiDAR piksellerinde bile LiDAR değerinde değil (CitrusFarm'da
    medyan 0.4 m sapma). **`pg-duzeltmeleri` dalında düzeltildi** (`pg_final_force`).

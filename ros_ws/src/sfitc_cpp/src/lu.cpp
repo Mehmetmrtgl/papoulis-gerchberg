@@ -57,6 +57,11 @@ public:
     sync_queue_size_ = this->declare_parameter<int>("sync_queue_size", 10);
     slop_sec_        = this->declare_parameter<double>("slop_sec", 0.1);
 
+    // [lu-nokta-siniri] Tarama başına tampon boyu P. 0: ilk taramanın nokta sayısı (önceki davranış; daha büyük
+    // taramaların fazlası, yani taramanın son dilimi atılır: bilinen sorun 5). > 0: P bu değer (ilk tarama daha büyükse
+    // o). VLP-16'nın bir turu en çok 16 x 1800 = 28 800 nokta; 32000 ile hiçbir nokta atılmaz.
+    max_points_param_ = this->declare_parameter<int>("max_points_per_scan", 0);
+
     // [lu-lidar-ofset] LiDAR'ın base_link'e göre konumu b (m). Odometri base_link'in pozunu verir; tarama önce b kadar
     // kaydırılıp base_link'e getirilir, taşındıktan sonra geri alınır. LiDAR'ın base_link'e göre dönüklüğü yok sayılır
     // (CitrusFarm'da birim). Üçü de 0: b yok sayılır (önceki davranış, çıktı bit bit aynı).
@@ -105,6 +110,8 @@ public:
     );
     RCLCPP_INFO(get_logger(), "lidar_offset (base_link -> LiDAR) = %.4f %.4f %.4f m (%s)",
       lidar_offset_.x(), lidar_offset_.y(), lidar_offset_.z(), use_offset_ ? "kullanılıyor" : "yok sayılıyor");
+    RCLCPP_INFO(get_logger(), "max_points_per_scan = %d (%s)", max_points_param_,
+      max_points_param_ > 0 ? "tampon bu boyda" : "0: ilk taramanın boyu, önceki davranış");
   }
 
 private:
@@ -119,6 +126,8 @@ private:
   double slop_sec_{0.1};
   Eigen::Vector3f lidar_offset_{Eigen::Vector3f::Zero()};
   bool use_offset_{false};
+  int max_points_param_{0};                 // [lu-nokta-siniri] 0: P ilk taramanın boyu
+  size_t stat_scans_{0}, stat_in_{0}, stat_dropped_{0};
 
   // Publishers
   rclcpp::Publisher<PointCloud2>::SharedPtr pub_transformed_;
@@ -147,7 +156,8 @@ private:
   std::vector<float> out_cum_origin_;   // size = H * P * 3
 
   void init_buffers(size_t points_per_scan) {
-    max_points_per_scan_ = points_per_scan;
+    max_points_per_scan_ = (max_points_param_ > 0)
+        ? std::max(points_per_scan, static_cast<size_t>(max_points_param_)) : points_per_scan;
     const size_t H = static_cast<size_t>(pc_history_size_);
     const size_t P = max_points_per_scan_;
 
@@ -246,6 +256,17 @@ private:
     }
 
     ring_counts_[ring_idx_] = static_cast<uint32_t>(count);
+
+    // [lu-nokta-siniri] P'yi aşan noktalar (taramanın sonu) okunmuyor; payı 100 taramada bir yazılır.
+    stat_scans_ += 1;
+    stat_in_ += n_in;
+    stat_dropped_ += (n_in > P) ? (n_in - P) : 0;
+    if (stat_scans_ % 100 == 0) {
+      RCLCPP_INFO(get_logger(), "Son 100 taramada P'yi (%zu) aşan, atılan nokta payı: %%%.2f", P,
+                  100.0 * static_cast<double>(stat_dropped_) / static_cast<double>(std::max<size_t>(stat_in_, 1)));
+      stat_in_ = 0;
+      stat_dropped_ = 0;
+    }
     ring_idx_ = (ring_idx_ + 1) % static_cast<size_t>(pc_history_size_);
 
     // Publish transformed (this scan)

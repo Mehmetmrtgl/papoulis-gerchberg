@@ -17,6 +17,8 @@ def generate_launch_description():
         DeclareLaunchArgument('lidar_offset_x', default_value='0.0'),
         DeclareLaunchArgument('lidar_offset_y', default_value='0.0'),
         DeclareLaunchArgument('lidar_offset_z', default_value='0.0'),
+        # [lu-nokta-siniri] tarama başına en çok nokta; 0: ilk taramanın boyu (önceki davranış)
+        DeclareLaunchArgument('max_points_per_scan', default_value='0'),
         Node(
             package="sfitc_cpp",
             executable="lu",
@@ -39,6 +41,7 @@ def generate_launch_description():
                 "lidar_offset_x": ParameterValue(LaunchConfiguration('lidar_offset_x'), value_type=float),
                 "lidar_offset_y": ParameterValue(LaunchConfiguration('lidar_offset_y'), value_type=float),
                 "lidar_offset_z": ParameterValue(LaunchConfiguration('lidar_offset_z'), value_type=float),
+                "max_points_per_scan": ParameterValue(LaunchConfiguration('max_points_per_scan'), value_type=int),
             }]
         )
     ])

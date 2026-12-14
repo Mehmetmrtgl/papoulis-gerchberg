@@ -4,6 +4,8 @@
 # Parametreler ortam değişkeniyle verilir (verilmezse citrusfarm.yaml'daki varsayılanlar):
 #   RUN_NAME      sonuç klasörü: results/<RUN_NAME>/                    (varsayılan: citrus)
 #   LU_HISTORY    H, LU kayan pencere boyu                              (10)
+#   LU_MAX_NOKTA  LU'da tarama başına en çok nokta; 0: ilk taramanın boyu, daha büyük taramaların sonu atılır
+#                 (bilinen sorun 5); 32000: hiçbir nokta atılmaz        (0)
 #   PG_ITER       I, PG yineleme sayısı                                 (10)
 #   PG_FILTER     gaussian | butterworth | brick_wall                  (gaussian)
 #   PG_NCUTOFF    normalize kesim frekansı                              (0.16)
@@ -42,7 +44,7 @@ set -euo pipefail
 KOK="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$KOK/docker"
 
-DEGISKENLER=(RUN_NAME LU_HISTORY PG_ITER PG_FILTER PG_NCUTOFF PG_CROP_TOP PG_CROP_BOTTOM PG_CROP_LEFT
+DEGISKENLER=(RUN_NAME LU_HISTORY LU_MAX_NOKTA PG_ITER PG_FILTER PG_NCUTOFF PG_CROP_TOP PG_CROP_BOTTOM PG_CROP_LEFT
              PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL PG_EXTRINSIC PG_NEAREST PG_LPF_PAD PG_AUTO_CROP PG_FILL_BETWEEN PG_FILL_TAU PG_VISIBILITY PG_VISIBILITY_TAU PG_BOSLUK_GECERSIZ PG_BOSLUK_R ICP_DENEY ZED_IMU_GOVDE LU_LIDAR_OFFSET ICP_ODOM ODOM_3DOF ODOM_F2M_YERCEKIMI BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
 
 docker compose up -d
