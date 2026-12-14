@@ -283,7 +283,10 @@ Algoritma değiştirilmedi. Değişiklikler hattın uçtan uca çalışması iç
 5. **`lu.cpp` büyük taramaların sonunu atıyor.** Tarama başına tampon boyu (P) ilk gelen taramanın nokta
    sayısıyla sabitleniyor; sonraki taramaların P'den fazla noktası atılıyor. CitrusFarm'ın ilk taraması
    21022 nokta, sonrakiler ~25000: tam koşuda her taramanın ortalama %16'sı atılıyor, bunların ~%30'u
-   kameranın gördüğü açıda. (`lu.py`'de bu sorun yok.)
+   kameranın gördüğü açıda. (`lu.py`'de bu sorun yok.) Tam koşularda P hep 20 930 (bag'in ilk taraması). Atılan dilim
+   taramanın sonu ve taramanın dikişiyle birlikte dönüyor; zaman zaman kameranın gördüğü yere düşüyor: kameradaki LiDAR
+   pikselleri sınırsız LU'ya göre t = 525 s'de %36 az (görüntünün sağ üçte biri boş), t = 807 s'de %21 az, t = 273 s'de
+   aynı (`scripts/pg_harness/lu_kesme_bak.py`).
 6. **PG döngüsü süzgeçle bitiyor.** `pg()` her adımda önce LiDAR'ı yerine koyuyor, sonra süzüyor; son adımdan
    sonra LiDAR yeniden konmadığı için çıktı LiDAR piksellerinde bile LiDAR değerinde değil (CitrusFarm'da
    medyan 0.4 m sapma). **`pg-duzeltmeleri` dalında düzeltildi** (`pg_final_force`).

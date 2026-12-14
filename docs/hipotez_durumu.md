@@ -11,7 +11,7 @@ etkilenmez). Özet: `results/yatay_ozet.py` → `results/yatay_ozet.log`.
 
 | # | Hipotez (kısa) | Durum | Kanıt | Sıradaki |
 |---|---|---|---|---|
-| H1 | PG'nin kenar taşması öznitelik derinliğini büyütüyor, görsel yol uzuyor | açık (kaynak: 3. düzeltme) | Yatay yol oranı pg 1.042, zed 1.015 (3B 1.045 / 1.021); 1–8 açık 11/11 koşuda pg uzun, IMU düzeltmesiyle 2/2 (1.037 / 1.013). Bisection (IMU düzeltmesi açık, 6 koşu): uzamayı 3. düzeltme (`PG_HOLE_FILL=lidar`, ZED boşlukları en yakın LiDAR pikselinden başlar) yapıyor. Tam ayarda gerekli (3 kapalı: 0.976, açık: 1.037); 4, 5, 7, 8 açıkken yeterli (0.972 → 1.045); tek başına kısmen (1.006 → 1.024; 3B 1.013 → 1.040). 3 kapalıyken 4, 5, 7, 8 yolu kısaltıyor (0.972), pg yatay APE 16.9 m. 1, 2, 6'nın etkisi oynama düzeyinde (≤ 0.005). zed bütün koşularda 1.012–1.013. Mekanizma (kodla tutarlı, doğrudan ölçülmedi): tezde boşluklar ~0 m'den başlıyor, süzgeç yakın değerleri yayıyor (kısalma); 3. düzeltmeyle en yakın LiDAR pikselinden başlıyor (uzama) | T1/T2: ZED boşluklarının yanındaki özniteliklerin derinliği |
+| H1 | ZED'in ölçmediği kenar piksellerindeki bilgisiz derinlik (boşluk başlangıcının belirlediği) öznitelik derinliğini ve yol uzunluğunu saptırıyor | kısmen destekleniyor (göreli ölçüm; derinlik GT'si yok) | Bisection: uzamayı 3. düzeltme (`PG_HOLE_FILL=lidar`) yapıyor (tam ayarda 0.976 → 1.037; 4, 5, 7, 8 açıkken 0.972 → 1.045; tek başına 1.006 → 1.024). Mekanizma ölçümü (240 kare, çevrimdışı, varsayılan ayar; yalnız başlangıç değişiyor): pg kolunun ORB noktalarının %64'ü bir ZED boşluğuna ≤ 2 px (maskedeki piksellerin %26'sı; 2.5 kat yoğun); %17'si ZED-geçersiz LiDAR pikselinde (değeri LiDAR, başlangıçtan bağımsız). Yayında ZED-geçersiz pikseller yalnız LiDAR pikselleri; başlangıç, süzgeçle ZED-geçerli komşulara sızıyor (lidar / tez farkı boşluğa 0–1 px'te +%18, 2–3 px'te +%9, 5–10 px'te +%1, 10 px'ten ötede ~0). LiDAR'a 3 px'ten uzak boşluk piksellerinde başlangıç farkının medyan %97'si PG'den sonra kalıyor. Noktalarda medyan derinlik ZED'e göre: lidar başlangıcı +%2.5 (boşluğa ≤ 2 px: +%3.7), tez başlangıcı −%7.6 (−%14.6); karelerin %99'unda lidar > tez. Sıra iki bağlamda da yol oranıyla aynı: tez başl. < zed < lidar başl. (varsayılan 0.976 < 1.013 < 1.037; tez ayarı 1.006 < 1.012 < 1.024). Hangisinin doğru olduğu bu ölçümden çıkmaz | H8: noktalardaki sapma, saklanan LiDAR halkalarına göre |
 | H2a | LU'nun tekerlek odometrisiyle biriktirmesi PG noktalarına yön hatası taşıyor | açık | — | E3 (LU_HISTORY=1) |
 | H2b | Kamera karesi ile LiDAR taraması arasındaki zaman farkı | **desteklenmedi** (dönüş yönü testi) | Dolgunun dönüş başına eklediği yön hatası dönüş yönüyle işaret değiştirmiyor (sol +0.5°, sağ +0.6°), yön hızıyla ilişkisiz (r ≈ 0) | T4 ile doğrudan ölçüm |
 | H2c | Derinlik süreksizliklerinde hayalet yüzeyler | açık | — | T1, T2 |
@@ -19,7 +19,8 @@ etkilenmez). Özet: `results/yatay_ozet.py` → `results/yatay_ozet.log`.
 | H4 | ICP'nin baskın hatası dönüşlerde tarama içi dönme (deskew yok) | kısmen destekleniyor | lidar'ın yatay hatası neredeyse tamamen dönüş yönünden (yalnız onunla APE 8.3, düz 1.3). Bütün ICP kollarında U dönüşleri ortalama 3.1° eksik, işaret dönüş yönüyle değişiyor (sol −2.0°, sağ +4.3°). Sebebin tarama içi dönme olduğu sınanmadı | T5 (deskew); IMU adayı Microstrain GX5 |
 | H5 | ZED IMU'sunun çerçevesi yanlış (görsel kollar) | **destekleniyor** | TF, IMU'nun +z'sini base_link'in +x'ine düşürüyor: duruyorken özgül kuvvet +z'den 90.2°; düzeltmeyle 1.2°. U dönüşlerinde jiroskobun baskın ekseni önceki zincirle 34/34 x, düzeltmeyle 34/34 z, işaret 34/34 GPS'le aynı. Düzeltmeyle iki koşu: başlangıç düz, hizalama eğimi (ort.) zed 101° → 28°, pg 90° → 34°; yatay APE zed 4.32, pg 3.94 (tam_duz 5.31 / 4.21); dikey zed 6.30, pg 4.75 (tam_duz 4.68 / 4.41) | Kalan eğim ve dikey hata: H7 |
 | H6 | LiDAR–kamera dış kalibrasyonundaki sabit bir hata, PG dolgusunun dönüş yönünden bağımsız, saat yönünün tersine yön sapmasına yol açıyor | açık | Kullandığımız TF resmi kalibrasyonla aynı: bileşik velodyne → ZED sol farkı öteleme 0.01 cm, dönme 0.175° (optik eksen etrafında, araca göre roll; yaw 0.002°); LiDAR noktaları görüntüde medyan 0.05 px, köşede en çok 2.3 px kayıyor. İç parametreler (camera_info − Kalibr cam1): cx 1.3 px (0.14° yaw karşılığı), fx %0.5. Bizim TF'in resmi kalibrasyondan farkı küçük ve yaw türünde değil; resmi kalibrasyonun kendi hatası bu karşılaştırmayla sınanamaz. Dolgunun sapması dönüşlerde iki koşuda da + (+16.9 / +18.4°), düzde işareti tutarsız (−27.1 / +6.9°) | Veriyle dış kalibrasyon denetimi (LiDAR kenarlarının görüntü kenarlarına oturması); gerekirse kısa koşuda yaw ±0.5° |
-| H7 | Görsel odometride roll/pitch kısıtsız; dikey hata ve hizalama eğimi bundan, derinlikten değil | açık | Kurulu RTAB-Map 0.23.14'te F2F'te IMU yalnız başlangıç yönelimi ve dönme tahmini için kullanılıyor; roll/pitch kısıtı yok. IMU düzeltmesiyle başlangıç düz ama eğim 28–34°, dikey APE yataydan büyük. Derinliğin dikeye etkisi bu veriyle dışlanamıyor: 1–8 açık 11 koşuda pg dikeyde 9/11 daha iyi (ort. −1.24 m, işaret p = 0.065) | Önce ODOM_3DOF (plan hazır, onay bekliyor), sonra ODOM_F2M_YERCEKIMI |
+| H7 | Görsel odometride roll/pitch kısıtsız; dikey hata ve hizalama eğimi bundan, derinlikten değil | açık | Kurulu RTAB-Map 0.23.14'te F2F'te IMU yalnız başlangıç yönelimi ve dönme tahmini için kullanılıyor; roll/pitch kısıtı yok. IMU düzeltmesiyle başlangıç düz ama eğim 28–34°, dikey APE yataydan büyük. Derinliğin dikeye etkisi bu veriyle dışlanamıyor: 1–8 açık 11 koşuda pg dikeyde 9/11 daha iyi (ort. −1.24 m, işaret p = 0.065) ODOM_3DOF (`Reg/Force3DoF`, bütün kollar; IMU düzeltmesi açık, hız 1.0; 2 koşu + 1 denetim): görsel kollar iki 3DoF koşusunda da ilk ~9 s'de izini kaybediyor (6DoF'ta da inlier'ın 40–60'a düştüğü yerde; `Odom/ResetCountdown=0` olduğu için yeniden başlamıyor), ölçülemedi. ICP kollarının yatay APE'si 3DoF / 6DoF: lidar 7.68, 7.71 / 8.25 m (kol deterministik; dof3_2 denetimle aynı 12 758 taramayı işledi, −0.54 m ayarın etkisi, tek dizide), pg_derinlik 13.56, 13.04 / 11.47 m (tek denetim koşusu). | Görsel kollarda 3DoF için seçim gerekli (yalnız ICP kollarına uygulamak ya da kayıpta yeniden başlatma); sonra ODOM_F2M_YERCEKIMI |
+| H8 | PG derinliği ZED derinliğinden doğru (saklanan LiDAR halkalarıyla sınama) | açık (plan hazır, onay bekliyor) | Harness (`scripts/pg_harness/`) düğümün canlı çıktısına karşı denetlendi (9 Aralık kaydı, 1–8 açık, 8 kare): GPU'da PG çıktısı birebir aynı (en büyük fark 0 m); LU kopyası canlı LU bulutuyla aynı (en büyük fark 9e-5 m). CPU'da (numpy) medyan fark 1e-5 m, piksellerin %0.6–3.3'ünde > 1 cm (float32 farkı birkaç LiDAR noktasını komşu piksele düşürüyor). Betik CPU'da 2, GPU'da 5 karede çalışıyor (sonuç yorumlanmadı) | Onaydan sonra: bütün kayıt, her saniye bir kare (1287 kare), GPU'da 4 süreç ~10–15 dk, özet ~10–15 dk |
 | T7 | Koşudan koşuya oynama | açık | lidar kolu aynı kareleri işleyince bit bit aynı (7 koşu 9.092); 4 kare eksik koşu 12.35. zed, eslesme, eslesme_kontrol aynı karelerle de ayrılıyor | T7a: karede kullanılan girdilerin kaydı |
 
 ## Günlük
@@ -97,3 +98,43 @@ etkilenmez). Özet: `results/yatay_ozet.py` → `results/yatay_ozet.log`.
   LU telafisi yokken ve eski IMU zinciriyle). 3. düzeltme tek başına pg'yi kötüleştiriyor (+5.46), 4, 5, 7, 8
   açıkken iyileştiriyor (+12.09 → +1.29; tam ayarda +7.31 → −0.09 / −0.66). Tek koşular; 1 m'nin altındaki farklar
   yorumlanmadı.
+- 2026-12-14, H1 mekanizma ölçümü (çevrimdışı, koşu yok; `scripts/pg_harness/h1_mekanizma.py`, commit 5eb39b9): bag'den
+  40 parça × 6 kare (240 kare); LU kopyası (10 tarama, canlı P = 20 930) ve PG düğümün kendi fonksiyonlarıyla; varsayılan
+  ayar ve tez ayarı, ikisinde de yalnız `PG_HOLE_FILL` değişir. ORB RTAB-Map ayarlarıyla, maske yayınlanan derinlik.
+  Varsayılan ayar: pg kolunun noktalarının (kare başına 1716) %17.1'i ZED-geçersiz pikselde (hepsi LiDAR pikseli,
+  derinliği iki başlangıçta aynı), %41.8'i boşluğa ≤ 1 px, %63.6'sı ≤ 2 px (maskedeki piksellerin %25.8'i).
+  ZED-geçerli ve boşluğa ≤ 2 px noktalarda medyan derinlik: lidar başlangıcı 1.56 m, tez başlangıcı 1.30 m, ZED 1.44 m;
+  lidar/tez − 1 = +%17.6 (çeyrekler arası +4.4, +51.4), lidar/ZED − 1 = +%3.7, tez/ZED − 1 = −%14.6. Bütün noktalarda
+  lidar/ZED +%2.5, tez/ZED −%7.6, lidar/tez +%5.9; 240 karenin %99'unda kare medyanı lidar > tez. Boşluk piksellerinde
+  başlangıç farkının PG'den sonra kalan payı (medyan): LiDAR pikselinde 0, LiDAR'a ≤ 3 px 0.43, > 3 px 0.97. Yayında
+  ZED-geçerli piksellerde lidar/tez − 1, boşluğa uzaklığa göre: 0–1 px +%18.1, 1–2 +%13.4, 2–3 +%8.7, 3–5 +%4.5,
+  5–10 +%1.2, 10–20 +%0.1. Noktanın yanındaki boşlukta lidar başlangıcı noktanın ZED derinliğinden %10'dan çok uzak
+  %41.1, %10'dan çok yakın %17.6 (tez başlangıcı medyan −%27). Tez ayarında (bant 250–400. satırlar) aynı yön: lidar/tez
+  +%6.9, lidar/ZED +%3.6, tez/ZED −%2.5. Özet: `results/mekanizma/ozet.log`.
+- 2026-12-14, ODOM_3DOF serisi (onaylı 3 koşu; ICP kolları dahil, IMU düzeltmesi açık, hız 1.0, PG varsayılan;
+  `results/dof3_seri.sh`, `results/dof3_ozet.py`). Yatay APE (m), parantezde yatay yol oranı:
+
+  | Koşu | 3DoF | zed | pg | lidar | pg_derinlik | poz lidar / pg_derinlik |
+  |---|---|---|---|---|---|---|
+  | dof3_1 | açık | iz kaybı | iz kaybı | 7.68 (1.0026) | 13.56 (1.0080) | 12 756 / 12 573 |
+  | dof3_2 | açık | iz kaybı | iz kaybı | 7.71 (1.0027) | 13.04 (1.0080) | 12 758 / 12 579 |
+  | dof3_kontrol | kapalı | 4.63 (1.0123) | 3.48 (1.0375) | 8.25 (1.0047) | 11.47 (0.9914) | 12 758 / 12 551 |
+
+  Görsel kollar 3DoF'ta ilk ~85 karede 6DoF'takiyle neredeyse aynı kalitede (913'ten 40–60'a, robot hareket etmeye
+  başlarken), sonra 0'a iniyor; `Odom/ResetCountdown=0` (tezdeki gibi) olduğu için yeniden başlamıyor, kalan bütün pozlar
+  boş. Denetim koşusunda lidar eski koşularla bit bit aynı (3B 9.087 m, 12 758 poz). 3DoF'ta dikey APE 0.13–0.17 m (z
+  sıfır, arazi düz). Denetim koşusunda pg − zed yatay −1.15 m (tek koşu).
+- 2026-12-14, `PG_BOSLUK_GECERSIZ` (commit 6c10b87, varsayılan kapalı): PG'den sonra, ZED'in ölçmediği ve r px içinde girdi
+  LiDAR pikseli olmayan yayın pikselleri silinir. Varsayılan ayarda etkisiz: `fuse_depth` ZED'in ölçmediği pikselleri zaten
+  siliyor, 2. düzeltme yalnız LiDAR piksellerini bırakıyor (240 karede silinecek piksel 0; yeni kodla iki karede 0).
+  `PG_FILL_BETWEEN=true` iken r = 3 ile yayının %5.4 ve %11.2'si (iki kare). Hatla koşulmadı. Başlangıcın öznitelik
+  derinliğine ulaştığı pikseller boşluğa yakın ZED-geçerli pikseller; pg kolunun noktalarının %80'i boşluğa ≤ 3 px.
+- 2026-12-14, LU'nun nokta sınırı (bilinen sorun 5) kamerada (`scripts/pg_harness/lu_kesme_bak.py`): atılan dilim
+  taramanın sonu, dikişle birlikte dönüyor. Kameradaki LiDAR pikselleri sınırsız LU'ya göre t = 525 s'de %36 az (sağ üçte
+  bir boş), t = 807 s'de %21 az, t = 273 s'de aynı (dilim arkada). Koşularda P hep 20 930 (bag'in ilk taraması).
+- 2026-12-14, kare kaybı denetimi: H1 ölçümü dof3_1 sürerken (15–21. dakikalar) nice 19, tek çekirdekte, GPU'suz koştu.
+  PG düğümü dof3_1'de ve denetim koşusunda aynı sayıda kare işledi (12 755), dakika dakika aynı; ölçüm dakikalarında kol
+  başına fark ±2 (pg_derinlik zaten dakikada ±7 oynuyor; 19–20. dakikalardaki inişi eski koşularda da var). dof3_1'de pg 15,
+  zed 3, lidar 2 eksik poz koşu boyunca dağılmış, çoğu ölçümden önce. İzleyicide iki hata bulundu ve düzeltildi (süreç
+  deseni, koşu süresi denetimi); ölçüm sırasında otomatik duraklatma devrede değildi.
+- 2026-12-14, H8 (saklanan LiDAR halkaları) için harness denetimi ve betikler (commit f189c65); plan onay bekliyor.
