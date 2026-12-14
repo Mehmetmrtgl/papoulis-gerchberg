@@ -139,6 +139,8 @@ RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 
 | `PG_ZED_AGIRLIK` | ZED'in her yinelemede yumuşak geri konması (13. düzeltme), a: (1 − a)·x + a·ZED; ondalıklı yaz | `0.0` |
 | `PG_BOSLUK_GECERSIZ`, `PG_BOSLUK_R` | PG'den sonra ZED'in ölçmediği ve r px içinde girdi LiDAR'ı olmayan pikselleri sil (11. düzeltme); varsayılan ayarda etkisiz, `PG_FILL_BETWEEN=true` ile anlamlı | `false`, `3` |
 | `ICP_DENEY` | `ICP_ODOM=true` iken ek deney kolları (boşlukla ayrılmış): `kontrol lidar_pikseli zed seyrek eslesme eslesme_kontrol`; aşağıda | boş |
+| `GORSEL_DENEY` | ek görsel odometri kolları (boşlukla ayrılmış): `pg_son seyrek1 seyrek10`; aynı `rgbd_odometry` ayarı, yalnız derinlik kaynağı farklı; aşağıda | boş |
+| `ODOM_BILGI` | `true`: görsel kolların `odom_info_lite` konusu da kaydedilir (kare başına derinliği geçerli nokta, inlier, iz kaybı) | `false` |
 | `ZED_IMU_GOVDE` | `true`: ZED IMU'su gövde kuralında (z yukarı) yerleşir; `false`: tezdeki gibi kameranın optik çerçevesiyle aynı; bilinen sorun 13 | `false` |
 | `LU_LIDAR_OFFSET` | `true`: LU, LiDAR'ın `base_link`'e göre konumunu (0.04, 0, 0.3787 m) hesaba katar; aşağıda | `false` |
 | `ICP_ODOM` | `true`: yalnız derinlikten ICP odometrisi yapan iki kol daha koşar (`pg_derinlik`, `lidar`; aşağıda) | `false` |
@@ -202,6 +204,16 @@ görüntüsü ve IMU yok) ve aynı yöntemle, RTAB-Map'in ICP odometrisiyle (`ic
   yaklaşık -47° … 51° azimutu görüyor). Böylece lidar kolundan tek farkı kameranın gördüğü bölge.
   Görsel PG kolu (`/rtabmap/pg/odom`) PG derinliğini renkli görüntü ve IMU ile kullanır.
 - `/rtabmap/lidar/odom`: ham VLP-16 taraması (`/velodyne_points`), LU ve odometri kullanılmadan.
+
+**Görsel deney kolları (`GORSEL_DENEY`):** `zed` ve `pg` kollarıyla aynı `rgbd_odometry` ayarı (F2F, ORB, IMU,
+`Odom/ResetCountdown=0`); yalnız derinlik görüntüsü değişir. Her zincirin LU'su ve PG düğümü ayrı adla ve ayrı
+konularla koşar (`gorsel_deney` penceresi); ana hat değişmez. Odometri `/rtabmap/<ad>/odom`.
+
+| Kol | Derinlik görüntüsü |
+|---|---|
+| `pg_son` | Aşama 1'in son PG değişkeni: LU = 1, `LU_MAX_NOKTA=32000`, `PG_LPF_MASKELI=true`, `PG_ZED_AGIRLIK=0.25`, `PG_ITER=5`; öteki PG ayarları ana hattınki (`/islam/son/pg_depth`) |
+| `seyrek1` | yalnız LiDAR pikselleri, geri kalanı geçersiz; aynı LU = 1 sınırsız zincirin PG düğümünün girdi görüntüsü (`/islam/son/vlp_depth`, `publish_aux`) |
+| `seyrek10` | yalnız LiDAR pikselleri; LU = 10, `LU_MAX_NOKTA=32000` (`/islam/s10/vlp_depth`; bu zincirin PG çıktısı kullanılmaz) |
 
 **Deney kolları (`ICP_DENEY`):** `pg_derinlik` kolunun aynısı (`pg_bulut` + ICP); yan ve arka hep ham LiDAR,
 yalnız kameranın gördüğü bölge değişir (`pg_bulut` parametresi `on_kaynak`). Amaç, PG'yi eklemenin ICP

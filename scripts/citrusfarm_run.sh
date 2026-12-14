@@ -31,6 +31,10 @@
 #   PG_REHBER     true: süzgeç adımı gri kamera rehberli ağırlıklı rehberli süzgeç (kenara duyarlı) (false)
 #   PG_REHBER_R, PG_REHBER_EPS  rehberli süzgecin yarıçapı (px) ve eps'i (gri 0–1); eps ondalıklı (4, 0.001)
 #   ICP_DENEY     ICP_ODOM=true iken ek deney kolları: kontrol lidar_pikseli zed seyrek (boş)
+#   GORSEL_DENEY  ek görsel odometri kolları (boşlukla), aynı rgbd_odometry ayarı, yalnız derinlik kaynağı farklı:
+#                 pg_son (Aşama 1'in son PG değişkeni: LU = 1 sınırsız, maskeli süzgeç, a = 0.25, 5 yineleme),
+#                 seyrek1 / seyrek10 (yalnız LiDAR pikselleri; LU = 1 / 10, LU_MAX_NOKTA=32000)   (boş)
+#   ODOM_BILGI    true: görsel kolların odom_info_lite'ı da kaydedilir (öznitelik, inlier, iz kaybı) (false)
 #   ZED_IMU_GOVDE true: ZED IMU'su gövde kuralında (z yukarı); false: optik çerçeveyle aynı, tezdeki (false)
 #   LU_LIDAR_OFFSET true: LU LiDAR'ın base_link'e göre konumunu (0.04 0 0.3787 m) hesaba katar (false)
 #   ICP_ODOM      true: yalnız derinlikten ICP odometrisi de (pg_derinlik ve lidar kolları) (false)
@@ -49,7 +53,7 @@ KOK="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$KOK/docker"
 
 DEGISKENLER=(RUN_NAME LU_HISTORY LU_MAX_NOKTA PG_ITER PG_FILTER PG_NCUTOFF PG_CROP_TOP PG_CROP_BOTTOM PG_CROP_LEFT
-             PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL PG_EXTRINSIC PG_NEAREST PG_LPF_PAD PG_AUTO_CROP PG_FILL_BETWEEN PG_FILL_TAU PG_VISIBILITY PG_VISIBILITY_TAU PG_BOSLUK_GECERSIZ PG_BOSLUK_R PG_LPF_MASKELI PG_ZED_AGIRLIK PG_REHBER PG_REHBER_R PG_REHBER_EPS ICP_DENEY ZED_IMU_GOVDE LU_LIDAR_OFFSET ICP_ODOM ODOM_3DOF ODOM_F2M_YERCEKIMI BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
+             PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL PG_EXTRINSIC PG_NEAREST PG_LPF_PAD PG_AUTO_CROP PG_FILL_BETWEEN PG_FILL_TAU PG_VISIBILITY PG_VISIBILITY_TAU PG_BOSLUK_GECERSIZ PG_BOSLUK_R PG_LPF_MASKELI PG_ZED_AGIRLIK PG_REHBER PG_REHBER_R PG_REHBER_EPS ICP_DENEY GORSEL_DENEY ODOM_BILGI ZED_IMU_GOVDE LU_LIDAR_OFFSET ICP_ODOM ODOM_3DOF ODOM_F2M_YERCEKIMI BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
 
 docker compose up -d
 # Değişen dosyalar için hızlı (artımlı) derleme.
