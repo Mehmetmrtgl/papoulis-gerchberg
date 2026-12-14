@@ -18,6 +18,12 @@ Dal `hipotez-testleri`. Tezin sonuçlar bölümü için kısa özet; ayrıntıla
       dönüşte bu +15–17°'ye birikiyor.
     - Varsayılan PG'de bu sapma yok. Onun dönüş hatası iki yönde simetrik ve bu rotada (sağ–sol sırayla) kendini götürüyor
       (bölüm 5d).
+- **Yön hatası, 01_13B'de (karar, 2026-12-14).**
+  - Varsayılan PG'nin (e) APE üstünlüğü, sağ–sol sırayla dönülen bu rotada sol ve sağ dönüş hatalarının birbirini
+    götürmesinden geliyor.
+  - pg_son (c) ve ZED (d) sol U dönüşlerinde ~1° fazla dönüyor; bu dönüşlerin hepsi tarlanın aynı ucunda.
+  - Bu kayma jiroskop sapması değil.
+  - Genellik 04_13D'de (art arda aynı yönde dönüşler) sınanacak.
 - **Sınırlılık: tek dizi.**
   - Bütün odometri sonuçları tek dizide (01_13B_Jackal).
   - Koşular aynı kaydı yeniden oynatıyor; bağımsız rota tekrarı değiller (aynı dönüşün hatası koşular arasında r 0.93–0.96).
