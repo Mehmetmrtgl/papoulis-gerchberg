@@ -401,8 +401,30 @@ Bulgular:
   - Geliştirmede kötü (+0.030 m). Fazlanın çoğu 4–8 m'deki noktalardan (ağaç tepeleri). Bu, büyük olasılıkla eski
     taramaların başka bakış açısından gördüğü yaprak derinliklerinden; sınanmadı.
 - **Yorum:** EKF, birikimi tekerlekle yapılandan açıkça iyi kılıyor ve tipik noktada LU = 1'i geçiyor. Kuyrukta sonuç
-  sahneye bağlı. Canlı hat planı yazıldı (`results/lu_ekf/canli_plan.md`, koşulmadı); önce başka bir dizide (04_13D) ve
-  canlıdaki VO gecikmesini taklit eden çevrimdışı yinelemeyle sınanmalı.
+  sahneye bağlı.
+
+Hat koşuları (2026-12-14, 3 tam koşu; `GORSEL_DENEY="pg_son pg_ekf"`, öteki her şey Aşama 2 ayarı; `results/lu_ekf/kos.sh`,
+özet `scripts/lu_ekf/hat_ozet.py` → `results/lu_ekf/hat_ozet.txt`):
+- `pg_ekf` kolu: `pg_son`'un PG ayarı, LU = 10, taramalar canlı EKF ile taşınır (`config/citrusfarm_ekf_lu.yaml`,
+  çevrimdışı denemenin k = 10 ayarı, ek olarak `smooth_lagged_data`).
+- Kuru başlatma ve koşular: kare düşmesi yok (lu_ekf_2'de zed'in ilk dakikası 598 kare, eşik 599). EKF ~50 Hz yayınladı.
+
+| Kol | Yatay APE ort. [en az, en çok] (m) | Yol oranı | Yön payı (m) |
+|---|---|---|---|
+| zed | 4.54 [3.85, 4.98] | 1.012 | 4.87 |
+| pg (ana hat: varsayılan PG, LU = 10 tekerlek) | 3.81 [3.68, 3.93] | 1.037 | 2.41 |
+| pg_son (son PG, LU = 1) | 5.29 [4.87, 5.65] | 1.019 | 5.39 |
+| pg_ekf (son PG, LU = 10 EKF) | 3.65 [3.38, 3.85] | 1.022 | 3.90 |
+| EKF'nin kendi yörüngesi | 9.95 [9.90, 9.98] | 1.026 | 8.39 |
+
+- **pg_ekf − pg_son:** −1.48, −1.49, −1.94 m (3/3; n = 3 ile en küçük p = 0.25). Aşama 2'nin 6 koşusuyla birlikte pg_son'un
+  9 koşusu 4.87–5.91 m; pg_ekf'nin 3 koşusu hepsinin altında.
+- **pg_ekf − zed:** +0.00, −1.61, −1.08 m (2/3). Yön payında 3/3 küçük.
+- **pg_ekf − pg:** +0.17, −0.44, −0.22 m: 1 m'nin altında, yorumlanmıyor. Yol oranı pg_ekf'de daha iyi (1.022 / 1.037), yön
+  payı pg'de daha iyi (2.41 / 3.90).
+- **Sınır:** pg_ekf ile pg_son hem aktarımda hem LU sayısında farklı. Kazancın ne kadarının EKF'den, ne kadarının LU = 10'un
+  kendisinden geldiği bu koşularla ayrılamıyor; bunun için son PG ayarıyla LU = 10 tekerlek kolu gerekir (koşulmadı).
+  Ana hattın pg kolu da LU = 10 ile pg_son'dan iyi; bu, birikimin odometriye kendi başına yarayabildiğini gösteriyor.
 
 ## 6. ICP kolları
 
@@ -444,9 +466,8 @@ Sınırlılık: PG dolgusu ICP'yi kötüleştiriyor (pg_derinlik − lidar +3.94
 - **Deskew (H4, T5):** ICP'nin hatası dönüşlerde; taramalarda nokta zamanı yok. IMU'yla tarama içi dönme düzeltmesi
   (aday Microstrain GX5) ve sonra dönüş yönü testinin yinelenmesi.
 - **LU birikimi (H2a):**
-  - EKF aktarımı çevrimdışı denendi (bölüm 5e).
-  - Sırada: 04_13D'de yineleme ve canlıdaki VO gecikmesini taklit eden çevrimdışı deneme.
-  - Canlı plan `results/lu_ekf/canli_plan.md`'de; onay bekliyor.
+  - EKF aktarımı çevrimdışı ve hatta (3 koşu) denendi (bölüm 5e).
+  - Açık: kazancı EKF ile LU = 10 arasında ayırmak (son PG ayarıyla LU = 10 tekerlek kolu); 04_13D'de yineleme.
 - **F2M + yerçekimi (H7):** `ODOM_F2M_YERCEKIMI` hazır, beklemede (yatay APE dikey kaymayı zaten dışarıda bırakıyor).
 - **LU kör dilimi odometride:** `LU_MAX_NOKTA=32000` hazır, hatla koşulmadı (derinlikte etkisi: atılan dilimde %6.1 → %5.3).
 - Koşudan koşuya oynamanın kaynağı (T7) ve dış kalibrasyonun veriyle denetimi (H6).

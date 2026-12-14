@@ -291,4 +291,10 @@ etkilenmez). Özet: `results/yatay_ozet.py` → `results/yatay_ozet.log`.
     - Önceden yazılan kazanma kuralı sağlandı; canlı plan yazıldı, koşulmadı.
   - Geliştirmedeki fazlanın çoğu 4–8 m'deki noktalardan (ağaç tepeleri; büyük olasılıkla örtme ya da yaprak derinliği,
     sınanmadı).
+- 2026-12-14, LU aktarımı hatta (onaylı, 3 tam koşu; kol `pg_ekf`, commit b7c070c + 2172838).
+  - Kare düşmesi yok; EKF ~50 Hz; EKF'nin kendi yatay APE'si 9.95 m (çevrimdışıyla aynı).
+  - Yatay APE ortalaması: pg_ekf 3.65 m, pg_son 5.29, zed 4.54, ana pg 3.81.
+  - pg_ekf − pg_son: −1.48, −1.49, −1.94 m (3/3). pg_son'un Aşama 2 dahil 9 koşusu 4.87–5.91 m, pg_ekf'nin 3 koşusu 3.38–3.85.
+  - pg_ekf − zed: +0.00, −1.61, −1.08 m. pg_ekf − pg: < 1 m, yorumlanmıyor.
+  - Kazancın EKF'den mi LU = 10'dan mı geldiği ayrılmadı (son PG ayarıyla LU = 10 tekerlek kolu koşulmadı).
 
