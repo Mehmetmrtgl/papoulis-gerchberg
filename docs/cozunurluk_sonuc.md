@@ -213,6 +213,14 @@ yok. Kayıp süresi farkı PG R8 lehine ~570–750 s.
 - Başvuru: ZED derinliğiyle (6.12 m) PG R16 1 tarama aynı düzeyde; 10 taramalı PG (4.33 m) ve I16 (3.79 m) ZED'den iyi.
 - Uyarı: PG kollarının yol oranı çok taramalı ayarlarda 1.017–1.020 (ZED 0.994): yol %2 uzun ölçülüyor.
 
+## 4. LiDAR tabanları: kuru başlatma (04, 150 s, hız 2.0)
+
+Altı kol (`icp_r16/r8/r4`, `kamerasiz_r16/r8/r4`) açıldı ve çıktı verdi. Hız 2'de ICP kolları karelerin bir kısmını
+işleyemedi (bag dakikası başına icp_r16 ~300, kamerasiz_r16 ~270, r8 ~340–440; tam olan 600). Yük düşüktü (ortalama 6–11),
+darboğaz ICP'nin kare başına süresi: 16 halkada ortanca 70 ms, p90 97 ms, p99 115 ms; 8 halkada 42–49 / 75 / 91–94 ms.
+Hız 1'de (100 ms bütçe) 16 halkalı kollar karelerin ~%5–10'unu atlardı. Karar: LiDAR bloğu hız 0.8'de (125 ms bütçe;
+p99'un üstünde). Kuru başlatmanın APE değerleri kare kaybı yüzünden kullanılmıyor.
+
 ## 6. Doğrulama veri seti: AgriGen erişimi (hafif iş, koşulara paralel)
 
 Denetlendi 2026-12-15 (proje sayfası, arXiv sayfası, GitHub kullanıcı sayfası):
