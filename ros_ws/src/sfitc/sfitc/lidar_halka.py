@@ -12,6 +12,7 @@ Parametreler:
               r4 : 0, 4, 8, 12    (her dördüncü halka; −15°, −7°, +1°, +9°)
 VLP-16'da ring r'nin yükselişi −15° + 2°·r (ring yükseliş sırasında).
 """
+import array
 import os
 
 for _k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
@@ -53,7 +54,7 @@ def suz(msg, halkalar):
     out.is_bigendian = msg.is_bigendian
     out.point_step = msg.point_step
     out.row_step = msg.point_step * out.width
-    out.data = ham.tobytes()
+    out.data = array.array("B", ham.tobytes())  # bytes atamak rclpy denetiminde bayt başına döner (1.6 MB: 80 ms)
     out.is_dense = msg.is_dense
     return out
 

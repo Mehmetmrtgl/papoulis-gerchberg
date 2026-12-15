@@ -17,6 +17,7 @@ Her taramada:
 TUM'un kapsamadığı zamanlardaki taramalar atlanır (sayılır). LiDAR'ın base_link'e göre konumu lidar_x/y/z (dönme yok;
 citrusfarm_tf: base_link → velodyne yalnız öteleme).
 """
+import array
 import os
 from collections import deque
 
@@ -205,7 +206,7 @@ def main():
             out.is_bigendian = False
             out.point_step = 12
             out.row_step = 12 * len(x)
-            out.data = x.tobytes()
+            out.data = array.array("B", x.tobytes())  # bytes atamak rclpy denetiminde bayt başına döner (1.6 MB: 80 ms)
             out.is_dense = True
             self.pub.publish(out)
             self.sayac += 1
