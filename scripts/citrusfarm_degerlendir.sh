@@ -30,18 +30,19 @@ if [ "$GPS_CERCEVESI" = true ]; then DEG=degerlendirme_gps; fi
 rm -rf "$K/$DEG"; mkdir -p "$K/$DEG"; cd "$K/$DEG"
 # Kayıtta mesajı olan kollar (evo, kayıtta olmayan bir topic istenirse hiçbirini çıkarmıyor).
 # ICP_ODOM=true koşularında yalnız derinlikten iki kol daha var: pg_derinlik, lidar. GORSEL_DENEY koşularında ek görsel
-# kollar: pg_son, seyrek1, seyrek10, pg_ekf, pg_teker.
+# kollar: pg_son, seyrek1, seyrek10, pg_ekf, pg_teker, pg_teker_olcek.
 VAR=$(python3 - <<PY
 import yaml
 m = yaml.safe_load(open("../odom/metadata.yaml"))["rosbag2_bagfile_information"]
 n = {t["topic_metadata"]["name"]: t["message_count"] for t in m["topics_with_message_count"]}
 KOLLAR = ("zed", "pg", "pg_derinlik", "lidar", "d_kontrol", "d_lidar_pikseli", "d_zed", "d_seyrek", "d_eslesme", "d_eslesme_kontrol",
-          "pg_son", "seyrek1", "seyrek10", "pg_ekf", "pg_teker")
+          "pg_son", "seyrek1", "seyrek10", "pg_ekf", "pg_teker",
+          "pg_teker_olcek")
 print(" ".join(k for k in KOLLAR if n.get("/rtabmap/" + k + "/odom", 0) > 0))
 PY
 )
 TOPICLER=""; for k in $VAR; do TOPICLER="$TOPICLER /rtabmap/$k/odom"; done
-EK=""; for k in $VAR; do case $k in pg_derinlik|lidar|d_*|pg_son|seyrek1|seyrek10|pg_ekf|pg_teker) EK="$EK $k";; esac; done
+EK=""; for k in $VAR; do case $k in pg_derinlik|lidar|d_*|pg_son|seyrek1|seyrek10|pg_ekf|pg_teker|pg_teker_olcek) EK="$EK $k";; esac; done
 evo_traj bag2 ../odom /gps/fix/odometry $TOPICLER --save_as_tum > evo_traj.log 2>&1 || true
 [ -s gps_fix_odometry.tum ] || { echo "$AD: kayıtta referans (/gps/fix/odometry) yok" >&2; exit 1; }
 # GPS_CERCEVESI=true: kestirimler GPS alıcısının merkezine taşınır; (0,0,0) iz kaybı pozları olduğu gibi kalır.

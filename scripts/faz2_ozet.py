@@ -3,7 +3,7 @@
 
 Kollar: seyrek1 (yalnız LiDAR pikselleri, LU = 1), seyrek10 (yalnız LiDAR pikselleri, LU = 10 sınırsız), pg_son (Aşama 1'in
 son PG değişkeni), pg_ekf (pg_son ayarı, LU = 10, taramalar EKF ile taşınır),
-pg_teker (pg_ekf'nin eşi, tekerlekle taşıma), zed (ham ZED; son başvuru), pg (bugünkü
+pg_teker (pg_ekf'nin eşi, tekerlekle taşıma), pg_teker_olcek (pg_teker + ZED ölçek düzeltmesi), zed (ham ZED; son başvuru), pg (bugünkü
 varsayılan PG, LU = 10). Container'da koşar (rosbag2_py,
 rtabmap_msgs); önce scripts/citrusfarm_degerlendir.sh (degerlendirme/: TUM dosyaları, bolumler.csv) gerekir.
 
@@ -41,7 +41,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bolum_degerlendir as bd  # noqa: E402
 
-KOLLAR = ("seyrek1", "seyrek10", "pg_son", "pg_ekf", "pg_teker", "zed", "pg")
+KOLLAR = ("seyrek1", "seyrek10", "pg_son", "pg_ekf", "pg_teker", "pg_teker_olcek", "zed", "pg")
 CÖKUS_S = 2.0
 KISA_M = 20.0     # ortak bölümün GPS yolu bundan kısaysa APE ve yol oranı verilmez (bolum_degerlendir 10 parça ister)
 A = argparse.Namespace(esik=5.0, parca=2.0, pay=1, tmax=0.05, bosluk=0.5, dizin="degerlendirme")
@@ -171,7 +171,8 @@ def kos_isle(klasor):
                 o[x]["ozellik_ort"] = float(b[m, 2].mean()) if m.any() else None
         J["ortak"][k] = dict(t_bas=float(t_bas), t_son=float(tc), sure_s=float(tc - t_bas), yol_m=gps_yol(gps, t_bas, tc),
                              kollar=o)
-    for z, yol in (("ana", "logs"), ("son", "son/logs"), ("s10", "s10/logs"), ("ekf", "ekf/logs"), ("t10", "t10/logs")):
+    for z, yol in (("ana", "logs"), ("son", "son/logs"), ("s10", "s10/logs"), ("ekf", "ekf/logs"), ("t10", "t10/logs"),
+                    ("t10o", "t10o/logs")):
         f = sorted(glob.glob(os.path.join(klasor, yol, "fusion_performance_*.csv")))
         if f:
             ts = np.array([float(r["Timestamp"]) for r in csv.DictReader(open(f[-1]))])
@@ -265,7 +266,7 @@ def ozet(klasorler):
                 print(f"  tam koşu  {a_:8s} − {b_:8s} {et:16s} n={len(f)} ort. {np.mean(f):+.1f} "
                       f"[{min(f):+.1f}, {max(f):+.1f}], işaret p = {isaret_p(f):.3f}, permütasyon p = {permutasyon_p(f):.3f}")
     print("\n== Ortak bölüm (çöken kol çökene kadar; o koşulardaki fark) ==")
-    for c in ("seyrek1", "seyrek10", "pg_ekf", "pg_teker"):
+    for c in ("seyrek1", "seyrek10", "pg_ekf", "pg_teker", "pg_teker_olcek"):
         for a_ in ("pg_son", "zed", "pg", "seyrek10"):
             if a_ == c:
                 continue
