@@ -28,6 +28,8 @@ setup(
             'pg = sfitc.pg:main',
             'pg_bulut = sfitc.pg_bulut:main',
             'lidar_halka = sfitc.lidar_halka:main',
+            'ideal_lidar = sfitc.ideal_lidar:main',
+            'odom_tf = sfitc.odom_tf:main',
         ],
     },
 )
