@@ -304,4 +304,17 @@ etkilenmez). Özet: `results/yatay_ozet.py` → `results/yatay_ozet.log`.
   - pg_ekf − pg_teker +1.31, +0.77, +0.14 m (0/3); pg_teker − pg_son −1.17, −1.66, −3.36 m (3/3).
   - Sonuç: odometri kazancı LU = 10'un kendisinden; EKF aktarımı tekerlekle taşımaya göre kazanç eklemiyor.
   - pg_ekf'nin ilk 3 koşudaki 3.65 m'si sonraki 3 koşuda tekrarlanmadı.
-
+- 2026-12-15, genelleme 04_13D_Jackal (onaylı; commit 9e40298, 15c6ad0, 0569ded, 57942a5).
+  - Dizi: 769 s, 880 m; 15 U dönüşü RRRRRRRLLLLLLLR (12/14 ardışık aynı yön); yön ile tarla ucu ayrışık.
+  - Aşama 1 (çevrimdışı, bütün dizi): son PG LU = 10 tekerlek − ZED −0.032 / −0.084 m (düz / dönüş); ZED saklanan LiDAR'a
+    göre +%5.4 sapmalı (01'de +%1.3).
+  - ZED ölçek düzeltmesi `pg_zed_olcek` (varsayılan kapalı): kutu modu önceden yazılan kuralı 04 ve 01'de geçti; tek modu
+    01 dönüşlerinde geçmedi. Uydurulan ölçek 04'te medyan 0.969, zamanla kararlı.
+  - Kuru başlatma (sıfırlamasız): zed, pg, pg_son 9–20 s'de izi kaybedip başlamadı. Onayla `ODOM_SIFIRLA=1` (bütün kollar).
+  - 6 koşu; g04_1 geçersiz (Fast DDS paylaşımlı bellek kilidi, kayıt 64 s'de durdu); 5 koşu değerlendirildi.
+  - Yatay APE: zed 5.88, pg 7.22, pg_son 5.78, pg_teker 4.56, pg_teker_olcek 6.06 m. Sıfırlama: zed 36, pg_son 31, öteki
+    3–4.
+  - pg_teker − zed: APE −1.33 m (5/5), ortak bölümlerde RPE öteleme +0.11 puan (0/5), RPE yön −0.10 °/10 m (5/5).
+  - pg − zed +1.34 m (0/5); pg_teker − pg_son −1.22 m (5/5), RPE öteleme −0.50 (5/5).
+  - pg_teker_olcek − pg_teker: APE +1.51 m (0/5), RPE öteleme −0.37 (5/5), yol oranı 1.020 → 1.006.
+  - 01'deki sol U fazlası 04'te yok; LU = 10 kollarında düzlerde −6…−9 °/100 m kayma (LU = 1 ve ZED'de yok).

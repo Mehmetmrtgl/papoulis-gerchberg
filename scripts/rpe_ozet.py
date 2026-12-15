@@ -13,6 +13,8 @@ ara değerle çapalarda; bölümün başındaki yön farkı Δθ0 (ilk iki parç
   yön (°/10 m): |Δθ_son − Δθ0| · 10 / L, Δθ_son: son iki parçanın kirişinin yön farkı
 Kaydın başındaki boş pozlar (ilk iyi pozdan önce) kayıp sayılmaz.
 Bölüm geçersiz: içinde kayıp/sıfırlama var, kestirim kapsamıyor ya da çapalar arasında 0.5 s'den uzun poz boşluğu var.
+Ortak bölümler ("RPE ortak"): bir koşuda bütün kollarda geçerli olan bölümler; kollar aynı bölümlerde karşılaştırılır
+(her kolun kendi geçerli bölümleri farklıysa, iz kaybettiği zor bölümler yalnız onun ortalamasından düşer).
 Kullanım: python3 rpe_ozet.py <koşu klasörü> [...] --kollar zed pg pg_son pg_teker [--ciftler A:B ...] [--json çıktı]
 """
 import argparse
@@ -75,7 +77,7 @@ def rpe(e, gps, kayip):
         o, q = EA[b] - EA[a], GA[b] - GA[a]
         return bd.sar(np.arctan2(o[1], o[0]) - np.arctan2(q[1], q[0]))
     kt = np.array([(a, b) for a, b, _, _ in kayip]) if kayip else np.zeros((0, 2))
-    ot, yo, gecersiz = [], [], 0
+    ot, yo, sb, gecersiz = [], [], [], 0
     for s in range(len(tk) - 1):
         f = max(int(np.searchsorted(kum, kum[s] + L_RPE)), s + 4)
         if f >= len(tk):
@@ -89,12 +91,13 @@ def rpe(e, gps, kayip):
         c, sn = np.cos(-d0), np.sin(-d0)
         d = EA[f] - EA[s]
         d = np.array([c * d[0] - sn * d[1], sn * d[0] + c * d[1]])
+        sb.append(s)
         ot.append(100.0 * np.hypot(*(d - (GA[f] - GA[s]))) / L)
         yo.append(np.degrees(abs(bd.sar(kiris(f - 2, f) - d0))) * L_RPE / L)
     ot, yo = np.array(ot), np.array(yo)
     return dict(n=int(len(ot)), gecersiz=int(gecersiz), oteleme_ort=float(ot.mean()) if len(ot) else None,
                 oteleme_medyan=float(np.median(ot)) if len(ot) else None, yon_ort=float(yo.mean()) if len(yo) else None,
-                yon_medyan=float(np.median(yo)) if len(yo) else None)
+                yon_medyan=float(np.median(yo)) if len(yo) else None, _s=np.array(sb, int), _ot=ot, _yo=yo)
 
 
 def kosu_isle(klasor, kollar):
@@ -116,6 +119,15 @@ def kosu_isle(klasor, kollar):
             kayip_bolum=len(K), sifirlama=int(sum(1 for x in K if x[3])), kayip_kare=int(sum(x[2] for x in K)),
             kayip_sure_s=float(sum(b - a for a, b, _, _ in K)), kayip_yol_m=float(sum(gps_yolu(gps, a, b) for a, b, _, _ in K)),
             rpe=rpe(e, gps, K))
+    ortak = None
+    for v in out.values():
+        ortak = set(v["rpe"]["_s"]) if ortak is None else ortak & set(v["rpe"]["_s"])
+    for v in out.values():
+        r = v["rpe"]
+        m = np.isin(r.pop("_s"), sorted(ortak or []))
+        ot, yo = r.pop("_ot")[m], r.pop("_yo")[m]
+        r.update(ortak_n=int(m.sum()), ortak_oteleme_ort=float(ot.mean()) if m.any() else None,
+                 ortak_oteleme_medyan=float(np.median(ot)) if m.any() else None, ortak_yon_ort=float(yo.mean()) if m.any() else None)
     return out
 
 
@@ -137,6 +149,10 @@ def main():
             ("rpe_ot", "RPE öteleme ort. (%)", lambda x: x["rpe"]["oteleme_ort"]),
             ("rpe_ot_med", "RPE öteleme medyan (%)", lambda x: x["rpe"]["oteleme_medyan"]),
             ("rpe_yon", "RPE yön ort. (°/10 m)", lambda x: x["rpe"]["yon_ort"]),
+            ("rpe_o_ot", "RPE ortak öteleme ort. (%)", lambda x: x["rpe"]["ortak_oteleme_ort"]),
+            ("rpe_o_ot_med", "RPE ortak öteleme medyan (%)", lambda x: x["rpe"]["ortak_oteleme_medyan"]),
+            ("rpe_o_yon", "RPE ortak yön ort. (°/10 m)", lambda x: x["rpe"]["ortak_yon_ort"]),
+            ("rpe_o_n", "RPE ortak bölüm", lambda x: x["rpe"]["ortak_n"]),
             ("rpe_n", "RPE bölüm (geçerli)", lambda x: x["rpe"]["n"]),
             ("rpe_gecersiz", "RPE bölüm (dışarıda)", lambda x: x["rpe"]["gecersiz"])]
     print("== Kol başına (koşu başına; ortalama [en az, en çok]) ==")
@@ -153,7 +169,7 @@ def main():
     for c in a.ciftler:
         x_, y_ = c.split(":")
         for anah, et, fn in olcu:
-            if anah in ("rpe_n", "rpe_gecersiz", "yol_orani"):
+            if anah in ("rpe_n", "rpe_gecersiz", "yol_orani", "rpe_o_n"):
                 continue
             f = [fn(r[x_]) - fn(r[y_]) for r in R.values() if x_ in r and y_ in r and fn(r[x_]) is not None
                  and fn(r[y_]) is not None]

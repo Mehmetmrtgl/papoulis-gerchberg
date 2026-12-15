@@ -1,4 +1,4 @@
-# Sonuç özeti: CitrusFarm'da PG derinlik füzyonu ve odometri (2026-12-14)
+# Sonuç özeti: CitrusFarm'da PG derinlik füzyonu ve odometri (2026-12-15)
 
 Dal `hipotez-testleri`. Tezin sonuçlar bölümü için kısa özet; ayrıntılar ve bütün koşular `docs/hipotez_durumu.md`'de.
 
@@ -24,8 +24,13 @@ Dal `hipotez-testleri`. Tezin sonuçlar bölümü için kısa özet; ayrıntıla
   - pg_son (c) ve ZED (d) sol U dönüşlerinde ~1° fazla dönüyor; bu dönüşlerin hepsi tarlanın aynı ucunda.
   - Bu kayma jiroskop sapması değil.
   - Genellik 04_13D'de (art arda aynı yönde dönüşler) sınanacak.
-- **Sınırlılık: tek dizi.**
-  - Bütün odometri sonuçları tek dizide (01_13B_Jackal).
+- **Genelleme, 04_13D (2026-12-15; bölüm 5f).**
+  - Son PG LU = 10 tekerlek (pg_teker) yatay APE'de ZED'den yine iyi: 4.56 / 5.88 m (5/5 koşu). ZED 36, pg_teker 4 kez
+    sıfırlanıyor; ortak sıfırlamasız 10 m bölümlerde RPE ötelemesi pg_teker'de az kötü (+0.11 puan), yönü az iyi.
+  - 01'deki sol U fazlası 04'te yok. Varsayılan PG 04'te ZED'den kötü (+1.34 m).
+  - LU = 10 kollarında düzlerde −6…−9 °/100 m saat yönünde kayma; LU = 1 ve ZED'de yok.
+- **Sınırlılık: iki dizi.**
+  - Odometri sonuçlarının çoğu 01_13B_Jackal'da; 04_13D'de 5 koşu (bölüm 5f).
   - Koşular aynı kaydı yeniden oynatıyor; bağımsız rota tekrarı değiller (aynı dönüşün hatası koşular arasında r 0.93–0.96).
   - Bu dizide dönüş yönü tarla ucuyla tam örtüşüyor: sol U dönüşleri hep bir uçta, sağlar öbüründe.
   - Dönüş sapmasındaki fark, dönüşler arası saçılmaya göre (34 U + 2 küçük dönüş) pg_son − varsayılan PG için 1.7, ZED −
@@ -437,6 +442,104 @@ Eşli farklar, yatay APE (koşu başına; işaret / permütasyon p):
 - **Çevrimdışı sonuçla ilişki:** EKF derinlikte görünür LiDAR yakınındaki sapmayı kaldırdı ve medyanı düşürdü, ama bu
   odometride tekerlekle taşımaya göre APE kazancına dönüşmedi.
 
+## 5f. Genelleme: 04_13D_Jackal (art arda aynı yönde dönüşler; 2026-12-15)
+
+Dizi: 769 s, 880 m yatay yol. 15 U dönüşü (7 sol, 8 sağ), sıra RRRRRRRLLLLLLLR; 14 ardışık çiftin 12'si aynı yönde (01'de
+0/33). 8 küçük dönüş; net −359°. Dönüş yönü tarla ucuyla örtüşmüyor (sağ U +5 / −3, sol U −5 / +2 uçta). Dönüş/düz ayrımı
+GPS'ten (`PG_BOLUM_GPS`; 01'de varsayılan ayrımı %99.2 aynı veriyor). 8 konu 01'deki gibi çevrildi (`citrusfarm_cevir.sh`
+3. bağımsız değişken).
+
+### Aşama 1 derinlik (çevrimdışı, bütün dizi, 771 kare: düz 468, dönüş 297; ana düzen)
+
+| Satır | Düz: medyan \|göreli\|, ort. \|hata\| | Dönüş |
+|---|---|---|
+| tek başına LiDAR (LU = 1, nn) | %15.8, 1.291 m | %16.2, 1.399 m |
+| son PG, LU = 1 | %9.6, 1.007 m | %10.9, 1.554 m |
+| son PG, LU = 10 tekerlek | %9.4, 0.989 m | %10.8, 1.472 m |
+| varsayılan PG | %10.2, 1.045 m | %11.7, 1.394 m |
+| ZED | %9.7, 1.008 m | %11.0, 1.557 m |
+
+- Eşli (ort. \|hata\|, düz / dönüş): son PG LU = 10 − ZED −0.032 [−0.065, −0.000] / −0.084 [−0.131, −0.034] m; LU = 10 −
+  LU = 1 −0.030 [−0.063, +0.002] / −0.080 [−0.127, −0.031]; son PG LU = 1 − LiDAR +0.011 [−0.095, +0.129] / +0.389
+  [+0.259, +0.528].
+- ZED, saklanan LiDAR'a göre +%5.4 sapmalı (01'de +%1.3); 0–12 m'nin her kutusunda +%4–6. PG bunu taşıyor.
+
+### ZED ölçek düzeltmesi (`pg_zed_olcek`, varsayılan kapalı; çevrimdışı, 04 ve 01 bütün dizi)
+
+- Her karede ZED, PG'den önce girdi LiDAR piksellerine uydurulur: tek (LiDAR/ZED oranının medyanı) ya da kutu (0–3, 3–5,
+  5–8, 8–12, 12–20 m kutularında medyan oran). Karar kuralı sonuçlardan önce yazıldı (`results/genelleme/olcek/plan.md`).
+- Uydurulan tek ölçek: 04 medyan 0.969 (%25–75 0.94–0.99, %5–95 0.88–1.04; beş zaman diliminde 0.965–0.975); 01 0.983–
+  0.990. Kutularda 0–3 m ≈ 1.01–1.02, 3 m'den ötesi 04'te 0.90–0.94, 01'de 0.93–0.99.
+- LU = 10 tekerlek girdisinde, düzeltmeli − düzeltmesiz ort. \|hata\| (düz / dönüş):
+
+| Mod | 04 | 01 |
+|---|---|---|
+| tek | −0.037 [−0.054, −0.023] / −0.105 [−0.135, −0.076] | −0.006 [−0.009, −0.003] / **+0.006 [+0.001, +0.011]** |
+| kutu | −0.098 [−0.122, −0.079] / −0.199 [−0.240, −0.160] | −0.018 [−0.024, −0.012] / −0.009 [−0.016, −0.002] |
+
+- Kurala göre kutu iki dizide de geçti (tek, 01 dönüşlerde kötüleştiği için geçmedi); hat koluna kutu girdi
+  (`pg_teker_olcek`). 04'te saklanan LiDAR'a göre sapma +%5.8 → +%2.9 (düz). 01'de medyan \|göreli\| kötüleşiyor (%5.10 →
+  %5.32), ortalama hata az iyileşiyor.
+
+### Odometri (5 geçerli koşu; `ODOM_SIFIRLA=1` bütün kollarda)
+
+- `ODOM_SIFIRLA` olmadan (kuru başlatma, g04_kuru) zed, pg ve pg_son 9–20 s'de izi kaybedip bir daha başlamadı (engebeli
+  zemin, 50–94 °/s jiroskop sıçramaları, sert gölgeler). Onaylı seçenek: iz kaybında 1 kare sonra son başarılı pozdan
+  yeniden başla.
+- 6 koşudan 1.'si geçersiz: kuru başlatmadan 27 s sonra başladı, Fast DDS paylaşımlı bellek kilidi
+  (`RTPS_TRANSPORT_SHM … open_and_lock_file failed`) ve kayıt 64 s'de veri almayı bıraktı. 2–6. koşularda bu hata yok.
+- Kare denetimi: eksik kareler yalnız zed ve pg_son'da, iz kaybı olan dakikalarda (eksik ≈ boş poz sayısı); iz kaybı
+  olmayan dakikalar 600, PG düğümleri ≥ 594 / dakika.
+- Koşular büyük ölçüde aynı sonucu veriyor (pg_teker 5 koşunun 3'ünde 4.327 m).
+
+| Kol | Yatay APE (m) | Yol oranı | Yön payı (m) | Sıfırlama | Kayıp süre / yol | RPE öteleme (%) | RPE yön (°/10 m) |
+|---|---|---|---|---|---|---|---|
+| zed | 5.88 [5.56, 6.12] | 0.993 | 5.33 | 36.4 | 10.6 s / 8.4 m | 2.93 | 2.14 |
+| pg (varsayılan) | 7.22 [7.16, 7.24] | 1.023 | 6.84 | 4 | 1.2 s / 0.7 m | 3.60 | 2.17 |
+| pg_son (LU = 1) | 5.78 [5.69, 5.90] | 0.995 | 4.69 | 31 | 9.2 s / 7.3 m | 3.54 | 2.08 |
+| pg_teker (LU = 10 tekerlek) | 4.56 [4.33, 5.39] | 1.020 | 4.28 | 4 | 1.2 s / 0.6 m | 3.04 | 2.04 |
+| pg_teker_olcek | 6.06 [5.54, 6.78] | 1.006 | 5.70 | 3 | 0.9 s / 0.4 m | 2.67 | 2.05 |
+
+- RPE: GPS yolunda 10 m'lik örtüşen bölümler (2 m çapalar), başındaki yön farkı giderilir; tabloda bütün kollarda
+  sıfırlamasız ortak 354 bölüm (`scripts/rpe_ozet.py`). Yön payı: yalnız yön hatalarıyla yatay APE (bölüm 5d).
+- Sıfırlama sayıları kollar arasında çok farklı; bu yüzden ana karşılaştırma RPE.
+
+Eşli farklar (n = 5; 5/5'te en küçük p 0.062, işaret ve kesin permütasyon):
+
+| Fark | Yatay APE | RPE öteleme | RPE yön | Yön payı |
+|---|---|---|---|---|
+| pg_teker − zed | −1.33 m (5/5) | +0.11 (0/5) | −0.10 (5/5) | −1.05 m (5/5) |
+| pg − zed | +1.34 m (0/5) | +0.66 (0/5) | +0.03 (0/5) | +1.51 m (0/5) |
+| pg_teker − pg_son | −1.22 m (5/5) | −0.50 (5/5) | −0.04 (5/5) | −0.41 m (4/5) |
+| pg_teker_olcek − pg_teker | +1.51 m (0/5) | −0.37 (5/5) | +0.01 (1/5) | +1.42 m (0/5) |
+
+Parantez: A'nın küçük olduğu koşu sayısı.
+
+Dönüş yönü ayrıştırması (bölüm 5d yöntemi; `results/genelleme/04_13D/yon_ayristir.txt`):
+
+| Kol | Sol U | Sağ U | s (%) | b (°/dönüş) | Σ küçük dönüş | Düz net (°/100 m) | Σ düz | Toplam |
+|---|---|---|---|---|---|---|---|---|
+| zed | −0.08° | +0.09° | +0.37 | +0.74 | +15.7° | +1.3 | +7.2° | +23.0° |
+| pg | +0.57° | −0.56° | +0.59 | +0.17 | +2.4° | −9.2 | −52.0° | −50.0° |
+| pg_son | −0.11° | +0.38° | +0.18 | +0.59 | +10.7° | −0.0 | −0.2° | +12.8° |
+| pg_teker | +1.20° | +0.15° | +0.50 | +0.60 | +2.5° | −6.1 | −34.5° | −22.4° |
+| pg_teker_olcek | +1.32° | −0.28° | +0.81 | +0.40 | −0.5° | −6.7 | −37.6° | −31.1° |
+
+Bulgular:
+- **Anahtar soru.** pg_teker'in ZED'e üstünlüğü yatay APE'de 04'te de var (−1.33 m, 5/5; çoğu yön payından, −1.05 m).
+  Ama ZED 36, pg_teker 4 kez sıfırlanıyor; ortak sıfırlamasız bölümlerde pg_teker ötelemede ZED'den iyi değil (+0.11 puan,
+  0/5), yönde az iyi (−0.10 °/10 m, 5/5).
+- **01'deki sol dönüş fazlası 04'te yok.** zed ve pg_son'un U dönüşü hatası iki yönde de ≈ 0. 01'de bu fazla tarlanın tek
+  ucundaydı; 04'te yön ile uç ayrışınca görünmüyor. zed'in b'si (+0.74) çoğunlukla küçük dönüşlerden (Σ +15.7°).
+- **Düzlerde saat yönünde kayma, yalnız LU = 10 kollarında:** pg −9.2, pg_teker −6.1, pg_teker_olcek −6.7 °/100 m; LU = 1
+  (pg_son) −0.0, zed +1.3. 01'de düz net kayma bütün kollarda < 1 °/100 m. Neden sınanmadı (aday: engebeli zeminde
+  tekerlek odometrisiyle LU birikimi, H2a).
+- **Varsayılan PG 04'te ZED'den kötü** (+1.34 m, 0/5); 01'deki üstünlüğü (sağ–sol hataların götürüşmesi) bu rotada yok,
+  büyük payı düz kaymasından (Σ düz −52°).
+- **ZED ölçek düzeltmesi:** yol oranını (1.020 → 1.006) ve RPE ötelemesini (−0.37 puan, 5/5) iyileştiriyor; yatay APE'yi
+  kötüleştiriyor (+1.51 m, 0/5), çünkü yön birikimi artıyor (s +0.50 → +0.81 %, Σ düz −34.5 → −37.6°).
+- Sınırlılık: 5 koşu, aynı kayıt yeniden oynatılıyor; ölçülen fark koşu oynamasından çok kayıt içi.
+
 ## 6. ICP kolları
 
 | Karşılaştırma (aynı koşu içinde, yatay APE) | n | ortalama fark | daha iyi | işaret p |
@@ -478,7 +581,7 @@ Sınırlılık: PG dolgusu ICP'yi kötüleştiriyor (pg_derinlik − lidar +3.94
   (aday Microstrain GX5) ve sonra dönüş yönü testinin yinelenmesi.
 - **LU birikimi (H2a):**
   - EKF aktarımı çevrimdışı ve hatta (6 koşu) denendi (bölüm 5e). Odometri kazancı LU = 10'dan; EKF ek kazanç vermedi.
-  - pg_teker yalnız 3 koşuda; 04_13D'de yineleme açık.
+  - pg_teker 01'de 3, 04'te 5 koşuda. 04'te LU = 10 kollarında düz kayması (bölüm 5f): nedeni açık.
 - **F2M + yerçekimi (H7):** `ODOM_F2M_YERCEKIMI` hazır, beklemede (yatay APE dikey kaymayı zaten dışarıda bırakıyor).
 - **LU kör dilimi odometride:** `LU_MAX_NOKTA=32000` hazır, hatla koşulmadı (derinlikte etkisi: atılan dilimde %6.1 → %5.3).
 - Koşudan koşuya oynamanın kaynağı (T7) ve dış kalibrasyonun veriyle denetimi (H6).
@@ -490,7 +593,7 @@ Sınırlılık: PG dolgusu ICP'yi kötüleştiriyor (pg_derinlik − lidar +3.94
 - **Dönüş sapması (H10):**
   - pg_son ve zed sol U dönüşlerinde ~+1° fazla dönüyor.
   - Bu dizide dönüş yönü tarla ucuyla örtüşük; jiroskop sapması değil.
-  - Yön ile ucun ayrıştığı dizilerde (04_13D, 07_14B) sınanacak.
+  - 04_13D'de (yön ile uç ayrışık) sol U fazlası görülmedi (bölüm 5f); 07_14B açık.
 - **Genelleme (tek dizi):**
   - Öteki 6 Jackal dizisinde aynı 8 konu var.
-  - Plan `results/genelleme/plan.md`: 04_13D ve 07_14B; onay bekliyor.
+  - 04_13D yapıldı (bölüm 5f; 1 koşu kayıt hatasıyla geçersiz, 5 koşu). 07_14B indirildi, çevrilmedi.
