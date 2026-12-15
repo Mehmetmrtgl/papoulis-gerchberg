@@ -27,6 +27,7 @@ setup(
             'lu = sfitc.lu:main',
             'pg = sfitc.pg:main',
             'pg_bulut = sfitc.pg_bulut:main',
+            'lidar_halka = sfitc.lidar_halka:main',
         ],
     },
 )
