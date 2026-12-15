@@ -38,6 +38,7 @@
 #   ZED_IMU_GOVDE true: ZED IMU'su gövde kuralında (z yukarı); false: optik çerçeveyle aynı, tezdeki (false)
 #   LU_LIDAR_OFFSET true: LU LiDAR'ın base_link'e göre konumunu (0.04 0 0.3787 m) hesaba katar (false)
 #   ICP_ODOM      true: yalnız derinlikten ICP odometrisi de (pg_derinlik ve lidar kolları) (false)
+#   ODOM_SIFIRLA  N > 0: görsel kollarda Odom/ResetCountdown=N (iz kaybında son pozdan yeniden başla) (boş)
 #   ODOM_3DOF     true: bütün odometri kollarında Reg/Force3DoF (z, roll, pitch 0)          (false)
 #   ODOM_F2M_YERCEKIMI true: görsel kollar F2F yerine F2M + yerel BA + IMU yerçekimi bağı;
 #                 ZED_IMU_GOVDE=true ister, yoksa hat başlamaz                         (false)
@@ -53,7 +54,7 @@ KOK="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$KOK/docker"
 
 DEGISKENLER=(RUN_NAME LU_HISTORY LU_MAX_NOKTA PG_ITER PG_FILTER PG_NCUTOFF PG_CROP_TOP PG_CROP_BOTTOM PG_CROP_LEFT
-             PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL PG_EXTRINSIC PG_NEAREST PG_LPF_PAD PG_AUTO_CROP PG_FILL_BETWEEN PG_FILL_TAU PG_VISIBILITY PG_VISIBILITY_TAU PG_BOSLUK_GECERSIZ PG_BOSLUK_R PG_LPF_MASKELI PG_ZED_AGIRLIK PG_REHBER PG_REHBER_R PG_REHBER_EPS ICP_DENEY GORSEL_DENEY ODOM_BILGI ZED_IMU_GOVDE LU_LIDAR_OFFSET ICP_ODOM ODOM_3DOF ODOM_F2M_YERCEKIMI BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
+             PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL PG_EXTRINSIC PG_NEAREST PG_LPF_PAD PG_AUTO_CROP PG_FILL_BETWEEN PG_FILL_TAU PG_VISIBILITY PG_VISIBILITY_TAU PG_BOSLUK_GECERSIZ PG_BOSLUK_R PG_LPF_MASKELI PG_ZED_AGIRLIK PG_REHBER PG_REHBER_R PG_REHBER_EPS ICP_DENEY GORSEL_DENEY ODOM_BILGI ZED_IMU_GOVDE LU_LIDAR_OFFSET ICP_ODOM ODOM_3DOF ODOM_F2M_YERCEKIMI ODOM_SIFIRLA BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
 
 docker compose up -d
 # Değişen dosyalar için hızlı (artımlı) derleme.

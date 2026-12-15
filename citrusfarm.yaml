@@ -57,6 +57,7 @@ environment:
   LU_LIDAR_OFFSET: "false" # true: LU, LiDAR'ın base_link'e göre konumunu (0.04 0 0.3787 m, citrusfarm_tf) hesaba katar
   ICP_ODOM: "false"        # true: yalnız derinlikten ICP odometrisi de hesapla (pg_derinlik ve lidar kolları)
   # RTAB-Map odometri seçenekleri (scripts/odom_secenekleri.sh). Kapalıyken odometri tezdeki gibi.
+  ODOM_SIFIRLA: ""         # N > 0: görsel kollarda Odom/ResetCountdown=N (iz kaybında son pozdan yeniden başla); boş: verilmez
   ODOM_3DOF: "false"       # true: bütün kollarda Reg/Force3DoF (z, roll, pitch 0); config/citrusfarm_odom_3dof.yaml
   ODOM_F2M_YERCEKIMI: "false" # true: görsel kollar F2M + yerel BA + IMU yerçekimi bağı (citrusfarm_odom_f2m_yercekimi.yaml);
                            # ZED_IMU_GOVDE=true ister

@@ -144,6 +144,7 @@ RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh  # yalnız ilk 200 
 | `ZED_IMU_GOVDE` | `true`: ZED IMU'su gövde kuralında (z yukarı) yerleşir; `false`: tezdeki gibi kameranın optik çerçevesiyle aynı; bilinen sorun 13 | `false` |
 | `LU_LIDAR_OFFSET` | `true`: LU, LiDAR'ın `base_link`'e göre konumunu (0.04, 0, 0.3787 m) hesaba katar; aşağıda | `false` |
 | `ICP_ODOM` | `true`: yalnız derinlikten ICP odometrisi yapan iki kol daha koşar (`pg_derinlik`, `lidar`; aşağıda) | `false` |
+| `ODOM_SIFIRLA` | `N > 0`: görsel kollarda `Odom/ResetCountdown=N`; N ardışık karede odometri hesaplanamazsa son başarılı pozdan yeniden başlar (kayıp sırasındaki yol APE'ye hata olarak girer). Boşken verilmez (RTAB-Map varsayılanı 0: iz kaybolursa bir daha başlamaz) | boş |
 | `ODOM_3DOF` | `true`: bütün odometri kollarında `Reg/Force3DoF`; odometri düzlemde kalır (z, roll, pitch 0); bilinen sorun 15. Görsel kollar bununla ilk ~9 s'de izini kaybediyor (2/2 koşu) | `false` |
 | `ODOM_F2M_YERCEKIMI` | `true`: görsel kollar (zed, pg) F2F yerine F2M; yerel BA'ya her karede IMU'dan yerçekimi bağı; `ZED_IMU_GOVDE=true` ister; bilinen sorun 15 | `false` |
 | `BAG_RATE` | oynatma hızı | 0.5 |
