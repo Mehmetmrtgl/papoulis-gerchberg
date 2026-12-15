@@ -403,28 +403,39 @@ Bulgular:
 - **Yorum:** EKF, birikimi tekerlekle yapılandan açıkça iyi kılıyor ve tipik noktada LU = 1'i geçiyor. Kuyrukta sonuç
   sahneye bağlı.
 
-Hat koşuları (2026-12-14, 3 tam koşu; `GORSEL_DENEY="pg_son pg_ekf"`, öteki her şey Aşama 2 ayarı; `results/lu_ekf/kos.sh`,
-özet `scripts/lu_ekf/hat_ozet.py` → `results/lu_ekf/hat_ozet.txt`):
-- `pg_ekf` kolu: `pg_son`'un PG ayarı, LU = 10, taramalar canlı EKF ile taşınır (`config/citrusfarm_ekf_lu.yaml`,
-  çevrimdışı denemenin k = 10 ayarı, ek olarak `smooth_lagged_data`).
-- Kuru başlatma ve koşular: kare düşmesi yok (lu_ekf_2'de zed'in ilk dakikası 598 kare, eşik 599). EKF ~50 Hz yayınladı.
+Hat koşuları (6 tam koşu, öteki her şey Aşama 2 ayarı; `results/lu_ekf/kos.sh`, özet `scripts/lu_ekf/hat_ozet.py` →
+`results/lu_ekf/hat_ozet6.txt`):
+- lu_ekf_1–3 (2026-12-14): `GORSEL_DENEY="pg_son pg_ekf"`. lu_ekf_4–6 (2026-12-15): `"pg_son pg_ekf pg_teker"`.
+- `pg_ekf`: `pg_son`'un PG ayarı, LU = 10, taramalar canlı EKF ile taşınır (`config/citrusfarm_ekf_lu.yaml`, çevrimdışı
+  denemenin k = 10 ayarı, ek olarak `smooth_lagged_data`).
+- `pg_teker`: `pg_ekf`'nin eşi, taramalar tekerlekle taşınır. LU = 10'un etkisini EKF'ninkinden ayırır.
+- Kare düşmesi yok (zed'de üç dakikada 598 kare, eşik 599). EKF ~50 Hz yayınladı.
 
-| Kol | Yatay APE ort. [en az, en çok] (m) | Yol oranı | Yön payı (m) |
-|---|---|---|---|
-| zed | 4.54 [3.85, 4.98] | 1.012 | 4.87 |
-| pg (ana hat: varsayılan PG, LU = 10 tekerlek) | 3.81 [3.68, 3.93] | 1.037 | 2.41 |
-| pg_son (son PG, LU = 1) | 5.29 [4.87, 5.65] | 1.019 | 5.39 |
-| pg_ekf (son PG, LU = 10 EKF) | 3.65 [3.38, 3.85] | 1.022 | 3.90 |
-| EKF'nin kendi yörüngesi | 9.95 [9.90, 9.98] | 1.026 | 8.39 |
+| Kol | Yatay APE ort. [en az, en çok] (m) | Yol oranı | Yön payı (m) | n |
+|---|---|---|---|---|
+| zed | 4.60 [3.85, 5.00] | 1.012 | 4.94 | 6 |
+| pg (ana hat: varsayılan PG, LU = 10 tekerlek) | 3.81 [3.53, 4.31] | 1.037 | 2.44 | 6 |
+| pg_son (son PG, LU = 1) | 5.51 [4.85, 6.65] | 1.019 | 5.58 | 6 |
+| pg_ekf (son PG, LU = 10 EKF) | 4.03 [3.38, 4.99] | 1.022 | 4.29 | 6 |
+| pg_teker (son PG, LU = 10 tekerlek) | 3.67 [3.29, 4.03] | 1.025 | 3.54 | 3 |
+| EKF'nin kendi yörüngesi | 9.94 [9.85, 10.04] | 1.026 | 8.39 | 6 |
 
-- **pg_ekf − pg_son:** −1.48, −1.49, −1.94 m (3/3; n = 3 ile en küçük p = 0.25). Aşama 2'nin 6 koşusuyla birlikte pg_son'un
-  9 koşusu 4.87–5.91 m; pg_ekf'nin 3 koşusu hepsinin altında.
-- **pg_ekf − zed:** +0.00, −1.61, −1.08 m (2/3). Yön payında 3/3 küçük.
-- **pg_ekf − pg:** +0.17, −0.44, −0.22 m: 1 m'nin altında, yorumlanmıyor. Yol oranı pg_ekf'de daha iyi (1.022 / 1.037), yön
-  payı pg'de daha iyi (2.41 / 3.90).
-- **Sınır:** pg_ekf ile pg_son hem aktarımda hem LU sayısında farklı. Kazancın ne kadarının EKF'den, ne kadarının LU = 10'un
-  kendisinden geldiği bu koşularla ayrılamıyor; bunun için son PG ayarıyla LU = 10 tekerlek kolu gerekir (koşulmadı).
-  Ana hattın pg kolu da LU = 10 ile pg_son'dan iyi; bu, birikimin odometriye kendi başına yarayabildiğini gösteriyor.
+Eşli farklar, yatay APE (koşu başına; işaret / permütasyon p):
+
+| Fark | Koşular | Ort. | A küçük | p |
+|---|---|---|---|---|
+| pg_ekf − zed | +0.00, −1.61, −1.08, −0.01, +0.76, −1.49 | −0.57 | 4/6 | 0.69 / 0.19 |
+| pg_ekf − pg_son | −1.48, −1.49, −1.94, +0.14, −0.89, −3.22 | −1.48 | 5/6 | 0.22 / 0.06 |
+| pg_ekf − pg_teker | +1.31, +0.77, +0.14 | +0.74 | 0/3 | 0.25 / 0.25 |
+| pg_teker − pg_son | −1.17, −1.66, −3.36 | −2.06 | 3/3 | 0.25 / 0.25 |
+
+- **Ayrıştırma:** LU = 1'e göre kazancın tamamı LU = 10'un kendisinden geliyor. Eşli 3 koşuda pg_teker − pg_son −2.06 m.
+  EKF aktarımı üstüne kazanç eklemiyor: pg_ekf − pg_teker +0.74 m, 0/3; 1 m'nin altında ve n = 3, işareti yorumlanmıyor.
+- pg_ekf'nin ilk 3 koşudaki üstünlüğü (3.65 m) sonraki 3 koşuda tekrarlanmadı (4.99, 4.79, 3.43).
+- **Yol oranı:** EKF tekerleğe göre biraz düzeltiyor (−0.003, 3/3). Hiçbiri zed'e yetişmiyor.
+- **Yön payı:** pg ana hat en iyi (6/6 pg_ekf'den küçük, p = 0.031). pg_teker pg_ekf'den küçük (3/3).
+- **Çevrimdışı sonuçla ilişki:** EKF derinlikte görünür LiDAR yakınındaki sapmayı kaldırdı ve medyanı düşürdü, ama bu
+  odometride tekerlekle taşımaya göre APE kazancına dönüşmedi.
 
 ## 6. ICP kolları
 
@@ -448,7 +459,7 @@ Sınırlılık: PG dolgusu ICP'yi kötüleştiriyor (pg_derinlik − lidar +3.94
 | # | Hipotez | Son durum |
 |---|---|---|
 | H1 | ZED'in ölçmediği kenar piksellerindeki bilgisiz derinlik öznitelik derinliğini ve yol uzunluğunu saptırıyor | derinlikte **destekleniyor** (240 kare, H8); odometride **belirsiz** (sızıntıyı kesmek pg'nin yolunu 2/2 koşuda 0.006–0.008 kısaltıyor, eşik 0.010) |
-| H2a | LU'nun tekerlek odometrisiyle biriktirmesi PG'ye hata taşıyor | **destekleniyor** (H8: LU = 10'da görünür LiDAR'ın yakınında PG +%3.7, doğrusal +%4.3, ZED −%0.6; doğrusal ara değer %3.6 → %5.7). EKF aktarımı sapmayı kaldırıyor (+%1.3 → +%0.4) ve medyanı düşürüyor; ortalama hatada sınamada LU = 1'den iyi, geliştirmede kötü (bölüm 5e) |
+| H2a | LU'nun tekerlek odometrisiyle biriktirmesi PG'ye hata taşıyor | **destekleniyor** (H8: LU = 10'da görünür LiDAR'ın yakınında PG +%3.7, doğrusal +%4.3, ZED −%0.6; doğrusal ara değer %3.6 → %5.7). EKF aktarımı sapmayı kaldırıyor (+%1.3 → +%0.4) ve medyanı düşürüyor; ortalama hatada sınamada LU = 1'den iyi, geliştirmede kötü. Hatta (6 koşu) odometri kazancı LU = 10'dan; EKF tekerleğe göre kazanç eklemiyor (bölüm 5e) |
 | H2b | Kamera–LiDAR zaman farkı | desteklenmedi |
 | H2c | Derinlik süreksizliklerinde hayalet yüzeyler | açık |
 | H3 | Yumuşak yüzeyler ICP'yi kısaltıyor | açık |
@@ -466,8 +477,8 @@ Sınırlılık: PG dolgusu ICP'yi kötüleştiriyor (pg_derinlik − lidar +3.94
 - **Deskew (H4, T5):** ICP'nin hatası dönüşlerde; taramalarda nokta zamanı yok. IMU'yla tarama içi dönme düzeltmesi
   (aday Microstrain GX5) ve sonra dönüş yönü testinin yinelenmesi.
 - **LU birikimi (H2a):**
-  - EKF aktarımı çevrimdışı ve hatta (3 koşu) denendi (bölüm 5e).
-  - Açık: kazancı EKF ile LU = 10 arasında ayırmak (son PG ayarıyla LU = 10 tekerlek kolu); 04_13D'de yineleme.
+  - EKF aktarımı çevrimdışı ve hatta (6 koşu) denendi (bölüm 5e). Odometri kazancı LU = 10'dan; EKF ek kazanç vermedi.
+  - pg_teker yalnız 3 koşuda; 04_13D'de yineleme açık.
 - **F2M + yerçekimi (H7):** `ODOM_F2M_YERCEKIMI` hazır, beklemede (yatay APE dikey kaymayı zaten dışarıda bırakıyor).
 - **LU kör dilimi odometride:** `LU_MAX_NOKTA=32000` hazır, hatla koşulmadı (derinlikte etkisi: atılan dilimde %6.1 → %5.3).
 - Koşudan koşuya oynamanın kaynağı (T7) ve dış kalibrasyonun veriyle denetimi (H6).
