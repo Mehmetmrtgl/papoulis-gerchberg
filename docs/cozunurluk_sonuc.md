@@ -1,0 +1,228 @@
+# Çözünürlük deneyi: sonuçlar (danışman planı, results/plan_cozunurluk.md)
+
+Başladı 2026-12-15 22:51. Bu dosya her bloktan sonra güncellenir; kopyası `docs/cozunurluk_sonuc.md` (commit'li).
+
+Onaylanan değişiklikler (kullanıcı, 2026-12-15):
+- Her halka sayısı için üç PG kolu: 1 tarama (`pg_son` ayarı), 10 tarama tekerlekle taşıma (`pg_teker`), ideal (şimdiki + 4
+  önceki tarama, referans pozla).
+- 04'te `pg_ekf` yok.
+- Sıra: kod + çevrimdışı hazırlık → 04 görsel → 01 görsel → ICP ve kamerasız tabanlar.
+
+Benim eklediğim bir kol: `pg_ideal_teker`. Aynı ideal_lidar düğümü, aynı 5 tarama ve deskew; yalnız pozlar tekerlek
+odometrisinden. `pg_ideal` ile `pg_teker` arasında hem poz kaynağı hem tarama sayısı (5 ↔ 10) değişiyor; poz kalitesini tek
+başına `pg_ideal_teker` ↔ `pg_ideal` ayırıyor.
+
+## 1. Hazırlık (çevrimdışı, koşu yok)
+
+### 1a. Ham kayıtlardan yeni konular
+
+`scripts/ref_poz/cikar_ros1.py` (host, rosbags), `/dataset/mehmet/citrus_farm/<dizi>/base_*.bag` + `odom_*.bag`:
+
+| Dizi | GX5 IMU (`/microstrain/imu/data`) | Piksi fix | Piksi alıcı durumu | Tekerlek |
+|---|---|---|---|---|
+| 04 | 153 903 (~200 Hz) | 7 694, hepsi durum 2 | 10 005, hepsi `FIXED_RTK` | 38 453 |
+| 01 | 257 428 | 12 869, hepsi durum 2 | 16 734, hepsi `FIXED_RTK` | 64 330 |
+
+İki dizide de RTK çözümü baştan sona sabit (fixed); hiçbir GPS örneğinin ağırlığını düşürmek gerekmedi.
+
+### 1b. Referans poz yumuşatıcısı (C seçeneği)
+
+`scripts/ref_poz/yumusat.py`. GPS-RTK konumu + GX5 jiroskobu ve ivmeölçeri + tekerlek ileri hızı; ileri–geri (RTS).
+- GX5 → base_link dönmesi TF zincirinden (velodyne → flir_blackfly → microstrain_link).
+- Yönelim: sapması dururken ölçülmüş jiroskobun integrali. Üstüne yavaş bir düzeltme: yuvarlanma ve yunuslama ivmeölçerden,
+  doğrultu GPS izinin gidişinden (Gauss, σ = 20 s).
+- Konum: anten konumu − R·kol, tekerlek hızı girdi, eksen başına Kalman + RTS, 100 Hz.
+- Gecikmeler (hepsi ZED jiroskobunun zaman çizgisine göre):
+  - GX5 – ZED jiroskobu çapraz ilintisinden;
+  - tekerlek – jiroskop yön hızından;
+  - GPS: GPS artığını en küçük yapan değer, 0.03–0.15 s ızgarasında. Hız ilintisi 04'te 0.033 s, 01'de 0.062 s verdi;
+    artık 04'te 0.08 s'de, 01'de 0.06 s'de en küçük.
+
+Denetim (`results/ref_poz/<dizi>/rapor.json`):
+
+| Ölçü | 04 | 01 |
+|---|---|---|
+| GX5 yerçekimi, dururken gövde z'sinden açı | 2.4° | 0.8° |
+| GX5 ↔ ZED jiroskobu ilinti / eksen farkı | 0.998 / 0.53° | 0.976 / 0.34° |
+| GX5 gecikmesi (ZED'e göre) | +9 ms | |
+| Tekerlek gecikmesi (jiroskoba göre) | 115 ms | 95 ms |
+| Tekerlek ölçeği (düz kesim, GPS / tekerlek) | 0.889 | 0.892 |
+| GPS artığı (anten), yatay ortanca / p95 / en çok | 0.70 / 2.1 / 6.2 cm | 0.75 / 2.3 / 7.2 cm |
+| GPS artığı, düşey ortanca / p95 | 0.47 / 1.8 cm | 0.34 / 1.2 cm |
+| Doğrultu − GPS gidişi (düz, ≥ 0.3 m/s), ortanca / p95 mutlak | 0.47° / 1.9° | 0.41° / 1.6° |
+| Yavaş düzeltmenin 0.4 s'deki değişimi, en çok | 0.031° | 0.061° |
+| 0.4 s göreli öteleme − GPS, ortanca / p95 | 1.5 / 5.7 cm | 1.6 / 6.2 cm |
+
+Doğrultu − GPS gidişi farkı çoğunlukla GPS gidişinin gürültüsü: 1 s tabanda 1 cm konum gürültüsü ~0.8° eder.
+
+### 1c. Yönelim seçeneklerinin karşılaştırması
+
+0.4 s'lik göreli doğrultu, bağımsız ZED jiroskobunun integraline göre (ZED IMU'su yumuşatıcıya girmiyor):
+
+| Seçenek | 04 ortanca / p95 | 04 dönüşte ortanca | 01 ortanca / p95 | 01 dönüşte ortanca |
+|---|---|---|---|---|
+| C: GPS + GX5 + tekerlek yumuşatıcısı | **0.04° / 0.23°** | **0.08°** | **0.08° / 0.47°** | **0.15°** |
+| A: doğrultu GPS izinden (1 s taban) | 0.72° / 3.15° | 1.50° | 0.68° / 3.09° | 1.45° |
+| tekerlek odometrisi | 0.28° / 1.21° | 0.41° | 0.31° / 1.12° | 0.44° |
+
+İdeal bulutun tutarlılığı (`scripts/ref_poz/ideal_denetim.py`, 04, üç 15 s'lik pencere, 73 an). k − 4. tarama şimdiki taramaya
+taşınıyor; taşınan noktaların (2–25 m) şimdiki taramaya en yakın komşu uzaklığının ortancası ölçülüyor. Değerler örnekleme
+aralığını da içeriyor; yalnız satırlar arası fark anlamlı. LiDAR gerçek değer değil; bu bir tutarlılık denetimi.
+
+| Poz kaynağı | Hepsi | Dönüşte (≥ 5° / 0.4 s, 6 an) | Düzde | k − 1 |
+|---|---|---|---|---|
+| C + deskew (I16'nın kullandığı) | **9.19 cm** | **11.03** | **9.14** | **7.78** |
+| A + deskew | 9.81 | 16.47 | 9.68 | 8.14 |
+| tekerlek + deskew | 10.60 | 12.35 | 10.49 | 8.10 |
+| tekerlek, deskew yok (LU'nun yaptığı) | 10.66 | 13.23 | 10.66 | 7.96 |
+| C, deskew yok | 10.14 | 12.53 | 9.99 | 8.63 |
+| C + deskew, damga taramanın başı sayılırsa | 11.00 | 14.04 | 10.85 | 9.80 |
+
+Sonuç: **C seçildi.** Göreli dönmede A'dan ~15–20 kat, tekerlekten ~5–7 kat daha tutarlı; bulut tutarlılığında da en iyisi.
+- Tarama damgası taramanın sonu sayıldı (`damga_kurali=son`). Veri bunu destekliyor: başı sayılınca tutarlılık 9.2 → 11.0 cm
+  kötüleşiyor.
+- Taramalarda nokta zamanı yok. Zaman azimuttan üretildi: VLP-16 saat yönünde dönüyor; tarama ~358° süpürüyor, başlangıç
+  açısı taramadan taramaya kayıyor. Nokta sırası ile açı ilintisi 0.9996–0.9999.
+
+### 1d. Kod (hepsi varsayılan kapalı; ayrı commit'ler, `hipotez-testleri`)
+
+- 1bbb458 `lu.launch.py`: `pc_topic` argümanı.
+- 7a315d3 `lidar_halka` düğümü: R8 = halkalar 0, 2, …, 14; R4 = 0, 4, 8, 12.
+- e8f068b `scripts/ref_poz/`: çıkarım, yumuşatıcı, ideal bulut denetimi.
+- d88afb0 `ideal_lidar` düğümü (n tarama, TUM pozlarıyla, azimuttan zaman, deskew) ve `odom_tf` (tekerlek → TF).
+- c85eb97 ideal_lidar, lidar_halka: BLAS tek iş parçacığı.
+- 7f93775 hat dosyası ve betikler: yeni `GORSEL_DENEY` kolları, `IDEAL_TUM`, `IDEAL_TEKER_TUM`, `ICP_HALKA`, `KAMERASIZ`,
+  `OYNAT_KONULAR`, `KUCUK_SHM_PROFIL`, `ANA_PG`; değerlendirme listeleri; `scripts/cozunurluk_ozet.py`.
+- 22f6a79 ideal_lidar, lidar_halka: bulut verisi `array.array` ile (rclpy'de `bytes` ataması 1.6 MB'ta 80 ms).
+
+## 2. Kuru başlatmalar (04) ve oturum kararı
+
+Birleşik oturum (planın kısaltması): zed, pg + 15 deney kolu (10 PG kolu, 5 seyrek kol); 17 görsel odometri, 11 PG düğümü.
+- 1. deneme: maskesiz seyrek kollar açılmadı. `Vis/DepthAsMask` RTAB-Map'te metin parametresi; bool verilince düğüm çöktü.
+  Düzeltildi.
+- 2. deneme: container'ın 8 GB `/dev/shm`'i doldu ("Problem creating RTPSParticipant"). Önceki koşulardan kalmış bayat Fast DDS
+  bölütleri yer tutuyordu (7.9 GB). `fastdds shm clean` ile temizlendi; artık her koşudan önce temizleniyor. Ek pay için
+  deney kollarının odometri süreçleri küçük bölütlü bir profille koşuyor (`KUCUK_SHM_PROFIL`, varsayılan kapalı).
+- 3. deneme (`cz04_kuru`): yük ortalaması 32 çekirdekte ~130. Ana neden ideal_lidar düğümleri: numpy'nin çok iş parçacıklı
+  BLAS'ı her birinde 3–5 çekirdek yiyordu. Tek iş parçacığına indirildi (çevrimdışı ölçüm: tarama başına 11 ms).
+- 4. deneme (`cz04_kuru2`): yük ortalaması hâlâ 63–75, GPU %83–95, PG düğümlerinin füzyon süresi ortanca 70–84 ms (g04
+  serisinde 29–41 ms). PG düğümleri 16 halkalı ideal bulutlar dışında dakikada ~600 kare yetiştirdi, ama görsel odometri
+  kollarının çoğu dakikada 30–300 kare işleyebildi (zed 587–592). **Birleşik oturum kare düşürüyor; kısaltma kullanılamaz.**
+
+Karar: görsel kollar iki oturumda; ana hattın varsayılan PG kolu (`pg`, deneyin parçası değil) kapalı (`ANA_PG=false`,
+varsayılan kapalı yeni seçenek). Her oturumda zed başvuru olarak var.
+- Oturum A (16 halka ve ideal): `pg_son`, `pg_teker`, `pg_ideal`, `pg_ideal_teker`, `seyrek1` (maskeli), `seyrek1_maskesiz`,
+  `seyrek_ideal_maskesiz`. 8 odometri, 4 PG düğümü.
+- Oturum B (8 ve 4 halka): `pg_son_r8`, `pg_teker_r8`, `pg_ideal_r8`, `pg_son_r4`, `pg_teker_r4`, `pg_ideal_r4`,
+  `seyrek1_r8_maskesiz`, `seyrek1_r4_maskesiz`. 9 odometri, 6 PG düğümü.
+- A ile B'deki kollar eşsiz. R8 ↔ R16 gibi oturumlar arası karşılaştırmalar, her kolun aynı koşudaki zed'e göre farkıyla
+  yapılır (koşudan koşuya ortak oynamayı kısmen giderir).
+- Koşular A ve B sırayla (A_1, B_1, A_2, …): kesilirse iki oturum da eşit sayıda koşuya sahip olur.
+
+İlk tam koşuda (`cz04_A_1`) 16 halkalı ideal kollar yine kare düşürdü (dakikada 464–590, zed 583–597), ama yük
+düşüktü (ortalama ~20, GPU %20–30). Neden: ideal_lidar düğümü çıktı bulutunu `bytes` olarak atıyordu; rclpy bu atamada
+türü bayt bayt Python'da denetliyor. 135 bin noktalık (1.6 MB) bulutta bu 80 ms tutuyor (ölçüldü; `array.array` ile
+0.6 ms), yani düğüm 10 Hz'i ancak yetiştiriyordu. Düzeltildi (commit 22f6a79, çıktı aynı). `cz04_A_1` kenara alındı
+(`results/cozunurluk/eski/cz04_A_1_bytes`) ve 04 serisinin sonunda yeniden koşulacak. 8 ve 4 halkalı oturum B
+(`cz04_B_1`) temiz geçti: PG kolları zed'in en çok birkaç kare gerisinde.
+
+Sonraki koşularda (A_2 – A_6, B_2 – B_6) PG kolları her dakikada zed'in en çok ~6–15 kare gerisinde (≤ %2.5), PG
+düğümleri her karede çıktı verdi. İki istisna:
+- `cz04_B_5`: `pg_ideal_r8` ilk 8 dakikada dakikada 292–543 kare aldı (toplam %22 eksik). PG i8 düğümü bütün kareleri
+  yayımladı, VO'nun kare başına süresi olağan (ortanca 29 ms); kareler düğümler arası aktarımda kayboldu (o sırada yük
+  ortalaması 30–37, öteki koşularda ~20). Koşu kenara alındı (`eski/cz04_B_5_aktarim`), serinin sonunda yeniden koşuluyor.
+- `cz04_A_5`: başvuru kolu zed ilk 6 dakikada dakikada 572–585 kare işledi (toplam %1.4 eksik); PG kolları tam. zed'in
+  APE'si (9.10 m) öteki koşuların aralığında (9.3–10.1 m). Koşu tutuldu.
+
+Seyrek kollar her iki oturumda da dakikada ~390–430 kare işliyor. Bu yükten bağımsız, kolun kendi özelliği: seyrek
+derinlikle VO'nun kare başına süresi p90 ~135–180 ms (PG kollarında ~37 ms). RTAB-Map meşgulken gelen kareyi atlayıp en
+yenisine geçiyor. Seyrek kolların sonucu bu yüzden "gerçek zamanda koşturulan seyrek derinlik" olarak okunmalı.
+
+Süre: iki oturum, 6'şar koşu, hız 1.0 → 04 ~2.8 sa, 01 ~4.6 sa. Bu, 8 saati aşıyor. Kullanıcının kuralına göre önce taban
+bloklarının koşu sayısı kesilir (ICP ve kamerasız: dizi başına 1 koşu); PG kollarının koşu sayısı kesilmez. Toplamda ~1 saat
+taşma bekleniyor.
+
+## 3. 04_13D görsel blok (12 koşu, hız 1.0, 2026-12-15 23:29 – 12-16 02:46)
+
+Koşular: oturum A `cz04_A_1` – `cz04_A_6`, oturum B `cz04_B_1` – `cz04_B_6` (A_1 ve B_5 yeniden koşuldu, bkz. 2). Her
+kolda 6 geçerli koşu; kare oranı (kolun poz sayısı / aynı koşudaki zed) PG kollarında 0.967–1.010. Tam tablo ve bütün
+eşli karşılaştırmalar: `docs/cozunurluk_ozet04.md` (`scripts/cozunurluk_ozet.py`). Karar kuralı koşudan önce yazıldı:
+6 koşunun hepsinde aynı işaret ve APE'de ortalama fark ≥ 0.5 m, RPE'de göreli fark ≥ %10.
+
+### 3a. Kol başına (ortalama [en az – en çok], 6 koşu; zed 12 koşu)
+
+| Kol | Girdi | Yatay APE (m) | Yol oranı | İz kaybı (bölüm / s) | RPE öteleme (%) | RPE yön (°/10 m) |
+|---|---|---|---|---|---|---|
+| `zed` | ZED derinliği | 6.12 [5.71–6.35] | 0.994 | 35 / 10.7 | 2.92 | 2.15 |
+| `pg_son` | PG, R16, 1 tarama | 6.00 [5.67–6.64] | 0.992 | 32 / 9.4 | 3.67 | 2.09 |
+| `pg_son_r8` | PG, R8, 1 tarama | 5.75 [5.22–6.29] | 1.001 | 36 / 10.8 | 3.12 | 2.22 |
+| `pg_son_r4` | PG, R4, 1 tarama | 7.00 [6.45–7.59] | 1.002 | 34 / 10.3 | 3.07 | 2.20 |
+| `pg_teker` | PG, R16, 10 tarama, tekerlek | 4.33 [4.16–4.46] | 1.020 | 4 / 1.2 | 2.94 | 1.98 |
+| `pg_teker_r8` | PG, R8, 10 tarama, tekerlek | 4.57 [4.41–4.68] | 0.996 | 15 / 4.5 | 3.90 | 2.04 |
+| `pg_teker_r4` | PG, R4, 10 tarama, tekerlek | 5.41 [4.98–5.84] | 1.004 | 26 / 7.8 | 3.15 | 2.15 |
+| `pg_ideal` | PG, I16 (5 tarama, referans poz) | 3.79 [3.66–3.81] | 1.017 | 2 / 0.6 | 2.83 | 1.80 |
+| `pg_ideal_r8` | PG, I8 | 4.01 [3.73–4.58] | 1.013 | 12 / 3.7 | 2.87 | 1.98 |
+| `pg_ideal_r4` | PG, I4 | 5.21 [5.03–5.60] | 0.994 | 21 / 6.3 | 3.72 | 1.98 |
+| `pg_ideal_teker` | PG, 5 tarama, tekerlek pozu | 3.69 [3.51–3.81] | 1.017 | 8 / 2.4 | 3.06 | 2.02 |
+| `seyrek1` | seyrek R16, maskeli | — (kayıp) | 0.013 | 2560 / 755 | — | — |
+| `seyrek1_maskesiz` | seyrek R16 | — (kayıp) | 0.192 | 1890 / 575 | — | — |
+| `seyrek1_r8_maskesiz` | seyrek R8 | — (kayıp) | 0.023 | 2443 / 746 | — | — |
+| `seyrek1_r4_maskesiz` | seyrek R4 | — (kayıp) | 0.000 | 1713 / 523 | — | — |
+| `seyrek_ideal_maskesiz` | seyrek I16 | 22.03 [21.42–22.47] | 0.792 | 108 / 33 | 18.57 | 5.58 |
+
+Kayıt 769 s. Seyrek kollar (I16 dışında) sürenin %68–98'inde kayıp; APE tanımsız. Bu kolların VO'su gerçek zamandan
+yavaş (bkz. 2). Yavaşlık ile kayıp birbirine bağlı: iz kaybında VO her karede yeniden eşleştirmeye çalışıyor. 5 taramalı
+seyrek I16 ise hem hızlı (dakikada ~585 kare) hem %4 kayıpla koşuyor.
+
+### 3b. Eşli karşılaştırmalar (A − B, negatif = A iyi; 6 koşu)
+
+| Soru | A ↔ B | APE farkı (m) | RPE öteleme (puan) | RPE yön (°/10 m) |
+|---|---|---|---|---|
+| R8 ↔ R16, 1 tarama* | `pg_son_r8` ↔ `pg_son` | −0.34 [−1.46…+0.63] gürültü içinde | −0.53 **R8 iyi** | +0.15 belirsiz |
+| R8 ↔ R16, 10 tarama* | `pg_teker_r8` ↔ `pg_teker` | +0.17 [−0.08…+0.57] gürültü içinde | +0.91 **R16 iyi** | +0.05 gürültü içinde |
+| R4 ↔ R16, 1 tarama* | `pg_son_r4` ↔ `pg_son` | +0.92 [+0.35…+1.99] **R16 iyi** | −0.60 **R4 iyi** | +0.11 belirsiz |
+| R4 ↔ R16, 10 tarama* | `pg_teker_r4` ↔ `pg_teker` | +1.00 [+0.61…+1.77] **R16 iyi** | +0.13 gürültü içinde | +0.12 belirsiz |
+| R16 1 tarama ↔ I16 | `pg_son` ↔ `pg_ideal` | +2.22 [+1.85…+2.97] **I16 iyi** | +0.76 **I16 iyi** | +0.27 **I16 iyi** |
+| R16 10 tarama tekerlek ↔ I16 | `pg_teker` ↔ `pg_ideal` | +0.54 [+0.35…+0.70] **I16 iyi** | +0.14 belirsiz | +0.22 **I16 iyi** |
+| poz: 5 tarama, tekerlek ↔ referans | `pg_ideal_teker` ↔ `pg_ideal` | −0.10 [−0.30…+0.04] gürültü içinde | +0.23 belirsiz | +0.28 **referans iyi** |
+| poz: R8, 10 tarama tekerlek ↔ I8 | `pg_teker_r8` ↔ `pg_ideal_r8` | +0.56 [−0.09…+0.83] gürültü içinde | +1.04 **I8 iyi** | +0.03 gürültü içinde |
+| poz: R4, 10 tarama tekerlek ↔ I4 | `pg_teker_r4` ↔ `pg_ideal_r4` | +0.19 [−0.24…+0.66] gürültü içinde | −0.56 **tekerlek iyi** | +0.18 belirsiz |
+| PG ↔ seyrek, I16 | `pg_ideal` ↔ `seyrek_ideal_maskesiz` | −18.24 **PG iyi** | −15.82 **PG iyi** | −4.10 **PG iyi** |
+| başvuru: R16 1 tarama ↔ ZED | `pg_son` ↔ `zed` | −0.08 gürültü içinde | +0.75 **ZED iyi** | −0.07 belirsiz |
+| başvuru: R16 10 tarama ↔ ZED | `pg_teker` ↔ `zed` | −1.76 **PG iyi** | +0.12 belirsiz | −0.12 belirsiz |
+| başvuru: I16 ↔ ZED | `pg_ideal` ↔ `zed` | −2.30 **PG iyi** | −0.01 gürültü içinde | −0.34 **PG iyi** |
+
+\* Oturumlar arası: (A − aynı koşunun zed'i) − (B − aynı koşunun zed'i), aynı sıra numaralı koşular.
+
+PG R8 ↔ seyrek R16 (ham 16 halka doğrudan derinlik olarak): seyrek kollar sürenin çoğunda kayıp, APE ve ortak RPE bölümü
+yok. Kayıp süresi farkı PG R8 lehine ~570–750 s.
+
+### 3c. 04 için kısa okuma
+
+- **8 halkada PG, ham 16 halkayla aynı mı?** PG'nin kendi 16 halkasıyla karşılaştırınca APE'de fark gürültü içinde (1 tarama
+  5.75 ↔ 6.00 m, 10 tarama 4.57 ↔ 4.33 m). RPE ötelemede yön karışık: 1 taramada R8 daha iyi (3.12 ↔ 3.67 %), 10 taramada
+  R16 daha iyi (2.94 ↔ 3.90 %). Ham 16 halkayı doğrudan seyrek derinlik olarak verince VO çoğu zaman iz tutamıyor; PG R8
+  bundan açıkça iyi. 4 halkada APE ~1 m kötüleşiyor (iki tarama ayarında da, 6/6 koşu).
+- **16 halkada PG ideal I16'ya yaklaşıyor mu?** 1 taramada hayır: I16 2.2 m daha iyi (6.00 → 3.79 m), RPE de daha iyi.
+  10 tarama tekerlekle aradaki fark 0.54 m'ye iniyor (4.33 → 3.79 m, 6/6 koşu aynı yönde), yönelim RPE'si I16'da daha iyi
+  (1.98 → 1.80 °/10 m), öteleme RPE'si aynı.
+- **Poz kalitesi ne kadar katkı veriyor?** Aynı düğüm ve aynı 5 taramada yalnız pozu değiştirince (tekerlek ↔ referans) APE
+  değişmiyor (3.69 ↔ 3.79 m, gürültü içinde); yönelim RPE'si referans pozla %14 iyi (2.02 → 1.80), öteleme RPE'si %8 iyi
+  (karar eşiğinin altında). `pg_teker` ↔ `pg_ideal` farkının (0.54 m) çoğu poz kaynağından değil, toplama biçiminden
+  (LU'nun tekerlekle 10 tarama taşıması ↔ deskew'li 5 tarama) geliyor gibi görünüyor; bunu 01 sınayacak.
+- Başvuru: ZED derinliğiyle (6.12 m) PG R16 1 tarama aynı düzeyde; 10 taramalı PG (4.33 m) ve I16 (3.79 m) ZED'den iyi.
+- Uyarı: PG kollarının yol oranı çok taramalı ayarlarda 1.017–1.020 (ZED 0.994): yol %2 uzun ölçülüyor.
+
+## 6. Doğrulama veri seti: AgriGen erişimi (hafif iş, koşulara paralel)
+
+Denetlendi 2026-12-15 (proje sayfası, arXiv sayfası, GitHub kullanıcı sayfası):
+- Proje sayfası `baj31415.github.io/agrigen`: "Code (Coming Soon) Data (Coming Soon) Documentation (Coming Soon)"; bağlantı yok.
+- arXiv 2609.25725 (v1, 22 Eylül 2026): yorum alanı "Presented at the ICRA 2026 Workshop on Agricultural Robotics"; kod
+  bağlantısı yok. CC BY 4.0 rozeti yalnız makaleyi kapsıyor.
+- GitHub `baj31415`: 23 depo, AgriGen yok.
+- Isaac Sim ve ROS 2 sürümleri yazılmamış.
+
+Sonuç: AgriGen'in kodu ve sahneleri bugün kullanılamıyor, lisansı yok. **Benzetim yolu için yedek: TartanGround**
+(veri CC BY 4.0, araç kodu MIT; piksel başına gerçek derinlik ve 6 serbestlik dereceli poz; orman ortamları; LiDAR'ı
+derinlikten istediğimiz kanal sayısıyla biz üretiriz). AgriGen sayfası ileride yeniden denetlenebilir. KITTI hazırlanmadı
+(kullanıcının isteği).

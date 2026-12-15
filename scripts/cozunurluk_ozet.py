@@ -10,7 +10,10 @@ Karşılaştırmalar (eşli, aynı koşu): bir çiftin iki kolunun da geçerli o
 geçerliyse); kayıp süresi. Karar kuralı (planda koşudan önce yazıldı, 2f):
   "A daha iyi": koşuların hepsinde aynı işaret ve APE'de ortalama fark ≥ 0.5 m; RPE'de hepsinde aynı işaret ve göreli fark ≥ %10.
   Karışık işaret ve |fark| < 1 m (APE) / < %10 (RPE): "gürültü içinde". Öteki durumlar: "belirsiz".
-Farklı oturumlardaki kollar (görsel ↔ ICP / kamerasız) eşsiz: dağılımlar yan yana verilir.
+  Ek (ilk koşulardan sonra, sonuçlara bakmadan eklendi): 5'ten az koşuda karar verilmez ("az koşu").
+Görsel kollar iki oturumda koşuyor (A: 16 halka ve ideal, B: 8 ve 4 halka). Oturumlar arası çiftlerde fark, her kolun aynı
+koşudaki zed'e göre farkı üzerinden: (A − zed) − (B − zed); aynı sıra numaralı koşular (…_A_3 ↔ …_B_3) eşlenir.
+Görsel ↔ ICP / kamerasız kollar eşsiz: dağılımlar yan yana verilir.
 
 Kullanım: python3 scripts/cozunurluk_ozet.py --gorsel results/cz04_1 ... [--lidar results/cz04L_1 ...] --cikti results/cozunurluk/ozet04
   Çıktılar: <cikti>.json, <cikti>.md
@@ -71,6 +74,8 @@ CIFTLER = [
     ("pg_ideal", "zed", "başvuru: PG I16 ↔ ZED"),
 ]
 KAYIP_ESIK = 0.05
+KARE_ESIK = 0.95  # kol poz sayısı / aynı koşudaki zed poz sayısı; altı geçersiz (B_5'teki aktarım kaybından sonra konuldu)
+EN_AZ_KOSU = 5  # karar için en az koşu: 6 koşunun hepsi aynı işaretteyse işaret testi p = 0.03, 5'inde 0.06
 
 
 def kosu(klasor, kollar):
@@ -99,7 +104,17 @@ def kosu(klasor, kollar):
         out[kol] = dict(kayip_bolum=len(K), kayip_sure_s=ks, kayip_pay=ks / sure,
                         ape=a if ks / sure <= KAYIP_ESIK else None, ape_ham=a, yol=y,
                         rpe=dict(n=r["n"], ot=r["oteleme_ort"], yon=r["yon_ort"]),
-                        _s=r["_s"], _ot=r["_ot"], _yo=r["_yo"])
+                        _s=r["_s"], _ot=r["_ot"], _yo=r["_yo"], n_poz=len(e))
+    # Kare geçerliliği: PG kolunun poz sayısı aynı koşudaki zed'inkinin KARE_ESIK'inden azsa (aktarımda kare kaybı) kol bu
+    # koşuda dışarıda. Seyrek kollar kendiliğinden gerçek zamandan yavaş (VO kare başına p90 ~135–180 ms): işaretlenir, atılmaz.
+    if "zed" in out and out["zed"].get("n_poz"):
+        nz = out["zed"]["n_poz"]
+        for kol, v in out.items():
+            if kol == "zed" or not v.get("n_poz"):
+                continue
+            v["kare_orani"] = v["n_poz"] / nz
+            if v["kare_orani"] < KARE_ESIK and not kol.startswith("seyrek"):
+                v.update(kare_eksik=True, ape=None, rpe=None, _s=np.zeros(0, int), _ot=np.zeros(0), _yo=np.zeros(0))
     return out
 
 
@@ -114,6 +129,8 @@ def karar(f, mutlak_esik, goreli=None):
     """f: koşu başına A − B. goreli: B'nin değerleri (RPE için göreli fark)."""
     if len(f) == 0:
         return "veri yok"
+    if len(f) < EN_AZ_KOSU:
+        return f"az koşu (n={len(f)})"
     f = np.array(f)
     ayni = np.all(f < 0) or np.all(f > 0)
     if goreli is not None:
@@ -143,9 +160,10 @@ def main():
     tablo = {}
     for kollar, R in ((GORSEL, RG), (LIDAR, RL)):
         for kol in kollar:
-            rs = [r[kol] for r in R.values() if kol in r]
-            if not rs:
+            hepsi = [r[kol] for r in R.values() if kol in r]
+            if not hepsi:
                 continue
+            rs = [x for x in hepsi if not x.get("kare_eksik")]  # geçersiz kol-koşular hiçbir sütuna girmez
             tablo[kol] = dict(
                 n_kosu=len(rs), ape=ozetle([x["ape"] for x in rs]), ape_ham=ozetle([x.get("ape_ham") for x in rs]),
                 yol=ozetle([x["yol"] for x in rs]),
@@ -153,31 +171,62 @@ def main():
                 rpe_ot=ozetle([x["rpe"]["ot"] if x["rpe"] else None for x in rs]),
                 rpe_yon=ozetle([x["rpe"]["yon"] if x["rpe"] else None for x in rs]),
                 rpe_n=ozetle([x["rpe"]["n"] if x["rpe"] else None for x in rs]),
-                ape_kosular=[x["ape"] for x in rs])
+                ape_kosular=[x["ape"] for x in rs],
+                kare_orani=ozetle([x.get("kare_orani") for x in hepsi]),
+                kare_eksik=[ad for ad, r in R.items() if kol in r and r[kol].get("kare_eksik")])
+    def rpe_ortak(x, y):
+        """x ve y'nin ikisinin de geçerli olduğu bölümlerde ortalama RPE (öteleme, yön) ve bölüm sayısı."""
+        if not (x["rpe"] and y["rpe"]):
+            return None
+        ort = sorted(set(x["_s"].tolist()) & set(y["_s"].tolist()))
+        if len(ort) < 5:
+            return None
+        mx, my = np.isin(x["_s"], ort), np.isin(y["_s"], ort)
+        return (float(x["_ot"][mx].mean()), float(x["_yo"][mx].mean()), float(y["_ot"][my].mean()),
+                float(y["_yo"][my].mean()), len(ort))
+
+    # Oturumlar arası eşleme: koşu adının sonundaki sıra numarası (…_A_3 ↔ …_B_3).
+    def sira(ad):
+        try:
+            return int(ad.rsplit("_", 1)[1])
+        except (ValueError, IndexError):
+            return None
+
     ciftler = []
     for A_, B_, soru in CIFTLER:
         fa, fo, fy, fk, bo, by = [], [], [], [], [], []
         nseg = []
-        for r in RG.values():
-            if A_ not in r or B_ not in r:
-                continue
-            x, y = r[A_], r[B_]
-            if x["ape"] is not None and y["ape"] is not None:
-                fa.append(x["ape"] - y["ape"])
-            fk.append(x["kayip_sure_s"] - y["kayip_sure_s"])
-            if x["rpe"] and y["rpe"]:
-                ort = sorted(set(x["_s"].tolist()) & set(y["_s"].tolist()))
-                if len(ort) >= 5:
-                    mx, my = np.isin(x["_s"], ort), np.isin(y["_s"], ort)
-                    fo.append(float(x["_ot"][mx].mean() - y["_ot"][my].mean()))
-                    fy.append(float(x["_yo"][mx].mean() - y["_yo"][my].mean()))
-                    bo.append(float(y["_ot"][my].mean()))
-                    by.append(float(y["_yo"][my].mean()))
-                    nseg.append(len(ort))
+        tur = "eşli (aynı koşu)"
+        ayni = [r for r in RG.values() if A_ in r and B_ in r]
+        if ayni:
+            for r in ayni:
+                x, y = r[A_], r[B_]
+                if x["ape"] is not None and y["ape"] is not None:
+                    fa.append(x["ape"] - y["ape"])
+                if not (x.get("kare_eksik") or y.get("kare_eksik")):
+                    fk.append(x["kayip_sure_s"] - y["kayip_sure_s"])
+                o = rpe_ortak(x, y)
+                if o:
+                    fo.append(o[0] - o[2]); fy.append(o[1] - o[3]); bo.append(o[2]); by.append(o[3]); nseg.append(o[4])
+        else:
+            # farklı oturumlar: her kol aynı koşudaki zed'e göre; fark = (A − zed)_A koşusu − (B − zed)_B koşusu
+            tur = "oturumlar arası, zed'e göre (aynı sıra numarası)"
+            ka = {sira(ad): r for ad, r in RG.items() if A_ in r and "zed" in r}
+            kb = {sira(ad): r for ad, r in RG.items() if B_ in r and "zed" in r}
+            for i in sorted(set(ka) & set(kb) - {None}):
+                x, zx, y, zy = ka[i][A_], ka[i]["zed"], kb[i][B_], kb[i]["zed"]
+                if None not in (x["ape"], zx["ape"], y["ape"], zy["ape"]):
+                    fa.append((x["ape"] - zx["ape"]) - (y["ape"] - zy["ape"]))
+                if not (x.get("kare_eksik") or y.get("kare_eksik")):
+                    fk.append((x["kayip_sure_s"] - zx["kayip_sure_s"]) - (y["kayip_sure_s"] - zy["kayip_sure_s"]))
+                o1, o2 = rpe_ortak(x, zx), rpe_ortak(y, zy)
+                if o1 and o2:
+                    fo.append((o1[0] - o1[2]) - (o2[0] - o2[2])); fy.append((o1[1] - o1[3]) - (o2[1] - o2[3]))
+                    bo.append(o2[0]); by.append(o2[1]); nseg.append(min(o1[4], o2[4]))
         if not (fa or fo or fk):
             continue
         ciftler.append(dict(
-            A=A_, B=B_, soru=soru,
+            A=A_, B=B_, soru=soru, tur=tur,
             ape_fark=fa, ape_karar=karar(fa, 0.5) if fa else "APE yok (kayıp > %5)",
             ape_p=isaret_p(fa) if fa else None,
             rpe_ot_fark=fo, rpe_ot_karar=karar(fo, None, bo) if fo else "ortak bölüm yok",
@@ -198,20 +247,25 @@ def main():
          "Ortalama [en az–en çok] koşular üstünden. APE: yatay, m; kayıp süresi koşunun %5'ini aşan kolda verilmez. "
          "RPE: 10 m'lik sıfırlamasız bölümlerde, kolun kendi geçerli bölümleri (kollar arası doğrudan karşılaştırma için "
          "aşağıdaki eşli tablo).", "",
-         "| Kol | Açıklama | Koşu | Yatay APE (m) | Yol oranı | İz kaybı (bölüm) | Kayıp süresi (s) | RPE öteleme (%) | RPE yön (°/10 m) | RPE bölüm |",
-         "|---|---|---|---|---|---|---|---|---|---|"]
+         f"Kare oranı: kolun poz sayısı / aynı koşudaki zed'in poz sayısı. {KARE_ESIK:.0%}'in altındaki PG kolu o koşuda "
+         "geçersiz (APE ve RPE'ye girmez; 'geçersiz' sütunu). Seyrek kollar gerçek zamandan yavaş, işaretlenmez.", "",
+         "| Kol | Açıklama | Koşu | Yatay APE (m) | Yol oranı | İz kaybı (bölüm) | Kayıp süresi (s) | RPE öteleme (%) | RPE yön (°/10 m) | RPE bölüm | Kare oranı | Geçersiz |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for kol, t in tablo.items():
         L.append(f"| `{kol}` | {ACIKLAMA.get(kol, '')} | {t['n_kosu']} | {ar(t['ape'])} | {ar(t['yol'], '{:.3f}')} | "
                  f"{ar(t['kayip_bolum'], '{:.0f}')} | {ar(t['kayip_sure_s'], '{:.1f}')} | {ar(t['rpe_ot'])} | "
-                 f"{ar(t['rpe_yon'])} | {f(t['rpe_n'], fmt='{:.0f}')} |")
+                 f"{ar(t['rpe_yon'])} | {f(t['rpe_n'], fmt='{:.0f}')} | {ar(t['kare_orani'], '{:.3f}')} | "
+                 f"{', '.join(t['kare_eksik']) or '—'} |")
     L += ["", "## Eşli karşılaştırmalar (A − B, koşu başına; negatif = A daha iyi)", "",
+          "Oturumlar arası çiftlerde (A ile B ayrı oturumda) fark, her kolun aynı koşudaki zed'e göre farkı üzerinden: "
+          "(A − zed) − (B − zed), aynı sıra numaralı koşular eşlenir; RPE'de her kol zed'le ortak bölümlerinde.", "",
           "| Soru | A | B | APE farkı (m) | APE kararı | RPE öteleme farkı (puan) | karar | RPE yön farkı (°/10 m) | karar | ortak bölüm | kayıp süresi farkı (s) |",
           "|---|---|---|---|---|---|---|---|---|---|---|"]
 
     def fl(v, fmt="{:+.2f}"):
         return "—" if not v else ", ".join(fmt.format(x) for x in v) + f" (ort. {fmt.format(np.mean(v))})"
     for c in ciftler:
-        L.append(f"| {c['soru']} | `{c['A']}` | `{c['B']}` | {fl(c['ape_fark'])} | {c['ape_karar']} | {fl(c['rpe_ot_fark'])} | "
+        L.append(f"| {c['soru']}{' (oturumlar arası)' if c['tur'].startswith('oturumlar') else ''} | `{c['A']}` | `{c['B']}` | {fl(c['ape_fark'])} | {c['ape_karar']} | {fl(c['rpe_ot_fark'])} | "
                  f"{c['rpe_ot_karar']} | {fl(c['rpe_yon_fark'])} | {c['rpe_yon_karar']} | "
                  f"{', '.join(map(str, c['ortak_bolum'])) or '—'} | {fl(c['kayip_fark_s'], '{:+.0f}')} |")
     open(a.cikti + ".md", "w").write("\n".join(L) + "\n")
