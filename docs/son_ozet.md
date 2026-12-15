@@ -532,7 +532,8 @@ Bulgular:
 - **01'deki sol dönüş fazlası 04'te yok.** zed ve pg_son'un U dönüşü hatası iki yönde de ≈ 0. 01'de bu fazla tarlanın tek
   ucundaydı; 04'te yön ile uç ayrışınca görünmüyor. zed'in b'si (+0.74) çoğunlukla küçük dönüşlerden (Σ +15.7°).
 - **Düzlerde saat yönünde kayma, yalnız LU = 10 kollarında:** pg −9.2, pg_teker −6.1, pg_teker_olcek −6.7 °/100 m; LU = 1
-  (pg_son) −0.0, zed +1.3. 01'de düz net kayma bütün kollarda < 1 °/100 m. Neden sınanmadı (aday: engebeli zeminde
+  (pg_son) −0.0, zed +1.3. 01'de düz net kayma bütün kollarda < 1 °/100 m (lu_ekf_4–6: pg_teker +0.12, pg +0.82,
+  pg_son +0.46, zed +0.14). Neden sınanmadı (aday: engebeli zeminde
   tekerlek odometrisiyle LU birikimi, H2a).
 - **Varsayılan PG 04'te ZED'den kötü** (+1.34 m, 0/5); 01'deki üstünlüğü (sağ–sol hataların götürüşmesi) bu rotada yok,
   büyük payı düz kaymasından (Σ düz −52°).
