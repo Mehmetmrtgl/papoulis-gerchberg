@@ -18,7 +18,8 @@ Konular ve kovaryanslar:
      (base_link'te sd 0.119, 0.274, 0.239 °/s), IMU çerçevesine döndürülmüş. Yalnız açısal hızlar kullanılır.
   /gps/fix/odometry: başvuru (EKF'ye girmez).
 Kullanım (container): python3 -I /app/scripts/lu_ekf/ekf_bag.py --ham /app/results/lu_ekf/veri/ham.npz \
-                          --k 10 100 1000 --cikti /app/results/lu_ekf/girdi
+                          --k 10 100 1000 --cikti /app/results/lu_ekf/girdi [--jiro_sapma ROLL PITCH YAW]
+  --jiro_sapma (varsayılan kapalı): başka bir dizide dururken ölçülen sapma (base_link, °/s).
 """
 import argparse
 import json
@@ -55,6 +56,8 @@ def main():
     p.add_argument("--ham", required=True)
     p.add_argument("--k", type=float, nargs="+", default=[10, 100, 1000])
     p.add_argument("--cikti", required=True)
+    p.add_argument("--jiro_sapma", type=float, nargs=3, metavar=("ROLL", "PITCH", "YAW"),
+                   help="çıkarılacak jiroskop sapması, base_link'te °/s (verilmezse 01_13B'de dururken ölçülen değerler)")
     a = p.parse_args()
     import rosbag2_py
     from nav_msgs.msg import Odometry
@@ -66,7 +69,7 @@ def main():
     kayip = np.all(vo[:, 1:4] == 0, axis=1)
     vo = vo[~kayip]
     R = gurultu.imu_dondurme()                                           # IMU -> base_link
-    b_imu = R.T @ JIRO_SAPMA_GOVDE
+    b_imu = R.T @ (np.radians(a.jiro_sapma) if a.jiro_sapma else JIRO_SAPMA_GOVDE)
     C_imu = R.T @ np.diag(JIRO_SD_GOVDE ** 2) @ R
     pc_vo = np.r_[SIGMA_VO_LIN ** 2, SIGMA_VO_ACI ** 2] / (2 * DT_VO)
     bosluk = np.diff(vo[:, 0])
