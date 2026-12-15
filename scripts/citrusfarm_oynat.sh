@@ -12,10 +12,16 @@ OTOMATIK_DUR=${OTOMATIK_DUR:-1}
 
 # Kayıt başlamadan bütün düğümler hazır olmalı: biri geç kalırsa ilk kareleri kaçırır.
 GEREKEN="/point_cloud_transformer_cpp /sf /rtabmap/zed/rgbd_odometry /rtabmap/pg/rgbd_odometry"
+# [cozunurluk] ANA_PG=false: ana hattın LU, PG ve pg kolu yok.
+if [ "${ANA_PG:-true}" = "false" ]; then GEREKEN="/rtabmap/zed/rgbd_odometry"; fi
 if [ "${ICP_ODOM:-false}" = "true" ]; then
     GEREKEN="$GEREKEN /rtabmap/pg_derinlik/pg_bulut /rtabmap/pg_derinlik/icp_odometry /rtabmap/lidar/icp_odometry"
     for k in ${ICP_DENEY:-}; do GEREKEN="$GEREKEN /rtabmap/d_$k/pg_bulut /rtabmap/d_$k/icp_odometry"; done
 fi
+# [cozunurluk] GORSEL_DENEY, ICP_HALKA, KAMERASIZ kolları da beklenir (boşken liste öncekiyle aynı).
+for k in ${GORSEL_DENEY:-}; do GEREKEN="$GEREKEN /rtabmap/$k/rgbd_odometry"; done
+for r in ${ICP_HALKA:-}; do GEREKEN="$GEREKEN /rtabmap/icp_$r/icp_odometry"; done
+for r in ${KAMERASIZ:-}; do GEREKEN="$GEREKEN /rtabmap/kamerasiz_$r/icp_odometry"; done
 echo "[oynat] düğümler bekleniyor: $GEREKEN"
 for _ in $(seq 1 120); do
     LISTE=$(ros2 node list 2>/dev/null)
@@ -32,6 +38,8 @@ fi
 sleep 3
 
 PLAY_ARGS=(--clock 100 --rate "$BAG_RATE" --disable-keyboard-controls)
+# [cozunurluk] OYNAT_KONULAR boş değilse yalnız o konular oynatılır.
+if [ -n "${OYNAT_KONULAR:-}" ]; then PLAY_ARGS+=(--topics $OYNAT_KONULAR); fi
 echo "[oynat] başlıyor: $CITRUS_BAG  hız=$BAG_RATE  süre=${BAG_DURATION:-bütün kayıt}"
 date -Is > "/app/results/$RUN_NAME/oynatma_basladi.txt"
 if [ -n "$BAG_DURATION" ]; then

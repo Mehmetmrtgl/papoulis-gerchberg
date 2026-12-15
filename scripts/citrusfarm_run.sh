@@ -47,6 +47,17 @@
 #   OTOMATIK_DUR  1: kayıt bitince hat kendini durdurur                 (1)
 #   CITRUS_BAG    oynatılacak bag (container içi yol)                   (/citrus/01_13B_Jackal)
 #   BEKLE         1: bu betik hat bitene kadar bekler (art arda koşular için)
+#   Çözünürlük deneyi (results/plan_cozunurluk.md; hepsi boşken hiçbir şey değişmez):
+#   GORSEL_DENEY'e ek kollar: pg_son_r8 pg_son_r4 (LU = 1, 8/4 halka), pg_teker_r8 pg_teker_r4 (LU = 10 tekerlek),
+#                 pg_ideal pg_ideal_r8 pg_ideal_r4 (ideal_lidar: şimdiki + 4 önceki tarama, IDEAL_TUM pozlarıyla, deskew),
+#                 pg_ideal_teker (aynı düğüm, IDEAL_TEKER_TUM pozlarıyla), seyrek1_maskesiz seyrek1_r8_maskesiz
+#                 seyrek1_r4_maskesiz seyrek_ideal_maskesiz (yalnız LiDAR pikselleri, Vis/DepthAsMask=false)
+#   IDEAL_TUM, IDEAL_TEKER_TUM  ideal kolların poz dosyaları (container yolu)
+#   ICP_HALKA     ham LiDAR ICP kolları: r16 r8 r4 (boş)
+#   KAMERASIZ     kamerasız LiDAR + IMU + tekerlek kolları: r16 r8 r4; ZED_IMU_GOVDE=true ister (boş)
+#   OYNAT_KONULAR yalnız bu konuları oynat (boşlukla; boş: hepsi)
+#   ANA_PG        false: ana hattın LU, PG düğümü ve pg kolu başlamaz (true)
+#   KUCUK_SHM_PROFIL boş değilse deney kollarının odometri süreçleri bu Fast DDS profiliyle (docker/fastdds_kucuk.xml)
 #
 # Örnek:  RUN_NAME=deneme BAG_DURATION=200 ./scripts/citrusfarm_run.sh
 set -euo pipefail
@@ -54,7 +65,8 @@ KOK="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$KOK/docker"
 
 DEGISKENLER=(RUN_NAME LU_HISTORY LU_MAX_NOKTA PG_ITER PG_FILTER PG_NCUTOFF PG_CROP_TOP PG_CROP_BOTTOM PG_CROP_LEFT
-             PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL PG_EXTRINSIC PG_NEAREST PG_LPF_PAD PG_AUTO_CROP PG_FILL_BETWEEN PG_FILL_TAU PG_VISIBILITY PG_VISIBILITY_TAU PG_BOSLUK_GECERSIZ PG_BOSLUK_R PG_LPF_MASKELI PG_ZED_AGIRLIK PG_REHBER PG_REHBER_R PG_REHBER_EPS ICP_DENEY GORSEL_DENEY ODOM_BILGI ZED_IMU_GOVDE LU_LIDAR_OFFSET ICP_ODOM ODOM_3DOF ODOM_F2M_YERCEKIMI ODOM_SIFIRLA BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG)
+             PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL PG_EXTRINSIC PG_NEAREST PG_LPF_PAD PG_AUTO_CROP PG_FILL_BETWEEN PG_FILL_TAU PG_VISIBILITY PG_VISIBILITY_TAU PG_BOSLUK_GECERSIZ PG_BOSLUK_R PG_LPF_MASKELI PG_ZED_AGIRLIK PG_REHBER PG_REHBER_R PG_REHBER_EPS ICP_DENEY GORSEL_DENEY ODOM_BILGI ZED_IMU_GOVDE LU_LIDAR_OFFSET ICP_ODOM ODOM_3DOF ODOM_F2M_YERCEKIMI ODOM_SIFIRLA BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG
+             IDEAL_TUM IDEAL_TEKER_TUM ICP_HALKA KAMERASIZ OYNAT_KONULAR KUCUK_SHM_PROFIL ANA_PG)
 
 docker compose up -d
 # Değişen dosyalar için hızlı (artımlı) derleme.
@@ -81,6 +93,13 @@ if str(e.get("ODOM_F2M_YERCEKIMI")).lower() == "true" and str(e.get("ZED_IMU_GOV
     raise SystemExit("ODOM_F2M_YERCEKIMI=true için ZED_IMU_GOVDE=true gerekli: yerçekimi bağı IMU yöneliminden gelir (bilinen sorun 13)")
 if "pg_ekf" in str(e.get("GORSEL_DENEY") or "").split() and str(e.get("ZED_IMU_GOVDE")).lower() != "true":
     raise SystemExit("GORSEL_DENEY içinde pg_ekf varsa ZED_IMU_GOVDE=true gerekli: EKF jiroskop kovaryansı ve sapması gövde kuralındaki IMU dönmesiyle hesaplandı")
+gd = str(e.get("GORSEL_DENEY") or "").split()
+if any(k.startswith("pg_ideal") and k != "pg_ideal_teker" or k == "seyrek_ideal_maskesiz" for k in gd) and not os.path.exists(str(e.get("IDEAL_TUM") or "/yok")):
+    raise SystemExit("pg_ideal / seyrek_ideal_maskesiz kolları IDEAL_TUM ister (var olan bir TUM dosyası, container yolu)")
+if "pg_ideal_teker" in gd and not os.path.exists(str(e.get("IDEAL_TEKER_TUM") or "/yok")):
+    raise SystemExit("pg_ideal_teker kolu IDEAL_TEKER_TUM ister (var olan bir TUM dosyası, container yolu)")
+if str(e.get("KAMERASIZ") or "").strip() and str(e.get("ZED_IMU_GOVDE")).lower() != "true":
+    raise SystemExit("KAMERASIZ kolları ZED_IMU_GOVDE=true ister: IMU yönelimi gövde kuralında olmalı")
 yaml.safe_dump(cfg, open("/tmp/citrusfarm_run.yaml", "w"), sort_keys=False, allow_unicode=True)
 ad = cfg["environment"]["RUN_NAME"]
 os.makedirs(f"/app/results/{ad}", exist_ok=True)
