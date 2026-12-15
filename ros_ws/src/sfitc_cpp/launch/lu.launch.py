@@ -22,6 +22,8 @@ def generate_launch_description():
         # [gorsel-deney] aynı anda ikinci bir LU zinciri için düğüm adı ve çıkış konusu; varsayılanlar önceki değerler.
         DeclareLaunchArgument('node_name', default_value='point_cloud_transformer_cpp'),
         DeclareLaunchArgument('cumulative_origin_topic', default_value='/cumulative_origin_point_cloud'),
+        # [cozunurluk] giriş taraması konusu (halka süzgecinin çıktısı için); varsayılan önceki sabit değer.
+        DeclareLaunchArgument('pc_topic', default_value='/velodyne_points'),
         Node(
             package="sfitc_cpp",
             executable="lu",
@@ -29,7 +31,7 @@ def generate_launch_description():
             output="screen",
             parameters=[{
                 "pc_history_size": ParameterValue(LaunchConfiguration('pc_history_size'), value_type=int),
-                "pc_topic": "/velodyne_points",
+                "pc_topic": LaunchConfiguration('pc_topic'),
                 "odom_topic": LaunchConfiguration('odom_topic'),
                 "publish_transformed": False,
                 "publish_cumulative": False,
