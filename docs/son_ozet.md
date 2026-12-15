@@ -25,12 +25,15 @@ Dal `hipotez-testleri`. Tezin sonuçlar bölümü için kısa özet; ayrıntıla
   - Bu kayma jiroskop sapması değil.
   - Genellik 04_13D'de (art arda aynı yönde dönüşler) sınanacak.
 - **Genelleme, 04_13D (2026-12-15; bölüm 5f).**
-  - Son PG LU = 10 tekerlek (pg_teker) yatay APE'de ZED'den yine iyi: 4.56 / 5.88 m (5/5 koşu). ZED 36, pg_teker 4 kez
-    sıfırlanıyor; ortak sıfırlamasız 10 m bölümlerde RPE ötelemesi pg_teker'de az kötü (+0.11 puan), yönü az iyi.
-  - 01'deki sol U fazlası 04'te yok. Varsayılan PG 04'te ZED'den kötü (+1.34 m).
-  - LU = 10 kollarında düzlerde −6…−9 °/100 m saat yönünde kayma; LU = 1 ve ZED'de yok.
+  - Son PG LU = 10 tekerlek (pg_teker) yatay APE'de ZED'den yine iyi: 4.52 / 5.83 m (6/6 koşu). ZED 36, pg_teker 4 kez
+    sıfırlanıyor; ortak sıfırlamasız 10 m bölümlerde RPE ötelemesi pg_teker'de biraz daha kötü (+0.10 puan), yönü biraz daha iyi.
+  - 01'deki sol U fazlası 04'te yok. Varsayılan PG 04'te ZED'den kötü (+1.38 m).
+  - LU = 10 kollarında düzlerde −6…−9 °/100 m saat yönünde kayma; LU = 1 ve ZED'de yok. Tekerlek aktarımının yaw ve
+    görüntü hatası 01'de daha büyük olduğu için bunu açıklamıyor (bölüm 5h).
+- **Dayanıklılık (bölüm 5g).** 04'te LU = 10 kolları 4, ZED 36, LU = 1 31 kez iz kaybediyor. LU = 10, ZED'in düştüğü
+  karelerde 59 inlier tutuyor (LU = 1: 16); sarsıntılı karelerin genelinde ZED'den az inlier'ı var.
 - **Sınırlılık: iki dizi.**
-  - Odometri sonuçlarının çoğu 01_13B_Jackal'da; 04_13D'de 5 koşu (bölüm 5f).
+  - Odometri sonuçlarının çoğu 01_13B_Jackal'da; 04_13D'de 6 koşu (bölüm 5f).
   - Koşular aynı kaydı yeniden oynatıyor; bağımsız rota tekrarı değiller (aynı dönüşün hatası koşular arasında r 0.93–0.96).
   - Bu dizide dönüş yönü tarla ucuyla tam örtüşüyor: sol U dönüşleri hep bir uçta, sağlar öbüründe.
   - Dönüş sapmasındaki fark, dönüşler arası saçılmaya göre (34 U + 2 küçük dönüş) pg_son − varsayılan PG için 1.7, ZED −
@@ -479,67 +482,141 @@ GPS'ten (`PG_BOLUM_GPS`; 01'de varsayılan ayrımı %99.2 aynı veriyor). 8 konu
 
 - Kurala göre kutu iki dizide de geçti (tek, 01 dönüşlerde kötüleştiği için geçmedi); hat koluna kutu girdi
   (`pg_teker_olcek`). 04'te saklanan LiDAR'a göre sapma +%5.8 → +%2.9 (düz). 01'de medyan \|göreli\| kötüleşiyor (%5.10 →
-  %5.32), ortalama hata az iyileşiyor.
+  %5.32), ortalama hata biraz iyileşiyor.
 
-### Odometri (5 geçerli koşu; `ODOM_SIFIRLA=1` bütün kollarda)
+### Odometri (6 koşu; `ODOM_SIFIRLA=1` bütün kollarda)
 
 - `ODOM_SIFIRLA` olmadan (kuru başlatma, g04_kuru) zed, pg ve pg_son 9–20 s'de izi kaybedip bir daha başlamadı (engebeli
   zemin, 50–94 °/s jiroskop sıçramaları, sert gölgeler). Onaylı seçenek: iz kaybında 1 kare sonra son başarılı pozdan
   yeniden başla.
-- 6 koşudan 1.'si geçersiz: kuru başlatmadan 27 s sonra başladı, Fast DDS paylaşımlı bellek kilidi
-  (`RTPS_TRANSPORT_SHM … open_and_lock_file failed`) ve kayıt 64 s'de veri almayı bıraktı. 2–6. koşularda bu hata yok.
+- Koşular g04_2–g04_7. g04_1 geçersiz: kuru başlatmadan 27 s sonra başladı, Fast DDS paylaşımlı bellek kilidi
+  (`RTPS_TRANSPORT_SHM … open_and_lock_file failed`) ve kayıt 64 s'de veri almayı bıraktı; yerine g04_7 koşuldu (onaylı).
 - Kare denetimi: eksik kareler yalnız zed ve pg_son'da, iz kaybı olan dakikalarda (eksik ≈ boş poz sayısı); iz kaybı
   olmayan dakikalar 600, PG düğümleri ≥ 594 / dakika.
-- Koşular büyük ölçüde aynı sonucu veriyor (pg_teker 5 koşunun 3'ünde 4.327 m).
+- Koşular büyük ölçüde aynı sonucu veriyor (pg_teker 6 koşunun 4'ünde 4.327 m).
 
 | Kol | Yatay APE (m) | Yol oranı | Yön payı (m) | Sıfırlama | Kayıp süre / yol | RPE öteleme (%) | RPE yön (°/10 m) |
 |---|---|---|---|---|---|---|---|
-| zed | 5.88 [5.56, 6.12] | 0.993 | 5.33 | 36.4 | 10.6 s / 8.4 m | 2.93 | 2.14 |
-| pg (varsayılan) | 7.22 [7.16, 7.24] | 1.023 | 6.84 | 4 | 1.2 s / 0.7 m | 3.60 | 2.17 |
-| pg_son (LU = 1) | 5.78 [5.69, 5.90] | 0.995 | 4.69 | 31 | 9.2 s / 7.3 m | 3.54 | 2.08 |
-| pg_teker (LU = 10 tekerlek) | 4.56 [4.33, 5.39] | 1.020 | 4.28 | 4 | 1.2 s / 0.6 m | 3.04 | 2.04 |
-| pg_teker_olcek | 6.06 [5.54, 6.78] | 1.006 | 5.70 | 3 | 0.9 s / 0.4 m | 2.67 | 2.05 |
+| zed | 5.83 [5.56, 6.12] | 0.993 | 5.29 | 36.3 | 10.6 s / 8.4 m | 2.94 | 2.13 |
+| pg (varsayılan) | 7.21 [7.16, 7.24] | 1.023 | 6.83 | 4 | 1.2 s / 0.7 m | 3.60 | 2.17 |
+| pg_son (LU = 1) | 5.77 [5.69, 5.90] | 0.995 | 4.70 | 30.8 | 9.1 s / 7.3 m | 3.55 | 2.08 |
+| pg_teker (LU = 10 tekerlek) | 4.52 [4.33, 5.39] | 1.020 | 4.25 | 4 | 1.2 s / 0.7 m | 3.04 | 2.04 |
+| pg_teker_olcek | 5.98 [5.54, 6.78] | 1.006 | 5.61 | 3 | 0.9 s / 0.5 m | 2.67 | 2.05 |
 
 - RPE: GPS yolunda 10 m'lik örtüşen bölümler (2 m çapalar), başındaki yön farkı giderilir; tabloda bütün kollarda
   sıfırlamasız ortak 354 bölüm (`scripts/rpe_ozet.py`). Yön payı: yalnız yön hatalarıyla yatay APE (bölüm 5d).
 - Sıfırlama sayıları kollar arasında çok farklı; bu yüzden ana karşılaştırma RPE.
 
-Eşli farklar (n = 5; 5/5'te en küçük p 0.062, işaret ve kesin permütasyon):
+Eşli farklar (n = 6; 6/6'da p 0.031, işaret ve kesin permütasyon):
 
 | Fark | Yatay APE | RPE öteleme | RPE yön | Yön payı |
 |---|---|---|---|---|
-| pg_teker − zed | −1.33 m (5/5) | +0.11 (0/5) | −0.10 (5/5) | −1.05 m (5/5) |
-| pg − zed | +1.34 m (0/5) | +0.66 (0/5) | +0.03 (0/5) | +1.51 m (0/5) |
-| pg_teker − pg_son | −1.22 m (5/5) | −0.50 (5/5) | −0.04 (5/5) | −0.41 m (4/5) |
-| pg_teker_olcek − pg_teker | +1.51 m (0/5) | −0.37 (5/5) | +0.01 (1/5) | +1.42 m (0/5) |
+| pg_teker − zed | −1.32 m (6/6) | +0.10 (0/6) | −0.10 (6/6) | −1.05 m (6/6) |
+| pg − zed | +1.38 m (0/6) | +0.67 (0/6) | +0.03 (0/6) | +1.54 m (0/6) |
+| pg_teker − pg_son | −1.26 m (6/6) | −0.51 (6/6) | −0.04 (6/6) | −0.45 m (5/6) |
+| pg_teker_olcek − pg_teker | +1.46 m (0/6) | −0.37 (6/6) | +0.01 (1/6) | +1.37 m (0/6) |
 
 Parantez: A'nın küçük olduğu koşu sayısı.
 
-Dönüş yönü ayrıştırması (bölüm 5d yöntemi; `results/genelleme/04_13D/yon_ayristir.txt`):
+Dönüş yönü ayrıştırması (bölüm 5d yöntemi, 6 koşu; `results/genelleme/04_13D/yon_ayristir.txt`):
 
 | Kol | Sol U | Sağ U | s (%) | b (°/dönüş) | Σ küçük dönüş | Düz net (°/100 m) | Σ düz | Toplam |
 |---|---|---|---|---|---|---|---|---|
-| zed | −0.08° | +0.09° | +0.37 | +0.74 | +15.7° | +1.3 | +7.2° | +23.0° |
-| pg | +0.57° | −0.56° | +0.59 | +0.17 | +2.4° | −9.2 | −52.0° | −50.0° |
-| pg_son | −0.11° | +0.38° | +0.18 | +0.59 | +10.7° | −0.0 | −0.2° | +12.8° |
-| pg_teker | +1.20° | +0.15° | +0.50 | +0.60 | +2.5° | −6.1 | −34.5° | −22.4° |
-| pg_teker_olcek | +1.32° | −0.28° | +0.81 | +0.40 | −0.5° | −6.7 | −37.6° | −31.1° |
+| zed | −0.06° | +0.09° | +0.37 | +0.74 | +15.5° | +1.3 | +7.1° | +22.8° |
+| pg | +0.57° | −0.56° | +0.59 | +0.17 | +2.3° | −9.2 | −51.9° | −50.0° |
+| pg_son | −0.09° | +0.35° | +0.20 | +0.59 | +10.8° | −0.0 | −0.2° | +12.7° |
+| pg_teker | +1.20° | +0.17° | +0.49 | +0.61 | +2.5° | −6.1 | −34.5° | −22.2° |
+| pg_teker_olcek | +1.33° | −0.24° | +0.80 | +0.42 | −0.6° | −6.6 | −37.4° | −30.6° |
 
 Bulgular:
-- **Anahtar soru.** pg_teker'in ZED'e üstünlüğü yatay APE'de 04'te de var (−1.33 m, 5/5; çoğu yön payından, −1.05 m).
-  Ama ZED 36, pg_teker 4 kez sıfırlanıyor; ortak sıfırlamasız bölümlerde pg_teker ötelemede ZED'den iyi değil (+0.11 puan,
-  0/5), yönde az iyi (−0.10 °/10 m, 5/5).
+- **Anahtar soru.** pg_teker'in ZED'e üstünlüğü yatay APE'de 04'te de var (−1.32 m, 6/6; çoğu yön payından, −1.05 m).
+  Ama ZED 36, pg_teker 4 kez sıfırlanıyor; ortak sıfırlamasız bölümlerde pg_teker ötelemede ZED'den iyi değil (+0.10 puan,
+  0/6), yönde biraz daha iyi (−0.10 °/10 m, 6/6).
 - **01'deki sol dönüş fazlası 04'te yok.** zed ve pg_son'un U dönüşü hatası iki yönde de ≈ 0. 01'de bu fazla tarlanın tek
-  ucundaydı; 04'te yön ile uç ayrışınca görünmüyor. zed'in b'si (+0.74) çoğunlukla küçük dönüşlerden (Σ +15.7°).
-- **Düzlerde saat yönünde kayma, yalnız LU = 10 kollarında:** pg −9.2, pg_teker −6.1, pg_teker_olcek −6.7 °/100 m; LU = 1
+  ucundaydı; 04'te yön ile uç ayrışınca görünmüyor. zed'in b'si (+0.74) çoğunlukla küçük dönüşlerden (Σ +15.5°).
+- **Düzlerde saat yönünde kayma, yalnız LU = 10 kollarında:** pg −9.2, pg_teker −6.1, pg_teker_olcek −6.6 °/100 m; LU = 1
   (pg_son) −0.0, zed +1.3. 01'de düz net kayma bütün kollarda < 1 °/100 m (lu_ekf_4–6: pg_teker +0.12, pg +0.82,
-  pg_son +0.46, zed +0.14). Neden sınanmadı (aday: engebeli zeminde
-  tekerlek odometrisiyle LU birikimi, H2a).
-- **Varsayılan PG 04'te ZED'den kötü** (+1.34 m, 0/5); 01'deki üstünlüğü (sağ–sol hataların götürüşmesi) bu rotada yok,
+  pg_son +0.46, zed +0.14). LU aktarımının ölçümleri bölüm 5h'de.
+- **Varsayılan PG 04'te ZED'den kötü** (+1.38 m, 0/6); 01'deki üstünlüğü (sağ–sol hataların götürüşmesi) bu rotada yok,
   büyük payı düz kaymasından (Σ düz −52°).
-- **ZED ölçek düzeltmesi:** yol oranını (1.020 → 1.006) ve RPE ötelemesini (−0.37 puan, 5/5) iyileştiriyor; yatay APE'yi
-  kötüleştiriyor (+1.51 m, 0/5), çünkü yön birikimi artıyor (s +0.50 → +0.81 %, Σ düz −34.5 → −37.6°).
-- Sınırlılık: 5 koşu, aynı kayıt yeniden oynatılıyor; ölçülen fark koşu oynamasından çok kayıt içi.
+- **ZED ölçek düzeltmesi:** yol oranını (1.020 → 1.006) ve RPE ötelemesini (−0.37 puan, 6/6) iyileştiriyor; yatay APE'yi
+  kötüleştiriyor (+1.46 m, 0/6), çünkü yön birikimi artıyor (s +0.49 → +0.80 %, Σ düz −34.5 → −37.4°).
+- Sınırlılık: 6 koşu, aynı kayıt yeniden oynatılıyor; ölçülen fark koşu oynamasından çok kayıt içi.
+
+## 5g. Dayanıklılık: iz kaybı, sıfırlama ve RPE (iki dizi; yeni koşu yok)
+
+Kaynak: `results/dayaniklilik/` (`scripts/rpe_ozet.py`, `scripts/inlier_sarsinti.py`). 01'de `ODOM_SIFIRLA` yoktu: iz
+kaybında odometri son anahtar kareye yeniden kaydolana kadar boş poz verir (çoğu kez hiç dönmez). RPE: sıfırlamasız ortak
+10 m bölümler, öteleme % / yön °/10 m.
+
+| Dizi, koşular | Kol | İz kaybı (bölüm) | Kayıp süre / yol | RPE (ortak bölüm) |
+|---|---|---|---|---|
+| 01, Aşama 2 (faz2_1–6) | seyrek1 (LiDAR, LU = 1) | 15.8 | 1283 s / 1528 m (çöküş 6.7 s, 0.1 m) | — |
+| | seyrek10 (LiDAR, LU = 10) | 6.8 | 1242 s / 1485 m (çöküş 46.2 s, 44.4 m) | 1.95 / 1.45 (ilk 44 m, 5–10 bölüm) |
+| | pg_son | 0 | 0 | 2.66 / 1.83 (725 bölüm); ilk 44 m 1.50 / 1.33 |
+| | zed | 0 | 0 | 2.45 / 1.91; ilk 44 m 1.31 / 1.40 |
+| | pg | 0 | 0 | 4.34 / 2.06; ilk 44 m 3.25 / 2.46 |
+| 01, LU = 10 (lu_ekf_4–6) | zed | 0 | 0 | 2.42 / 1.89 (725 bölüm) |
+| | pg_son | 0 | 0 | 2.73 / 1.85 |
+| | pg_ekf | 0 | 0 | 2.91 / 1.81 |
+| | pg_teker | 0 | 0 | 3.24 / 1.84 |
+| | pg | 0 | 0 | 4.33 / 2.08 |
+| 04 (g04_2–7, sıfırlamalı) | zed | 36.3 | 10.6 s / 8.4 m | 2.94 / 2.13 (354 bölüm) |
+| | pg_son | 30.8 | 9.1 s / 7.3 m | 3.55 / 2.08 |
+| | pg_teker | 4 | 1.2 s / 0.7 m | 3.04 / 2.04 |
+| | pg_teker_olcek | 3 | 0.9 s / 0.5 m | 2.67 / 2.05 |
+| | pg | 4 | 1.2 s / 0.7 m | 3.60 / 2.17 |
+
+- RPE ötelemesinde ZED iki dizide de en iyilerden (01'de en iyi; 04'te pg_teker_olcek'ten sonra). RPE yönünde PG kolları
+  iki dizide de ZED'den biraz daha iyi (01: pg_ekf − zed −0.10 °/10 m, 6/6; 04: pg_teker − zed −0.10, 6/6); varsayılan pg en kötü.
+- 01'de ZED ve PG kolları hiç iz kaybetmiyor; yalnız seyrek LiDAR kolları kaybediyor. 04'te ZED ve pg_son (LU = 1) çok
+  sık, LU = 10 kolları seyrek kaybediyor.
+
+04'te iz kaybı anları ve inlier (6 koşu; sarsıntı: jiroskobun roll–pitch hızı, ±0.25 s RMS; üst %10 ≥ 25 °/s):
+- zed'in kayıp başlangıçları: |ω_xy| medyan 19 °/s (kayıtta 13), %34'ü üst %10'da, %84'ü düzlerde. pg_teker'in 4 kaybı: 45
+  °/s, hepsi üst %10'da, 3'ü dönüşte.
+- Kare başına inlier (kayıp kareler hariç):
+
+| Kareler | zed | pg_teker | pg_son | pg |
+|---|---|---|---|---|
+| bütün | 180 | 170 | 177 | 167 |
+| sakin (alt %50) | 209 | 207 | 207 | 206 |
+| sarsıntılı (üst %10) | 149 | 124 | 146 | 115 |
+| zed kaybından önceki 3 s | 129 | 121 | 127 | 118 |
+| zed kayıpken | — (kayıp) | 59 (kayıp payı %4) | 16 (kayıp payı %52) | 57 (%4) |
+
+- Yanıt: yoğun LiDAR derinliği (LU = 10) sarsıntılı karelerin genelinde daha çok inlier tutmuyor (pg_teker / zed 0.83);
+  ama ZED'in ve LU = 1'in düştüğü karelerde iz için yeterli inlier'ı tutuyor (59'a karşı pg_son 16).
+
+## 5h. LU = 10 kollarında düz kayması: biriktirilen taramaların aktarımı (çevrimdışı, yeni koşu yok)
+
+Betik `scripts/lu_kayma.py`; çıktılar `results/lu_kayma/` (g04.txt, g01.txt). Yalnız düz bölümler (04: 18 bölüm, 554 m;
+01: 36 bölüm, 920 m). LU penceresi: en eski (n − 9) ve en yeni tarama (~1.25 m). ICP: aktarılmış en eski tarama en yenisine
+(nokta–düzlem, 6 serbestlik; 04'te 198, 01'de 320 çift). EKF: 01'in ayarı (k = 10, robot_localization; 04'te zed VO'su
+g04_2'den), 04'te ayrıca 04'te dururken ölçülen jiroskop sapmasıyla.
+
+| Ölçü (düzlerde) | 04 tekerlek | 01 tekerlek | 04 EKF | 01 EKF |
+|---|---|---|---|---|
+| Aktarımın yön değişimi − GPS, uzun vade (°/100 m) | +24.4 | +37.6 | +7.3 (04 sapmasıyla +4.9) | −0.1 |
+| Pencerede aktarım − jiroskop (°) | +0.23 [+0.04, +0.40] | +0.45 [+0.36, +0.55] | +0.03 (+0.00) | −0.01 |
+| ICP yaw düzeltmesi δψ (°) | +0.21 [+0.00, +0.39] | +0.46 [+0.32, +0.61] | +0.00 (−0.03) | −0.05 |
+| ICP ileri düzeltme δx (cm) | +12.9 | +12.9 | +1.4 | +1.9 |
+| Görüntüde Δu, sol / sağ yarı (px) | +8.4 / −8.5 | +5.5 / −12.9 | +0.7 / −1.3 | +2.4 / −0.4 |
+| Eski taramanın derinlik hatası, sol / sağ (cm) | −12.1 / −13.5 | −11.1 / −14.4 | −1.4 / −1.5 | −2.1 / −1.8 |
+| ICP \|roll\| / \|pitch\| ortalama (°) | 0.80 / 1.00 | 0.57 / 0.84 | 0.36 / 0.68 | 0.31 / 0.37 |
+
+- ICP'nin bulduğu gerçek dönme jiroskopla uyumlu (fark +0.04 / +0.05°, sd 0.39–0.46), yani ICP güvenilir.
+- Tekerlek aktarımı düzlerde dönmeyi saat yönü tersine fazla ölçüyor ve ileri yolu ~%10 fazla ölçüyor: eski taramalar
+  hafif saat yönünde dönük ve 11–14 cm yakın düşüyor (görüntüde dışa doğru 5–13 px).
+- **Bu hatalar 04'te 01'dekinden büyük değil** (yön hatası ve sol–sağ asimetrisi 01'de daha büyük), ama düz kayması yalnız
+  04'te. Yani tekerlek yaw sapması ve görüntüdeki yatay kayma, 04'e özgü kaymayı açıklamıyor.
+- LiDAR'ın dış yaw'ı (δy ile pencere yolu arasındaki eğimden) bu yöntemle güvenilir ölçülemiyor: 0.3–1.6° arası, aktarıma
+  göre değişiyor; iki dizide aynı donanım.
+- 04'te büyük olan yalnız eğim değişimi: ICP'nin roll ve pitch düzeltmesi 04'te daha büyük (tekerlek aktarımı 2B; roll/pitch
+  taşımıyor). Aday olarak kalıyor, sınanmadı.
+- **EKF aktarımı çevrimdışı:** iki dizide de pencere yön hatasını (≤ 0.03°), görüntüdeki kaymayı (≤ 2.4 px) ve derinlik
+  hatasını (~−1.5…−2 cm) büyük ölçüde gideriyor; roll/pitch düzeltmesini de azaltıyor (04: 0.80 / 1.00 → 0.36 / 0.68°).
+  Odometrideki düz kaymasını giderip gidermediği ancak 04'te `pg_ekf` koluyla bir odometri koşusunda görülebilir (koşulmadı).
 
 ## 6. ICP kolları
 
@@ -582,7 +659,8 @@ Sınırlılık: PG dolgusu ICP'yi kötüleştiriyor (pg_derinlik − lidar +3.94
   (aday Microstrain GX5) ve sonra dönüş yönü testinin yinelenmesi.
 - **LU birikimi (H2a):**
   - EKF aktarımı çevrimdışı ve hatta (6 koşu) denendi (bölüm 5e). Odometri kazancı LU = 10'dan; EKF ek kazanç vermedi.
-  - pg_teker 01'de 3, 04'te 5 koşuda. 04'te LU = 10 kollarında düz kayması (bölüm 5f): nedeni açık.
+  - pg_teker 01'de 3, 04'te 6 koşuda. 04'te LU = 10 kollarında düz kayması (bölüm 5f): tekerlek yaw sapması ve görüntü
+    kayması açıklamıyor (bölüm 5h); aday eğim değişimi. Sınama: 04'te `pg_ekf` kolu (odometri koşusu, onay gerekir).
 - **F2M + yerçekimi (H7):** `ODOM_F2M_YERCEKIMI` hazır, beklemede (yatay APE dikey kaymayı zaten dışarıda bırakıyor).
 - **LU kör dilimi odometride:** `LU_MAX_NOKTA=32000` hazır, hatla koşulmadı (derinlikte etkisi: atılan dilimde %6.1 → %5.3).
 - Koşudan koşuya oynamanın kaynağı (T7) ve dış kalibrasyonun veriyle denetimi (H6).
@@ -597,4 +675,4 @@ Sınırlılık: PG dolgusu ICP'yi kötüleştiriyor (pg_derinlik − lidar +3.94
   - 04_13D'de (yön ile uç ayrışık) sol U fazlası görülmedi (bölüm 5f); 07_14B açık.
 - **Genelleme (tek dizi):**
   - Öteki 6 Jackal dizisinde aynı 8 konu var.
-  - 04_13D yapıldı (bölüm 5f; 1 koşu kayıt hatasıyla geçersiz, 5 koşu). 07_14B indirildi, çevrilmedi.
+  - 04_13D yapıldı (bölüm 5f–5h; 6 koşu, g04_1 kayıt hatasıyla yinelendi). 07_14B indirildi, çevrilmedi.

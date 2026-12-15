@@ -318,3 +318,11 @@ etkilenmez). Özet: `results/yatay_ozet.py` → `results/yatay_ozet.log`.
   - pg − zed +1.34 m (0/5); pg_teker − pg_son −1.22 m (5/5), RPE öteleme −0.50 (5/5).
   - pg_teker_olcek − pg_teker: APE +1.51 m (0/5), RPE öteleme −0.37 (5/5), yol oranı 1.020 → 1.006.
   - 01'deki sol U fazlası 04'te yok; LU = 10 kollarında düzlerde −6…−9 °/100 m kayma (LU = 1 ve ZED'de yok).
+- 2026-12-15, 04_13D tamamlama ve iki çevrimdışı analiz (onaylı).
+  - g04_7 koşuldu (g04_1 yerine; SHM hatası yok, kayıt tam). 6 koşu: pg_teker − zed APE −1.32 m, RPE öteleme +0.10 puan
+    (0/6), RPE yön −0.10 °/10 m (6/6); p 0.031.
+  - Dayanıklılık (bölüm 5g): 01'de yalnız seyrek LiDAR kolları iz kaybediyor; 04'te ZED 36, LU = 1 31, LU = 10 3–4 kez.
+    LU = 10, ZED'in düştüğü karelerde 59 inlier (LU = 1: 16); sarsıntılı karelerde ZED'den az (0.83×).
+  - LU = 10 düz kayması (bölüm 5h, `scripts/lu_kayma.py`): tekerlek aktarımının pencere yaw hatası 04'te +0.23°, 01'de
+    +0.45° (ICP ve jiroskop aynı); eski taramalar 11–14 cm yakın. 01'de daha büyük olduğu için 04'e özgü kaymayı açıklamıyor.
+    EKF aktarımı bu hataları iki dizide de büyük ölçüde gideriyor. 04'te büyük olan roll/pitch değişimi; sınanmadı.
