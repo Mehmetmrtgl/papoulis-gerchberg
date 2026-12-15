@@ -385,6 +385,46 @@ def between_lidar_mask(zed_raw, vlp, heights, tau, wp=FILL_WP):
     return cand & (ratio <= 1 + tau)
 
 
+# [pg-duzeltmeleri] ZED ölçek düzeltmesi (pg_zed_olcek; varsayılan kapalı). 04_13D'de ZED derinliği saklanan LiDAR'dan
+# ~%6 uzak ölçüyor ve PG bunu devralıyor; her karede ZED, PG'den önce girdi LiDAR piksellerine uydurulur.
+ZED_OLCEK_ORAN = (0.5, 2.0)        # LiDAR / ZED oranı bu aralığın dışındaysa (örtme, kenar) uyumda kullanılmaz
+ZED_OLCEK_SINIR = (0.8, 1.25)      # uydurulan ölçek bu aralığa kırpılır
+ZED_OLCEK_EN_AZ = 200              # daha az eşleşen piksel varsa düzeltme yok (ölçek 1)
+ZED_OLCEK_KUTU = (0.0, 3.0, 5.0, 8.0, 12.0, 20.0)   # "kutu" modunda ZED derinliği kutuları (m)
+ZED_OLCEK_KUTU_EN_AZ = 50          # kutuda daha az piksel varsa o kutuda tek ölçek kullanılır
+
+
+def zed_olcek_duzelt(zed_depth_original, vlp_depth, mod, zed_max):
+    """ZED derinliğini girdi LiDAR piksellerine göre ölçekler (PG'den önce; ZED'in geçerliliği değişmez).
+    mod: "kapali" (dokunmaz) | "tek" (tek ölçek: LiDAR / ZED oranının medyanı) | "kutu" (ZED derinliği kutularında
+    medyan oran, kutu merkezleri arasında doğrusal ara değer; az pikselli kutuda tek ölçek).
+    Uyum pikselleri: ZED ve LiDAR'ın ikisi de geçerli, ZED <= zed_max, oran ZED_OLCEK_ORAN içinde.
+    Dönüş: (düzeltilmiş ZED, bilgi: dict(olcek, n, kutu)); kapalıyken (girdi, None)."""
+    if mod == "kapali":
+        return zed_depth_original, None
+    z, v = zed_depth_original, vlp_depth
+    m = cp.isfinite(z) & (z > 0) & (z <= zed_max) & cp.isfinite(v) & (v > 0)
+    oran, zz = v[m] / z[m], z[m]
+    ok = (oran > ZED_OLCEK_ORAN[0]) & (oran < ZED_OLCEK_ORAN[1])
+    oran, zz = oran[ok], zz[ok]
+    n = int(oran.size)
+    if n < ZED_OLCEK_EN_AZ:
+        return zed_depth_original, dict(olcek=1.0, n=n, kutu=None)
+    s = min(max(float(cp.median(oran)), ZED_OLCEK_SINIR[0]), ZED_OLCEK_SINIR[1])
+    if mod == "tek":
+        return zed_depth_original * cp.float32(s), dict(olcek=s, n=n, kutu=None)
+    kenar = ZED_OLCEK_KUTU
+    merkez, kutu = [], []
+    for a, b in zip(kenar[:-1], kenar[1:]):
+        k = (zz >= a) & (zz < b)
+        sk = float(cp.median(oran[k])) if int(k.sum()) >= ZED_OLCEK_KUTU_EN_AZ else s
+        merkez.append(0.5 * (a + b))
+        kutu.append(min(max(sk, ZED_OLCEK_SINIR[0]), ZED_OLCEK_SINIR[1]))
+    olc = cp.interp(cp.nan_to_num(z, nan=0.0, posinf=0.0, neginf=0.0), cp.asarray(merkez, dtype=z.dtype),
+                    cp.asarray(kutu, dtype=z.dtype)).astype(z.dtype)
+    return cp.where(cp.isfinite(z), z * olc, z), dict(olcek=s, n=n, kutu=kutu)
+
+
 def zed_preproc(zed_depth_original, zed_max):
     """ZED derinliğinin boşluklarını doldurur (PG'nin başlangıç görüntüsü)."""
     zed_depth = zed_depth_original.copy()
@@ -691,6 +731,8 @@ class SensorFusionNode(Node):
         self.declare_parameter("pg_rehber", False)
         self.declare_parameter("pg_rehber_r", 4)
         self.declare_parameter("pg_rehber_eps", 0.001)
+        # ZED ölçek düzeltmesi PG'den önce, girdi LiDAR piksellerine göre: kapali (tez) | tek | kutu (zed_olcek_duzelt)
+        self.declare_parameter("pg_zed_olcek", "kapali")
         # LiDAR'ı kameraya nasıl düşürmeli: none (tez: kamera LiDAR'ın merkezinde) | tf (TF'teki kalibrasyon)
         self.declare_parameter("lidar_extrinsic", "none")
         self.declare_parameter("lidar_nearest", False)  # pikselde en yakın LiDAR noktası (tez: buluttaki ilk nokta)
@@ -760,6 +802,10 @@ class SensorFusionNode(Node):
         self.PG_REHBER = bool(self.get_parameter("pg_rehber").value)
         self.PG_REHBER_R = int(self.get_parameter("pg_rehber_r").value)
         self.PG_REHBER_EPS = float(self.get_parameter("pg_rehber_eps").value)
+        self.PG_ZED_OLCEK = str(self.get_parameter("pg_zed_olcek").value)
+        if self.PG_ZED_OLCEK not in ("kapali", "tek", "kutu"):
+            raise ValueError(f"pg_zed_olcek: 'kapali', 'tek' ya da 'kutu' olmalı, '{self.PG_ZED_OLCEK}' verildi")
+        self.zed_olcek_son = []
         self.LIDAR_EXTRINSIC = str(self.get_parameter("lidar_extrinsic").value)
         self.LIDAR_NEAREST = bool(self.get_parameter("lidar_nearest").value)
         self.PG_LPF_PAD = int(self.get_parameter("pg_lpf_pad").value)
@@ -903,7 +949,7 @@ class SensorFusionNode(Node):
         self.get_logger().info(f"pg_bosluk_gecersiz={self.PG_BOSLUK_GECERSIZ}, pg_bosluk_r={self.PG_BOSLUK_R}")
         self.get_logger().info(f"pg_hole_fill={self.PG_HOLE_FILL}, pg_lpf_maskeli={self.PG_LPF_MASKELI}, "
                                f"pg_zed_agirlik={self.PG_ZED_AGIRLIK}, pg_rehber={self.PG_REHBER} "
-                               f"(r={self.PG_REHBER_R}, eps={self.PG_REHBER_EPS})")
+                               f"(r={self.PG_REHBER_R}, eps={self.PG_REHBER_EPS}), pg_zed_olcek={self.PG_ZED_OLCEK}")
 
     def raw_scan_callback(self, msg: PointCloud2):
         st = msg.header.stamp
@@ -1065,6 +1111,15 @@ class SensorFusionNode(Node):
             x = cp.where(checker, colors[1], colors[0]).astype(cp.float32)
             x -= 2
             zed_depth_original = x
+
+        if self.PG_ZED_OLCEK != "kapali":
+            zed_depth_original, olcek_bilgi = zed_olcek_duzelt(zed_depth_original, vlp_depth, self.PG_ZED_OLCEK, self.ZED_MAX)
+            self.zed_olcek_son.append(olcek_bilgi["olcek"])
+            if len(self.zed_olcek_son) == 100:
+                o = np.array(self.zed_olcek_son)
+                self.get_logger().info(f"ZED ölçeği (son 100 kare): medyan {np.median(o):.4f}, en az {o.min():.4f}, "
+                                       f"en çok {o.max():.4f}; son kare {olcek_bilgi['n']} piksel, kutular {olcek_bilgi['kutu']}")
+                self.zed_olcek_son = []
 
         zed_depth = zed_preproc(zed_depth_original, self.ZED_MAX)
 

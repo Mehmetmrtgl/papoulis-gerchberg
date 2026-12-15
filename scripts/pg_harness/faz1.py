@@ -106,6 +106,8 @@ def varyant_coz(ad):
             kw["ncut"] = int(m.group(1)) / 100
         elif m := re.fullmatch(r"i(\d+)", t):
             kw["iterasyon"] = int(m.group(1))
+        elif t in ("o1", "o2"):
+            kw["_olcek"] = "tek" if t == "o1" else "kutu"     # pg_zed_olcek (varsayılan kapalı)
         else:
             raise ValueError(f"tanınmayan parça {t} ({ad})")
     return kw
@@ -163,6 +165,10 @@ def pg_kos(zed_raw_x, zed_pre, vB, gri_x, kw):
     k = {a: b for a, b in kw.items() if not a.startswith("_")}
     if kw.get("_rehber"):
         k["rehber"] = gri_x
+    if kw.get("_olcek"):
+        # düğümdeki sırayla: ZED ölçek düzeltmesi (girdi LiDAR görüntüsüne göre), sonra zed_preproc
+        zed_raw_x, _ = pgm.zed_olcek_duzelt(zed_raw_x, vB, kw["_olcek"], h.ZED_MAX)
+        zed_pre = pgm.zed_preproc(zed_raw_x, h.ZED_MAX)
     return h.pg_calistir(zed_raw_x, zed_pre, vB, "B", "lidar", **k)
 
 
@@ -195,6 +201,13 @@ def kare_isle(no, s, zed_raw, g, tarama, lu_c, lu_s, odom_c, odom_s, girdiler, v
             kare[f"{gi}_lidar_px"] = int(lp.sum())
             kare[f"{gi}_gok_payi"] = float(gk[lp].mean()) if lp.any() else np.nan
         kare[f"{gi}_orb_lidar"] = gecerli_pay(vBn, kx, ky)
+        for mod in sorted({kw["_olcek"] for kw in varyantlar.values() if kw.get("_olcek")}):
+            _, bilgi = pgm.zed_olcek_duzelt(zed_raw_x, vB, mod, h.ZED_MAX)   # gerçek girdiyle (halka saklanmamış)
+            kare[f"{gi}_olcek_{mod}"] = bilgi["olcek"]
+            kare[f"{gi}_olcek_n"] = bilgi["n"]
+            if mod == "kutu":
+                for j in range(len(pgm.ZED_OLCEK_KUTU) - 1):
+                    kare[f"{gi}_olcek_kutu{j}"] = bilgi["kutu"][j] if bilgi["kutu"] is not None else np.nan
         kare[f"{gi}_orb_mask_lidar"] = len(h.orb(g, vBn)[0])
         # yayının geçerlilik maskesi değişkenden bağımsız (ZED-geçerli ∪ bant içi LiDAR): ilk değişkenle bir kez
         yay, _, _, _ = pg_kos(zed_raw_x, zed_pre, vB, gri_x, next(iter(varyantlar.values())))
