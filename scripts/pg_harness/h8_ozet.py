@@ -33,8 +33,28 @@ KUT_M = np.concatenate([[0], np.geomspace(1e-3, 100, 300), [np.inf]])
 METRIK = ("kapsama", "sapma", "mae", "rmse", "medyan_mutlak", "medyan_goreli", "isaretli_goreli", "ic5", "ic10")
 
 
+def bolum_turu_gps(t_bag, gps_tum, bag_bas):
+    """Başka bir dizi için düz / dönüş bölümleri, o dizinin GPS'inden (bolum_degerlendir.gps_bolumle; 2 m, 5 °/s, pay 1).
+    gps_tum: TUM dosyası; bag_bas: kaydın başlangıç zamanı (s, metadata.yaml starting_time); t_bag: kayıttaki t (s)."""
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    import bolum_degerlendir as bd
+    gps = bd.tum_oku(gps_tum)
+    B = bd.gps_bolumle(gps[:, 0], gps[:, 1:4], argparse.Namespace(esik=5.0, parca=2.0, pay=1))
+    tk, don = B["tk"], B["don"]
+    tur = np.full(len(t_bag), "yok", dtype="<U5")
+    x = bag_bas + np.asarray(t_bag)
+    for b0, b1 in bd.kosular(don):
+        tur[(x >= tk[b0]) & (x < tk[b1])] = "donus" if don[b0] else "duz"
+    return tur
+
+
 def bolum_turu(t_bag):
-    """T6 bölümleri (GPS'e göre düz / dönüş): imu_govde_1 değerlendirmesinin bolum_listesi.csv'si."""
+    """T6 bölümleri (GPS'e göre düz / dönüş): imu_govde_1 değerlendirmesinin bolum_listesi.csv'si.
+    Varsayılan kapalı seçenek: PG_BOLUM_GPS (GPS TUM) ve PG_BAG_BAS (kaydın başlangıcı, s) verilirse bölümler o dizinin
+    GPS'inden (bolum_turu_gps)."""
+    if os.environ.get("PG_BOLUM_GPS"):
+        return bolum_turu_gps(t_bag, os.environ["PG_BOLUM_GPS"], float(os.environ["PG_BAG_BAS"]))
     d = os.path.join(KOK, "imu_govde_1", "degerlendirme")
     tg0 = float(open(os.path.join(d, "gps_fix_odometry.tum")).readline().split()[0])
     rows = [r for r in csv.DictReader(open(os.path.join(d, "bolum_listesi.csv"))) if r["kol"] == "zed"]

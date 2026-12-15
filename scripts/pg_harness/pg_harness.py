@@ -11,7 +11,8 @@
   taramanın çerçevesine getirilir (z = R_n^T (R_i x + p_i - p_n)); tarama başına en çok P nokta.
 - LiDAR -> kamera: citrusfarm_tf.launch.py'deki zincir (velodyne -> flir_blackfly -> zed2i_base_link -> optik).
 - ORB ve nokta derinliği RTAB-Map 0.23.14 gibi (Features2d.cpp, util2d::getDepth).
-Depo kökü bu dosyanın iki üst dizini (PG_KOK ile değiştirilebilir); bag: BAG (container içi yol).
+Depo kökü bu dosyanın iki üst dizini (PG_KOK ile değiştirilebilir); bag: BAG (container içi yol; PG_BAG ortam değişkeniyle
+başka bir dizi, ör. /citrus/04_13D_Jackal; verilmezse /citrus/01_13B_Jackal).
 """
 import ast
 import os
@@ -47,7 +48,7 @@ def np_(a):
     return a.get() if hasattr(a, "get") else a
 
 
-BAG = "/citrus/01_13B_Jackal"
+BAG = os.environ.get("PG_BAG") or "/citrus/01_13B_Jackal"
 T_VLP, T_ODOM = "/velodyne_points", "/jackal_velocity_controller/odom"
 T_DEP, T_RGB, T_CI = "/zed2i/zed_node/depth/depth_registered", "/zed2i/zed_node/left/image_rect_color", "/zed2i/zed_node/depth/camera_info"
 ZED_MAX, DIFF_MAX, NCUT, ITER, BUTTER = 20.0, 50.0, 0.16, 10, 3   # citrusfarm.yaml: zed_max, PG_DIFF_MAX, PG_NCUTOFF, PG_ITER
