@@ -2,7 +2,7 @@
 """LU/EKF hat koşularının özeti (ana makinede; önce kos.sh, citrusfarm_degerlendir.sh ve faz2_ozet.py koşmuş olmalı).
 
 Koşu başına yatay APE, yatay yol oranı ve yön payı (bolum_degerlendir tanımları; faz2.json'dan): zed, pg (ana hat, LU = 10
-tekerlek), pg_son (LU = 1), pg_ekf (LU = 10, EKF ile taşıma). EKF'nin kendi yörüngesi (/ekf/odom) aynı tanımlarla ayrıca
+tekerlek), pg_son (LU = 1), pg_ekf (LU = 10, EKF ile taşıma), pg_teker (pg_ekf'nin eşi, tekerlekle taşıma). EKF'nin kendi yörüngesi (/ekf/odom) aynı tanımlarla ayrıca
 değerlendirilir (<koşu>/ekf_degerlendirme/). Eşli farklar koşu başına; işaret testi ve kesin permütasyon testi (faz2_ozet).
 Bağlam: Aşama 2'nin 6 koşusundaki aynı kollar (zed, pg, pg_son).
 Kullanım: python3 hat_ozet.py results/lu_ekf_1 results/lu_ekf_2 ... [--baglam results/faz2_1 ...] [--json çıktı.json]
@@ -22,7 +22,7 @@ import bolum_degerlendir as bd  # noqa: E402
 from faz2_ozet import isaret_p, permutasyon_p  # noqa: E402
 
 A = argparse.Namespace(esik=5.0, parca=2.0, pay=1, tmax=0.05, bosluk=0.5, dizin="degerlendirme")
-KOLLAR = ("zed", "pg", "pg_son", "pg_ekf")
+KOLLAR = ("zed", "pg", "pg_son", "pg_ekf", "pg_teker")
 OLCU = (("ape_yatay", "yatay APE (m)"), ("yol_orani", "yol oranı"), ("ape_yalniz_yon", "yön payı (m)"))
 
 
@@ -74,7 +74,8 @@ def main():
             if v:
                 print(f"    ortalama {k:7s} {np.mean(v):.3f} [{min(v):.3f}, {max(v):.3f}] (n = {len(v)})")
     print("\n== Eşli farklar (A − B, koşu başına) ==")
-    ciftler = (("pg_ekf", "pg_son"), ("pg_ekf", "zed"), ("pg_ekf", "pg"), ("pg_son", "zed"))
+    ciftler = (("pg_ekf", "zed"), ("pg_ekf", "pg_son"), ("pg_ekf", "pg_teker"), ("pg_teker", "pg_son"), ("pg_ekf", "pg"),
+               ("pg_son", "zed"))
     ozet = {}
     for x, y in ciftler:
         for anah, et in OLCU:
