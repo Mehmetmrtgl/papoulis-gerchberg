@@ -12,7 +12,11 @@ Parametreler:
               r4 : 0, 4, 8, 12    (her dördüncü halka; −15°, −7°, +1°, +9°)
 VLP-16'da ring r'nin yükselişi −15° + 2°·r (ring yükseliş sırasında).
 """
-import numpy as np
+import os
+
+for _k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_k, "1")
+import numpy as np  # noqa: E402
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy

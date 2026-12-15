@@ -20,7 +20,11 @@ citrusfarm_tf: base_link → velodyne yalnız öteleme).
 import os
 from collections import deque
 
-import numpy as np
+# Küçük matris işlemleri: çok iş parçacıklı BLAS burada hızlandırmıyor, boşa dönüp çekirdek yiyor (kuru başlatmada düğüm
+# başına 3–5 çekirdek). numpy'den önce.
+for _k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_k, "1")
+import numpy as np  # noqa: E402
 
 
 # ---------------------------------------------------------------------------------------------------------------
