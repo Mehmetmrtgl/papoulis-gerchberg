@@ -143,6 +143,7 @@ def main():
             ("yol", "|yol oranı − 1|", lambda x: abs(x["yol_orani"] - 1) if x["yol_orani"] is not None else None),
             ("yol_orani", "yol oranı", lambda x: x["yol_orani"]),
             ("yon_payi", "yön payı (m)", lambda x: x["yon_payi"]),
+            ("kayip_bolum", "iz kaybı (bölüm)", lambda x: x["kayip_bolum"]),
             ("sifirlama", "sıfırlama", lambda x: x["sifirlama"]),
             ("kayip_sure_s", "kayıp süresi (s)", lambda x: x["kayip_sure_s"]),
             ("kayip_yol_m", "kayıp yolu (m)", lambda x: x["kayip_yol_m"]),
