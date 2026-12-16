@@ -1,5 +1,6 @@
-"""LaTeX tables (booktabs) in paper/tables/ from saved results. Horizontal APE everywhere (evo
---project_to_plane xy after SE(3) alignment, via cozunurluk_ozet.kosu); never the 3D value of ozet.txt."""
+"""LaTeX tables (booktabs) in paper/tables/ from saved results. Horizontal APE everywhere (bolum_degerlendir.py
+ape_yatay: Umeyama SE(3) alignment without scale, RMSE of the xy residual; read via cozunurluk_ozet.kosu); never the
+3D value of ozet.txt."""
 import csv
 import itertools
 import json
@@ -79,7 +80,7 @@ def odometry():
                          f"{perm_p(d):.3f}")
     status = "final" if all(s == "final" for s in status_all) else "draft"
     cap = ("CitrusFarm odometry: horizontal APE (mean [min, max] over runs, m), horizontal path-length ratio "
-           "(odometry / GPS-RTK), tracking-loss segments, RPE translation (\\%) and heading (deg/100 m) per run.")
+           "(odometry / GPS-RTK), tracking-loss segments, RPE over 10 m segments: translation (\\%) and heading (deg per 10 m), per run.")
     if status == "draft":
         cap += " DRAFT: scan-count x pose-source grid runs (6 per sequence); replaced by the final 10-run set."
     S.latex_table("odometry_citrusfarm", ["Seq.", "Method", "Hor. APE (m)", "Path ratio", "Losses", "RPE t. (\\%)",
