@@ -1,0 +1,140 @@
+# KITTI kanal deneyi: 16 kanal + önceki taramalar, 32 kanalla yarışabilir mi?
+
+Danışmanın sorusu: "16 kanallı bir LiDAR'ım var. Önceki taramaları şimdikine ekleyerek 32 kanallı bir LiDAR'la
+yarışabilir miyim?" KITTI'nin 64 kanallı HDL-64E'si halka seçerek 16 / 32 / 64 kanalı aynı sahnede verir; birikim ve
+PG (final yöntem) açık ve kapalı.
+
+Betikler `scripts/kitti/`, çıktılar `/home/mehmet/veri/kitti` (container'da `/kitti`). Ham veri
+`/dataset/kitti/raw` (container'da aynı yol, salt okunur).
+
+## 1. Veri ve doğrulama (`k_dogrula.py`, `zip_aralik.py`)
+
+- Ham eşzamanlı sürüşler (velodyne hareket düzeltmesiz, image_02 / image_03 düzeltilmiş renkli, OXTS):
+  `/dataset/kitti/raw/2011_09_30` (04–10) ve `2011_10_03` (00–02), tarih başına `calib_*.txt`. 03'ün ham sürüşü yok.
+- Odometri seti: `~/Downloads/data_odometry_{poses,calib}.zip` ve `devkit_odometry.zip`, açıldığı yer
+  `/home/mehmet/veri/kitti/odometry`.
+  - Renkli görüntü ve velodyne odometri zip'leri diskte yok.
+  - Piksel denetimi için renkli zip'ten (69 GB) yalnız gereken 30 kare HTTP aralık isteğiyle çekildi (42 MB):
+    `/home/mehmet/veri/kitti/odometry_ornek`.
+- Eşleme, devkit `readme.txt`'deki tablodan (dizi, sürüş, başlangıç ve bitiş karesi). Bütün 10 dizi geçti:
+
+| Denetim | Sonuç |
+|---|---|
+| Kare sayısı: bitiş − başlangıç + 1 = poses = times.txt = odometri image_2 (zip dizini) | 10/10 eşit |
+| Ham image_02 / image_03 / velodyne / oxts kare sayısı ≥ bitiş + 1 | 10/10 |
+| Piksel eşliği: odometri image_2 = ham image_02 (ilk, orta, son kare) | 30/30 kare bit bit aynı |
+| times.txt − ham image_00 damgası (başlangıca göre) | en çok 0.05 ms |
+| times.txt − ham image_02 damgası | 0.3–6.0 ms (image_00'dan alınmış) |
+| odometri calib P2 = ham P_rect_02; Tr = R_rect_00 · [R\|T]_velo_to_cam | fark 0 / < 1e-13 |
+
+- Devkit readme şunu da söylüyor: odometri setindeki velodyne taramaları hareket düzeltmeli. Bu yüzden LiDAR ham
+  sürüşten alınıyor.
+
+## 2. Girdiler
+
+### 2a. Halkalar (`k_ortak.halkalar`, denetim `k_halka.py`)
+
+KITTI taramasında halka alanı yok.
+
+- **Türetim:** noktalar dosyada halka halka saklı. Her halka ön-solda (azimut ≈ 0⁺) başlıyor ve azimut artarak dönüyor.
+  Halka sınırı, 4. çeyrekten (x > 0, y < 0) 1. çeyreğe geçiş.
+- **Kabul koşulu:** tam 64 parça çıkmalı ve parçaların ortanca yükselme açıları kesin azalan sırada olmalı (halka 0 en
+  üstte). Koşul tutmazsa tarama atılır.
+- **Yükselme açısıyla doğrulama:** tek başına yükselme açısı (merkezden) halkayı belirlemiyor. HDL-64E'nin her lazerinin
+  ~21 cm dikey kaçıklığı var. Sabit halka merkezine en yakın atama, tarama sırasıyla şu kadar uyuşuyor: 0–10 m'de %58,
+  10–20 m'de %67, 20 m'den ötede %0–2.
+- Lazer başına kaçıklık modeliyle (yükselme = θ_k + c_k / uzaklık, c ≈ 9–12 °·m) atama ise ayrı tutulan taramalarda
+  bütün uzaklık kutularında **%100** uyuşuyor. Yani tarama sırasından çıkan 64 halka, yükselme açısıyla tutarlı.
+- Dizi başına sonuçlar (her 100. tarama):
+
+| dizi | geçen tarama | nokta/halka en az / ortanca / en çok | yükselme üst … alt | kaçıklık modeliyle uyuşma |
+|---|---|---|---|---|
+| 00 | 46/46 | 883 / 2004 / 2167 | 2.83 … −23.62° | %100 |
+| 01 | **8/12** | 277 / 2027 / 2162 | 2.30 … −23.63° | %100 |
+| 02 | 47/47 | 983 / 2055 / 2167 | 2.82 … −23.62° | %100 |
+| 04 | 3/3 | 1124 / 2060 / 2170 | 2.69 … −23.64° | %100 |
+| 05 | 28/28 | 904 / 2054 / 2175 | 2.67 … −23.62° | %100 |
+| 06 | 12/12 | 1079 / 1979 / 2167 | 2.34 … −23.59° | %100 |
+| 07 | 12/12 | 1006 / 1974 / 2167 | 2.91 … −23.63° | %100 |
+| 08 | 41/41 | 852 / 2019 / 2172 | 2.64 … −23.61° | %100 |
+| 09 | 16/16 | 962 / 2029 / 2170 | 2.67 … −23.61° | %100 |
+| 10 | 13/13 | 1125 / 2076 / 2164 | 2.93 … −23.57° | %100 |
+
+- 01'de (otoyol) 4/12 tarama denetimi geçmedi. 01 bu yüzden şimdilik kullanılmıyor.
+
+### 2b. Nokta zamanı (deskew için)
+
+- `velodyne_points/timestamps_start` ve `timestamps_end` taramanın başı ve sonu; tarama süresi ortanca 103.7–104.2 ms.
+- `timestamps.txt` kamera tetiği: her dizide tam orta (oran 0.5000).
+- Tarama arkada (azimut ±180°) başlıyor ve yukarıdan bakınca saat yönünde dönüyor: f = ((180° − azimut) mod 360°) / 360°,
+  t = t_baş + f · (t_son − t_baş).
+- Yön veriyle sınandı: ardışık iki tarama GT pozlarıyla dünyaya taşındı ve taramalar arası en yakın komşu artığına
+  bakıldı. Saat yönü varsayımı 6/6 durumda en küçük artığı verdi (05, 07, 09; dönüş ve hızlı düz kesimler):
+
+| | saat yönü | saat yönü tersi | düzeltmesiz |
+|---|---|---|---|
+| 05 dönüş / düz | 4.70 / 4.64 cm | 4.82 / 4.91 | 4.79 / 4.71 |
+| 07 dönüş / düz | 4.33 / 4.15 | 4.49 / 4.33 | 4.41 / 4.24 |
+| 09 dönüş / düz | 5.48 / 4.93 | 5.72 / 5.41 | 5.54 / 5.15 |
+
+- Kamera zamanı olarak velodyne tetik zamanı kullanılıyor: kamera, lazer tam öne bakarken tetikleniyor. Bütün noktalar
+  bu ana deskew'lenir.
+
+### 2c. Kanal maskeleri ve saklı halkalar
+
+- **Değerlendirme halkaları:** r % 8 == 7 olan 8 halka (7, 15, …, 63). Bunlar **hiçbir girdiye girmez**.
+- **Girdi kümeleri**, hepsi saklanmayan halkalardan:
+  - 16 kanal = r % 4 == 0;
+  - 32 kanal = r % 2 == 0;
+  - "64" = saklanmayan 56 halka.
+  - 16 ⊂ 32 ⊂ 56; hiçbiri saklı halka içermiyor. Tablolarda "64" yazan her yerde 56 halka var.
+- Her saklı halka bir girdi halkasının hemen komşusu: 32 ve 56'da iki yanı da girdi, 16'da tek yanı.
+
+### 2d. Stereo derinlik (SGBM)
+
+- TartanGround ayarı aynen (`tg_pg.py`): MODE_SGBM_3WAY, numDisparities 128, blockSize 5, P1 = 200, P2 = 800,
+  disp12MaxDiff 1, uniquenessRatio 10, speckleWindowSize 100, speckleRange 2. Gri görüntü; Z = fx · B / d.
+- Görüntü boyu ve tabana göre uyarlama: KITTI'de fx · B ≈ 707 · 0.535 = 379 px·m (TartanGround 80 px·m).
+  - 128 fark adımı 3.0 m ve ötesini kapsıyor. Görüntünün alt satırındaki en yakın zemin ~6 m'de, bu yüzden aralık yeterli.
+  - Başka değişiklik yok; görüntü 1226 × 370 (09_30 sürüşleri).
+
+### 2e. Birikim pozları: final yöntemin EKF'si, OXTS ile (`k_ekf_kos.sh`, `config/kitti_ekf_oxts.yaml`)
+
+- KITTI'de tekerlek odometrisi yok. `citrusfarm_ekf_teker_imu.yaml` aynen kullanılıyor; yalnız düğüm, çerçeve ve konu
+  adları farklı.
+  - Tekerlek yerine OXTS ileri hızı (vf), σ 0.05 m/s.
+  - Microstrain yerine OXTS açısal hızları (wx, wy, wz).
+- **Not:** OXTS hızı GPS destekli. Bu yüzden tekerlek odometrisinden iyi.
+- **Jiroskop sapması** CitrusFarm'daki gibi duruş aralıklarından alınıyor (`k_oxts_sapma.py`; yatay hız < 0.05 m/s,
+  en az 2 s).
+  - 05'te 6.1 s, 07'de 5.2 s duruş var.
+  - Öteki dizilerde duruş yok; onlar duruşlu dizilerin ortancasını alıyor (09 aynı günün 05 ve 07'sinden).
+  - Sapma, girdi düğümünde çıkarılıyor; gürültü² jiroskop kovaryansı oluyor.
+- **Girdi sıklığı:** eşzamanlı OXTS 10 Hz. Bu sıklıkta EKF çıktısı ~0.1 s geride kalıyor.
+  - Bu yüzden girdi, ardışık örnekler arasında doğrusal ara değerle 100 Hz'e çıkarılıyor (çevrimdışı). Kovaryanslar
+    aynı.
+  - Dönme hatası, 07'de, 0.9 s'lik birikim penceresinde (10 tarama) ve GT'ye karşı:
+
+| girdi | dönme hatası ortanca / p95 | eğim (roll/pitch) ortanca | öteleme ortanca / p95 |
+|---|---|---|---|
+| 10 Hz (olduğu gibi) | 0.389° / 1.935° | 0.196° | 0.120 / 0.217 m |
+| 100 Hz ara değerli (kullanılan) | **0.255° / 1.153°** | **0.128°** | 0.120 / 0.211 m (hareketin %2.0'si) |
+
+- Kalan gecikme ~0.06 s ve OXTS'nin kendisinden geliyor: eşzamanlı wz'nin GT yaw hızıyla ilintisi −0.1 s kaymada en
+  yüksek (r = 0.9993, 0'da 0.9987). Düzeltilmedi, çünkü düzeltme GT'den kalibre edilmiş olurdu.
+- GT pozları birikimde kullanılmıyor. Yalnız derinlik değerlendirmesinde ayrı başvuru kolu olarak var ("_gt").
+
+### 2f. Birikim ve görünürlük
+
+- Final yöntemle aynı:
+  - 10 tarama;
+  - her nokta kendi zamanındaki pozla deskew'lenir (1 ms kutular);
+  - pg.visible_mask, tau 0.2. Başvuru en yeni taramanın aynı halka kümesi; deskew'li ve aynı çerçevede.
+- Görünürlük ızgarasının açı adımı HDL-64E'ye uyarlandı:
+  - halka içi azimut adımı ölçülen 0.1793–0.1795°, bütün dizilerde;
+  - buna göre 2008 bölme (VLP-16'da 0.2°, 1800 bölme);
+  - komşu ±1 bölme genişletmesi aynı.
+- Düğümdeki gibi yalnız x > 0 ve |azimut| < 51° olan noktalar kameraya düşürülür (z-tamponu, en yakın).
+- 12 karelik denemede (07):
+  - en yeni taramanın hiçbir noktası atılmadı;
+  - birikmiş noktaların %0.1'i (2 tarama), %0.3'ü (5) ve %0.5'i (10) atıldı.
