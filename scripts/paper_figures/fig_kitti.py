@@ -122,10 +122,18 @@ def channel_study(Dz, O):
               ("ort", "uzak", "Mean |error| (m)", 1, ["k_fused"], "away from LiDAR")]
     for c, (m, kume, ylab, f, fams, ptxt) in enumerate(panels):
         ax = fig.add_subplot(gs[0, c])
-        if m != "kapsam":
-            st = dstat(Dz, "stereo", kume if kume != "uzak" else "uzak_16_1_ekf")
+        if m != "kapsam" and kume != "uzak":
+            st = dstat(Dz, "stereo", kume)
             if st:
                 ax.axhline(st[m] * f, color=S.col("k_sgbm"), ls=S.ls("k_sgbm"), lw=0.9)
+        if kume == "uzak":
+            # the away-from-LiDAR set differs per input: SGBM on each input's own set (open markers)
+            ys = []
+            for ch in CHANNELS:
+                R_, n_ = ch[2].split("_")[1:3]
+                st = dstat(Dz, "stereo", f"uzak_{R_}_{n_}_ekf")
+                ys.append(st[m] * f if st else np.nan)
+            ax.plot(x, ys, ls="none", marker=S.mk("k_sgbm"), ms=4, mfc="white", mec=S.col("k_sgbm"), mew=0.9)
         for fam in fams:
             idx = 1 if fam == "k_sparse" else 2
             y, lo, hi = [], [], []
@@ -189,7 +197,8 @@ def channel_study(Dz, O):
                     "(the held-out rings r mod 8 = 7 are excluded from every input; 64* = the 56 other rings). "
                     "(a) Coverage of the held-out LiDAR points by the sparse input; (b, c) mean absolute depth error "
                     "of the fused depth against the held-out points, over all points and over points more than 2 px from "
-                    "the input LiDAR (horizontal line: SGBM, in (c) on the points away from the 16-ring input; "
+                    "the input LiDAR (horizontal line: SGBM; in (c) the point set depends on the input, and SGBM is shown on each "
+                    "input's own set as open diamonds; "
                     "whiskers: 95% block-bootstrap intervals over 2 s blocks; held-out LiDAR is a reference, not ground "
                     "truth). (d-f) KITTI translational error (100-800 m segments) of RTAB-Map visual odometry per sequence, "
                     "mean and range over 10 runs; band: SGBM. Accumulation uses the final method's EKF poses (OXTS "
@@ -419,7 +428,8 @@ def table_depth(Dz):
                   notes="Held-out rings r mod 8 = 7 are in no input; they are a reference, not ground truth. 64 = the 56 "
                         "rings that are not held out. Accumulation: 10 scans, final method's EKF poses, deskew, visibility "
                         "check; GT poses only in the reference row. Errors are given only where an arm covers at least "
-                        "1\\% of the point set.")
+                        "1\\% of the point set. 'Away from LiDAR' (> 2 px from the arm's own input LiDAR pixels) is a "
+                        "different point set for each input; SGBM is given on the set of Fused 16 + 10 scans.")
 
 
 def table_odometry(O):
