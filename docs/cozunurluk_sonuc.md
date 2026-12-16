@@ -132,7 +132,8 @@ düğümleri her karede çıktı verdi. İki istisna:
   yayımladı, VO'nun kare başına süresi olağan (ortanca 29 ms); kareler düğümler arası aktarımda kayboldu (o sırada yük
   ortalaması 30–37, öteki koşularda ~20). Koşu kenara alındı (`eski/cz04_B_5_aktarim`), serinin sonunda yeniden koşuluyor.
 - `cz04_A_5`: başvuru kolu zed ilk 6 dakikada dakikada 572–585 kare işledi (toplam %1.4 eksik); PG kolları tam. zed'in
-  APE'si (9.10 m) öteki koşuların aralığında (9.3–10.1 m). Koşu tutuldu.
+  yatay APE'si 6.35 m, son tablodaki öteki 11 koşunun aralığının (5.71–6.31 m) 0.03 m üstünde (2026-12-16 metrik
+  denetimi: bu satırda önce `ozet.txt`'teki 3B APE yazılmıştı, 9.10 m ve 9.3–10.1 m). Koşu tutuldu.
 
 Seyrek kollar her iki oturumda da dakikada ~390–430 kare işliyor. Bu yükten bağımsız, kolun kendi özelliği: seyrek
 derinlikle VO'nun kare başına süresi p90 ~135–180 ms (PG kollarında ~37 ms). RTAB-Map meşgulken gelen kareyi atlayıp en
