@@ -1,0 +1,39 @@
+# KITTI kanal deneyi: birikim pozları için final yöntemin EKF'si (citrusfarm_ekf_teker_imu.yaml'ın aynısı; yalnız düğüm,
+# çerçeve ve konu adları farklı). Tekerlek odometrisi yerine OXTS ileri hızı (vf), Microstrain yerine OXTS açısal hızları
+# (wx, wy, wz; sapması çıkmış). Girdiler scripts/kitti/k_ekf_girdi.py'den:
+#   odom0 /ekf_kitti/hiz : OXTS vf, yalnız ileri hız (vx); σ 0.05 m/s (CitrusFarm'daki tekerlekle aynı).
+#   imu0  /ekf_kitti/imu : OXTS wx wy wz − sapma (scripts/kitti/k_oxts_sapma.py), kovaryans duruştaki gürültü².
+# base_link = OXTS çerçevesi (imu_link; x ileri, y sol, z yukarı), TF gerekmez. OXTS hızı GPS destekli: tekerlekten iyi.
+ekf_kitti:
+  ros__parameters:
+    use_sim_time: true
+    frequency: 50.0
+    sensor_timeout: 0.2
+    two_d_mode: false
+    publish_tf: false
+    publish_acceleration: false
+    print_diagnostics: false
+    smooth_lagged_data: true
+    history_length: 1.0
+    map_frame: map
+    odom_frame: odom_kitti
+    base_link_frame: imu_link
+    world_frame: odom_kitti
+    odom0: /ekf_kitti/hiz
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  false, false,
+                   false, false, false,
+                   false, false, false]
+    odom0_differential: false
+    odom0_queue_size: 50
+    imu0: /ekf_kitti/imu
+    imu0_config: [false, false, false,
+                  false, false, false,
+                  false, false, false,
+                  true,  true,  true,
+                  false, false, false]
+    imu0_differential: false
+    imu0_relative: false
+    imu0_queue_size: 400
+    imu0_remove_gravitational_acceleration: false
