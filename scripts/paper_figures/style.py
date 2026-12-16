@@ -50,6 +50,14 @@ M = {
     # final batch: sparse 10 scans with the final method's chain (wheel+IMU poses, deskew, visibility), no PG
     "sparse10wi": ("Sparse LiDAR (10 scans)", "#008a17", (0, (1, 1.2, 4, 1.2)), "p"),
     "icp": ("LiDAR ICP", GRAY1, "-", "h"),
+    # KITTI channel study (HDL-64E rings selected as 16 / 32 / 56; accumulation = final method's EKF poses, deskew, visibility)
+    "k_sgbm": ("Stereo (SGBM)", "#00b894", (0, (5, 1.5, 1, 1.5)), "D"),
+    "k_sparse": ("Sparse LiDAR, 1 scan", "#f2a600", (0, (1, 1.2)), "v"),
+    "k_sparse_acc": ("Sparse LiDAR + 10 scans", "#008a17", (0, (1, 1.2, 4, 1.2)), "p"),
+    "k_fused": ("Fused, 1 scan", "#ec4647", (0, (5, 2)), "s"),
+    "k_fused_acc": ("Fused + 10 scans (final)", "#257de0", "-", "o"),
+    "k_ref": ("Fused + 10 scans (GT poses)", INK, (0, (2, 1)), "P"),
+    "k_gt": ("GT poses", GRAY3, "-", None),
 }
 # pose source for the scan-count x pose-source grid uses the 10-scan method colors
 POSE = {"wheel": "f10w", "wheel+IMU": "f10wi", "reference": "fref"}
