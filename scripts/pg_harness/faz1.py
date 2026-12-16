@@ -39,6 +39,19 @@ GIRDI_TANIM = {"H10": (10, "canli"), "H10s": (10, "sinirsiz"), "H1s": (1, "sinir
 EK_LU = {}
 EK_RGB = {}
 KARE_EK = [False]
+# Varsayılan kapalı (--gorunurluk TAU): her girdinin birikmiş bulutuna PG düğümünün görünürlük denetimi (sfitc/pg.py
+# visible_mask, PG_VISIBILITY=true'nun eşi). Başvuru en yeni taramanın girdide olan halkaları (H8'de saklananlar hariç).
+# Atılan nokta payı kare başına {gi}_gor_atilan (halka saklanmamış gerçek girdiyle; _kare.npz'de).
+GOR_TAU = [None]
+
+
+def gorunurluk(pts, rr, kk):
+    """bulut()'un (nokta, halka, yaş) çıktısı -> görünür noktalar ve atılan pay. GOR_TAU None ise dokunmaz."""
+    if GOR_TAU[0] is None:
+        return pts, np.nan
+    son = kk == 0
+    gor = h.np_(pgm.visible_mask(xp.asarray(pts), xp.asarray(pts[son]), xp.asarray(rr[son].astype(np.int32)), GOR_TAU[0]))
+    return pts[gor], float(1.0 - gor.mean()) if len(gor) else np.nan
 
 
 def girdi_coz(gi):
@@ -193,7 +206,9 @@ def kare_isle(no, s, zed_raw, g, tarama, lu_c, lu_s, odom_c, odom_s, girdiler, v
     # gerçek girdi (halka saklanmamış): ORB payları ve RTAB-Map gibi maskeli nokta sayısı
     for gi in girdiler:
         H, lu_ad = girdi_coz(gi)
-        pts, _, _ = lu_sec(lu_ad, lu_c, lu_s).bulut(H)
+        pts, atilan = gorunurluk(*lu_sec(lu_ad, lu_c, lu_s).bulut(H))
+        if GOR_TAU[0] is not None:
+            kare[f"{gi}_gor_atilan"] = atilan
         vB = h.lidar_goruntu(pts, CI, HW, "B")
         vBn = h.np_(vB)
         if KARE_EK[0]:
@@ -265,7 +280,7 @@ def kare_isle(no, s, zed_raw, g, tarama, lu_c, lu_s, odom_c, odom_s, girdiler, v
                  zed=oku(zed_raw, u, v))
         for gi in girdiler:
             H, lu_ad = girdi_coz(gi)
-            pts, _, _ = lu_sec(lu_ad, lu_c, lu_s).bulut(H, gizli=gizli)
+            pts, _ = gorunurluk(*lu_sec(lu_ad, lu_c, lu_s).bulut(H, gizli=gizli))
             vB = h.lidar_goruntu(pts, CI, HW, "B")
             d_lid, (iv, iu) = ndix.distance_transform_edt(~xp.isfinite(vB), return_indices=True)
             d_lid, iv, iu = h.np_(d_lid), h.np_(iv), h.np_(iu)
@@ -301,7 +316,12 @@ def main():
     p.add_argument("--adim", type=float, default=1.0)
     p.add_argument("--poz", action="append", default=[], help="ek poz kaynağı ad=TUM (girdi H<n>@ad için); varsayılan yok")
     p.add_argument("--kare_ek", action="store_true", help="kare başına LiDAR pikseli ve gökyüzü payı; varsayılan kapalı")
+    p.add_argument("--gorunurluk", type=float, default=None,
+                   help="birikmiş buluta görünürlük denetimi, sınır tau (PG_VISIBILITY_TAU gibi, ör. 0.2); varsayılan kapalı")
     a = p.parse_args()
+    if a.gorunurluk is not None:
+        assert h.GPU, "--gorunurluk visible_mask'i (CuPy) kullanıyor: HARNESS_GPU=1 gerekli"
+        GOR_TAU[0] = a.gorunurluk
     for pz in a.poz:
         ad, yol = pz.split("=", 1)
         T = np.loadtxt(yol, ndmin=2)
