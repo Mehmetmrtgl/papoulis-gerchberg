@@ -38,14 +38,29 @@ KITTI taramasında halka alanı yok.
 
 - **Türetim:** noktalar dosyada halka halka saklı. Her halka ön-solda (azimut ≈ 0⁺) başlıyor ve azimut artarak dönüyor.
   Halka sınırı, 4. çeyrekten (x > 0, y < 0) 1. çeyreğe geçiş.
-- **Kabul koşulu:** tam 64 parça çıkmalı ve parçaların ortanca yükselme açıları kesin azalan sırada olmalı (halka 0 en
-  üstte). Koşul tutmazsa tarama atılır.
-- **Yükselme açısıyla doğrulama:** tek başına yükselme açısı (merkezden) halkayı belirlemiyor. HDL-64E'nin her lazerinin
-  ~21 cm dikey kaçıklığı var. Sabit halka merkezine en yakın atama, tarama sırasıyla şu kadar uyuşuyor: 0–10 m'de %58,
-  10–20 m'de %67, 20 m'den ötede %0–2.
-- Lazer başına kaçıklık modeliyle (yükselme = θ_k + c_k / uzaklık, c ≈ 9–12 °·m) atama ise ayrı tutulan taramalarda
-  bütün uzaklık kutularında **%100** uyuşuyor. Yani tarama sırasından çıkan 64 halka, yükselme açısıyla tutarlı.
-- Dizi başına sonuçlar (her 100. tarama):
+- **Kabul koşulu:** tam 64 parça çıkmalı ve parçaların kaçıklıkla düzeltilmiş ortanca yükselmeleri kesin azalan sırada
+  olmalı (halka 0 en üstte). Koşul tutmazsa tarama atılır.
+- **Neden kaçıklık modeli:** tek başına yükselme açısı (merkezden) halkayı belirlemiyor. HDL-64E'nin her lazerinin dikey
+  kaçıklığı var.
+  - Sabit halka merkezine en yakın atama, tarama sırasıyla şu kadar uyuşuyor: 0–10 m'de %58, 10–20 m'de %67, 20 m'den
+    ötede %0–2.
+  - Lazer başına kaçıklık modeli: yükselme = θ_k + c_k / uzaklık. c_k üst 32 lazerde 11.2–12.0 °·m (~0.21 m kaçıklık),
+    alt 32'de 6.0–7.1 °·m (~0.12 m).
+  - Modelle atama, ayrı tutulan taramalarda bütün uzaklık kutularında **%100** uyuşuyor. Yani tarama sırasından çıkan 64
+    halka yükselme açısıyla tutarlı.
+  - `k_ortak.KACIK_THETA` / `KACIK_C`: dokuz dizide ayrı ayrı oturtulan modelin ortancası (`k_halka.py`).
+- **İlk sürümün denetimi düzeltmesiz ortanca yükselmeydi.** Yakın nesne gören bir alt halkanın ortancası, kaçıklık yüzünden
+  üstteki halkanın ortancasının üstüne çıkabiliyor (örnek: 07 tarama 45, halka 30 ve 31; ortanca uzaklık 9.0 ve 6.2 m).
+  Bu yüzden düzeltildi. Bütün taramalarda:
+
+| dizi | tarama | düzeltmesiz denetimden geçen | düzeltilmiş denetimden geçen | modelle atamanın tarama sırasıyla uyuşması (en kötü tarama) |
+|---|---|---|---|---|
+| 05 | 2761 | 2755 | **2761** | %100 |
+| 07 | 1101 | 1080 | **1101** | %100 |
+| 09 | 1591 | 1584 | **1591** | %100 |
+
+  Geçmeyen taramaların hepsi tam 64 parçaya ayrılıyordu; yani düşmeye parçalama değil, sıralama koşulu yol açıyordu.
+- Dizi başına özet (her 100. tarama, düzeltmesiz denetimle; nokta sayıları ve açılar denetimden bağımsız):
 
 | dizi | geçen tarama | nokta/halka en az / ortanca / en çok | yükselme üst … alt | kaçıklık modeliyle uyuşma |
 |---|---|---|---|---|
@@ -60,7 +75,7 @@ KITTI taramasında halka alanı yok.
 | 09 | 16/16 | 962 / 2029 / 2170 | 2.67 … −23.61° | %100 |
 | 10 | 13/13 | 1125 / 2076 / 2164 | 2.93 … −23.57° | %100 |
 
-- 01'de (otoyol) 4/12 tarama denetimi geçmedi. 01 bu yüzden şimdilik kullanılmıyor.
+- 01'de (otoyol) 4/12 tarama denetimi geçmedi; düzeltilmiş denetimle de 12 taramadan 4'ü geçmiyor. 01 bu yüzden kullanılmıyor.
 
 ### 2b. Nokta zamanı (deskew için)
 
@@ -138,3 +153,14 @@ KITTI taramasında halka alanı yok.
 - 12 karelik denemede (07):
   - en yeni taramanın hiçbir noktası atılmadı;
   - birikmiş noktaların %0.1'i (2 tarama), %0.3'ü (5) ve %0.5'i (10) atıldı.
+
+## İşletim notu
+
+- `scripts/stop_inside.sh` (her CitrusFarm koşusunun sonunda) container'da komut satırında `ros2 run`, `ekf_node`,
+  `rtabmap` vb. geçen bütün süreçleri önce INT, 10 s sonra KILL ile kapatır.
+- Gece serisi sırasında container'da çalışan KITTI EKF koşularım bu desene uydu. Sonuçları:
+  - son01_1'in değerlendirmesindeki evo_ape (argümanında `rtabmap_…` var) KILL ile kesildi;
+  - 02'nin EKF girdi süreci öksüz kaldı ve 04, 06, 08'in EKF girdisine karıştı. Bu dört dizinin EKF'si silindi ve
+    seriden sonra yeniden koşulacak.
+- Koşunun kendisi etkilenmedi (kare sayıları normal); son01_1 seriden sonra yeniden değerlendirilir.
+- **Kural:** CitrusFarm hattı çalışırken container'da KITTI işi yok.
