@@ -154,6 +154,77 @@ KITTI taramasında halka alanı yok.
   - en yeni taramanın hiçbir noktası atılmadı;
   - birikmiş noktaların %0.1'i (2 tarama), %0.3'ü (5) ve %0.5'i (10) atıldı.
 
+## 3. Derinlik kolları (`k_derinlik.py`)
+
+- **Stereo (SGBM):** 2d'deki gibi.
+- **Seyrek LiDAR (PG yok):** girdi LiDAR'ının kendi pikselleri.
+  - 16 / 32 / 64 halka × 1 tarama;
+  - 16 halka × 10 tarama (birikim 2f'deki gibi).
+  - Derinlik değerlendirmesi için ayrıca 16 × 2 ve 16 × 5 tarama.
+- **Final yöntem (PG):** 16 × 1, 16 × 10, 32 × 1, 64 × 1 (değerlendirmede ayrıca 16 × 2 ve 16 × 5).
+  - `pg_harness.pg_calistir(S, zed_preproc(S), LiDAR, "B", "lidar", maskeli=True, zed_agirlik=0.25, iterasyon=5)`;
+  - öteki parametreler `paper/methods_params.md`'deki gibi.
+  - SGBM, ZED derinliğinin yerini alır.
+- **Başvuru kolu (yalnız derinlik):** "16 × 10, GT pozları". Odometriye girmez.
+
+## 4. Çevrimdışı derinlik değerlendirmesi (`k_derinlik.py` + `k_derinlik_ozet.py`)
+
+- **Kaynak:** bu taramanın saklı halkaları, GT pozlarıyla kamera zamanına deskew'lenmiş ve cam2'ye düşürülmüş.
+  - Örtülü noktalar çıkarılır (CitrusFarm saklı halka testiyle aynı kural): son 10 taramanın bütün halkalarının
+    z-tamponunda 7 × 7 en küçük değer < 0.9 × kaynak.
+  - Aynı piksele düşen noktalardan en yakını kalır.
+  - Saklı halkalar bir başvuru; gerçek doğru değil.
+- **Ölçüler** (kol başına, kaynak pikselinde):
+  - kapsam;
+  - |e|/g ortancası (log ızgara histogramı);
+  - ortalama |e|;
+  - işaretli sapma (kol − kaynak).
+- **Kümeler:**
+  - bütün kaynaklar;
+  - kolun kendi girdi LiDAR'ına 2 pikselden uzak olanlar (SGBM her girdi kümesinin kendi uzak kümesinde);
+  - kolun geçerli derinliğiyle seçilen ORB 2000 noktasına ≤ 2 px olanlar;
+  - en yakın girdi LiDAR pikseline uzaklık kutuları (PG ve SGBM aynı noktalarda).
+- **Güven aralığı:** %95, 2 s'lik (20 kare) blokların bootstrap'ıyla (2000 tekrar).
+- **Hata gösterilmeyen kollar:** bir kol nokta kümesinin %1'inden azını kapsıyorsa hata gösterilmez. 1 taramalı seyrek
+  girdiler saklı halkaları yapı gereği neredeyse hiç kapsamaz; birkaç tesadüfi noktanın hatası yanıltıcı olur.
+
+## 5. Odometri bag'i ve ayarlar (`k_derinlik.py --bag`, `k_odom_ic.sh`)
+
+- **Bag içeriği:** dizi başına tek bag (mcap):
+  - `/kitti/image_02` (bgr8), `/kitti/camera_info` (K, P = [K | 0], frame `kitti_cam2`);
+  - `/kitti/derinlik/<kol>` (32FC1, geçersiz NaN). Kollar: stereo, seyrek_16_1, seyrek_32_1, seyrek_64_1,
+    seyrek_16_10, pg_16_1, pg_16_10, pg_32_1, pg_64_1.
+  - Damga: velodyne tetik zamanı.
+- **RTAB-Map:** her kol için bir `rgbd_odometry`.
+  - Ayarlar CitrusFarm'dakiyle aynı: `citrusfarm_odom.yaml` ve Odom/ResetCountdown 1 (final koşulardaki ODOM_SIFIRLA=1),
+    `fastdds_kucuk.xml`.
+  - Tek fark: IMU yok (`wait_imu_to_init:=false`). OXTS yönelimi GPS destekli olduğu için verilmez.
+  - base_link = velo; base_link → kitti_cam2 statik TF kalibrasyondan gelir. Bu yüzden kayıt doğrudan T_w_velo
+    çerçevesinde ve GT ile aynı.
+- **Oynatma:** bütün kollar aynı oynatmada (`--clock 100`). Koşular arasında 30 s; daemon durdurulur ve shm temizlenir.
+- **Hız seçimi** (`k_kare_denetim.py`):
+  - 07'de 1.0 hızla kuru başlatma. Her kol karelerin ≥ %98'ini işlerse 1.0.
+  - Tutmazsa 0.5 ile ikinci kuru başlatma yapılır. Hız yarıya inince kare oranı 2 puandan az artan kol kendi işleme
+    hızıyla sınırlı sayılır ve kararı etkilemez (CitrusFarm'daki seyrek 1 tarama kolu gibi).
+  - Yükle sınırlı kol 0.5'te ≥ %98 ise 0.5 seçilir; değilse durulur.
+  - Eksik ya da karelerin %30'undan azını işleyen kol varsa da durulur.
+
+## 6. Odometri değerlendirmesi (`k_odom_degerlendir.py`)
+
+- **Koşular:** 10 koşu × (05, 07, 09).
+- **Kol başına ölçüler:**
+  - yatay APE (birincil) ve 3B APE: geçerli pozlar, tek SE(3) Umeyama hizalaması, ölçeksiz;
+  - KITTI t_err (%) ve r_err (°/m): devkit gibi, 100–800 m bölümler, her 10 karede başlangıç, cam0 çerçevesinde;
+  - yol oranı;
+  - iz kaybı (bölüm, süre, pay);
+  - RPE (10 m'lik bölümler).
+- **Eşli testler:** aynı oynatmada koşu başına A − B; işaret testi ve kesin permütasyon (işaret çevirme). Sorular:
+  - 16 + birikim − 32, PG'siz ve PG'li;
+  - final PG 16 + birikim − seyrek 32 ve 64;
+  - final PG 16 + birikim − SGBM.
+- **Dışlanan koşular:** zamanın %5'inden fazlasında izi kaybolan kol-koşu hata sütunlarına ve testlere girmez; sayısı
+  verilir.
+
 ## İşletim notu
 
 - `scripts/stop_inside.sh` (her CitrusFarm koşusunun sonunda) container'da komut satırında `ros2 run`, `ekf_node`,
