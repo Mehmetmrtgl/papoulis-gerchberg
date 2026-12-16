@@ -450,7 +450,7 @@ def table_odometry(O):
                              if kp else "\\multicolumn{7}{l}{no output}"])
             else:
                 rows.append([SEQ_NAME[seq] if first else "", lab, f"{ape[0]:.2f} [{ape[1]:.2f}, {ape[2]:.2f}]", f"{a3[0]:.2f}",
-                             f"{te[0]:.2f}", f"{1000 * re_[0]:.2f}", f"{yol[0]:.3f}", f"{100 * kp[0]:.1f}",
+                             f"{te[0]:.2f}", f"{re_[0]:.4f}", f"{yol[0]:.3f}", f"{100 * kp[0]:.1f}",
                              f"{ape[3]}/{nrun}"])
             first = False
         for qname, A, B in QUESTIONS:
@@ -464,7 +464,7 @@ def table_odometry(O):
                              f"{np.mean(d):+.2f} {unit}, A lower in {sum(x < 0 for x in d)}/{len(d)}, sign $p$ = "
                              f"{sign_p(d):.3f}, permutation $p$ = {perm_p(d):.3f}")
     S.latex_table("kitti_odometry", ["Seq.", "Arm", "Hor. APE (m)", "3D APE (m)", "$t_{err}$ (\\%)",
-                                     "$r_{err}$ (deg/km)", "Path ratio", "Lost (\\%)", "Runs"], rows,
+                                     "$r_{err}$ (deg/m)", "Path ratio", "Lost (\\%)", "Runs"], rows,
                   "KITTI odometry (RTAB-Map rgbd\\_odometry, CitrusFarm settings without IMU; 10 runs per sequence, all "
                   "arms on the same replay): horizontal APE mean [min, max], 3D APE, KITTI translational and rotational "
                   "errors over 100--800 m segments, path-length ratio, share of time with lost tracking.",
