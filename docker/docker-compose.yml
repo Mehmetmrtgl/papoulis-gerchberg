@@ -34,6 +34,9 @@ services:
       #   CITRUS_DIR : ROS 2'ye çevrilmiş CitrusFarm  -> /citrus
       - ${DATA_DIR}:/data:ro
       - ${CITRUS_DIR}:/citrus:ro
+      # KITTI: ham sürüşler (salt okunur) ve işlenmiş çıktılar (yazılabilir). Yolları .env değiştirebilir.
+      - ${KITTI_HAM_DIR:-/dataset/kitti}:/dataset/kitti:ro
+      - ${KITTI_CIKTI_DIR:-/home/mehmet/veri/kitti}:/kitti
       # ZED kameranın fabrika kalibrasyonu (SN36119136.conf). SDK SVO'yu açarken bunu ister;
       # burada durduğu için internet gerekmez.
       - ../zed_settings:/usr/local/zed/settings
