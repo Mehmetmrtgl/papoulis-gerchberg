@@ -241,3 +241,91 @@ Görünürlüksüz 10 taramalı değerler §3b'den (eşli küme neredeyse aynı)
   - en yeni ham taraması bulunamayan kare ~1400'de 25–32 (o kareler denetimsiz geçiyor).
 - `citrusfarm_degerlendir.sh` yeni kolları tanımıyordu; eklendi (commit aşağıda). Kuru başlatmanın APE'si
   kullanılmıyor. Tam koşular başladı: 04 ve 01 sırayla, 6'şar.
+
+### Sonuçlar (12 koşu: `ti04_1..6`, `ti01_1..6`; 2026-12-16 12:17–16:04)
+
+- **Koşu kalitesi:**
+  - 12 koşu da hatasız bitti (çıkış 0).
+  - Görsel kolların kare oranı zed'in 0.991–0.997'si; zed'in en çok 11 kare/dk gerisinde (kabul düzeyi içinde).
+  - Değerlendiricinin günlüğe yazdığı `APE` evo'nun 3B APE'si (yatay + dikey). Aşağıdakiler yatay APE
+    (`bolumler.csv`, `izgara_ozet.py`); kollar arasındaki sıra ikisinde farklı olabiliyor.
+- Tam tablolar ve bütün eşli farklar: [teker_imu_izgara_tablolar.md](teker_imu_izgara_tablolar.md).
+
+**04_13D** (ortalama [en az–en çok], 6 koşu)
+
+| Kol | Yatay APE (m) | Yol oranı | İz kaybı (bölüm / s) | RPE öteleme (%) | RPE yön (°/10 m) | Görünürlüğün attığı % |
+|---|---|---|---|---|---|---|
+| ZED | 5.99 [5.76–6.26] | 0.993 | 35 / 10.7 | 2.86 | 2.13 | – |
+| tekerlek, 5 | 3.79 [3.58–3.89] | 1.012 | 6 / 1.9 | 2.69 | 1.93 | 4.9 |
+| tekerlek + IMU, 5 | 5.17 [4.74–5.40] | 1.019 | 1 / 0.3 | 3.04 | 1.94 | 2.8 |
+| başvuru, 5 (I16) | 4.33 [3.73–4.84] | 1.017 | 2 / 0.6 | 2.86 | 1.95 | 3.0 |
+| tekerlek, 10 | 4.10 [3.79–4.45] | 1.007 | 2 / 0.6 | 2.78 | 1.94 | 6.8 |
+| tekerlek + IMU, 10 | 4.13 [4.01–4.34] | 1.019 | 0 / 0.0 | 2.69 | 1.79 | 4.1 |
+| başvuru, 10 | 3.96 [3.82–4.04] | 1.014 | 1 / 0.3 | 2.38 | 1.75 | 4.5 |
+
+**01_13B** (ortalama [en az–en çok], 6 koşu)
+
+| Kol | Yatay APE (m) | Yol oranı | İz kaybı (bölüm / s) | RPE öteleme (%) | RPE yön (°/10 m) | Görünürlüğün attığı % |
+|---|---|---|---|---|---|---|
+| ZED | 4.96 [4.60–5.42] | 1.013 | 0 / 0 | 2.41 | 1.88 | – |
+| tekerlek, 5 | 4.59 [4.07–5.19] | 1.019 | 0 / 0 | 2.67 | 1.81 | 3.5 |
+| tekerlek + IMU, 5 | 5.36 [5.00–6.00] | 1.022 | 0 / 0 | 2.93 | 1.85 | 1.9 |
+| başvuru, 5 (I16) | 4.10 [3.16–4.97] | 1.019 | 0 / 0 | 2.68 | 1.81 | 2.0 |
+| tekerlek, 10 | 4.18 [3.41–4.55] | 1.019 | 0 / 0 | 2.70 | 1.81 | 5.2 |
+| tekerlek + IMU, 10 | 3.23 [2.69–3.95] | 1.024 | 0 / 0 | 3.06 | 1.87 | 3.3 |
+| başvuru, 10 | 3.48 [3.11–3.78] | 1.017 | 0 / 0 | 2.56 | 1.77 | 3.5 |
+
+**İstenen eşli farklar** (yeni = tekerlek + IMU, 10 tarama; A − B, negatif = yeni daha iyi; aynı işaretli koşu
+sayısı; işaret / permütasyon p; RPE B'ye göre göreli)
+
+| Karşılaştırma | Dizi | Yatay APE farkı (m) | işaret | p | RPE öteleme | RPE yön | Kural |
+|---|---|---|---|---|---|---|---|
+| yeni − şimdiki (tekerlek, 10) | 04 | +0.04 | 4/6 | 0.688 / 0.812 | −3.7% (p 0.031) | −9.3% (p 0.031) | karşılanmadı |
+| | 01 | −0.96 | 6/6 | 0.031 / 0.031 | +13.3% (p 0.031) | +3.0% (p 0.031) | APE'de karşılandı; RPE öteleme %13 kötü |
+| yeni − ZED | 04 | −1.86 | 6/6 | 0.031 / 0.031 | −2.2% (p 0.031) | −15.3% (p 0.031) | APE ve RPE yön karşılandı |
+| | 01 | −1.74 | 6/6 | 0.031 / 0.031 | +27.1% (p 0.031) | −0.7% (p 0.688) | APE'de karşılandı; RPE öteleme %27 kötü |
+| yeni − I16 (başvuru, 5) | 04 | −0.20 | 4/6 | 0.688 / 0.312 | −5.3% (p 0.031) | −8.3% (p 0.031) | karşılanmadı |
+| | 01 | −0.87 | 5/6 | 0.219 / 0.062 | +14.0% (p 0.031) | +3.1% (p 0.031) | APE'de karşılanmadı (5/6); RPE öteleme %14 kötü |
+
+**Tarama sayısı ve poz kaynağının etkileri** (yatay APE farkı, m; işaret; kural = 6/6 ve |ort.| ≥ 0.5 m)
+
+| Etki | 04 | 01 |
+|---|---|---|
+| tarama, tekerlek: 10 − 5 | +0.31 (5/6) | −0.40 (4/6) |
+| tarama, tekerlek + IMU: 10 − 5 | **−1.04 (6/6)** | **−2.13 (6/6)** |
+| tarama, başvuru: 10 − 5 | −0.36 (4/6) | **−0.62 (6/6)** |
+| tarama ana etkisi | −0.37 (6/6, < 0.5 m) | **−1.05 (6/6)** |
+| poz, 5: başvuru − tekerlek | +0.54 (5/6) | −0.48 (4/6) |
+| poz, 10: başvuru − tekerlek | −0.13 (4/6) | −0.70 (5/6) |
+| poz ana etkisi: başvuru − tekerlek | +0.20 (5/6) | **−0.59 (6/6)** |
+| poz, 5: tekerlek + IMU − tekerlek | **+1.38 (6/6)** | **+0.77 (6/6)** |
+| poz, 10: tekerlek + IMU − tekerlek | +0.04 (4/6) | **−0.96 (6/6)** |
+| poz ana etkisi: tekerlek + IMU − tekerlek | **+0.71 (6/6)** | −0.09 (3/6) |
+| poz, 5: tekerlek + IMU − başvuru | **+0.85 (6/6)** | **+1.26 (6/6)** |
+| poz, 10: tekerlek + IMU − başvuru | +0.17 (6/6, < 0.5 m) | −0.26 (5/6) |
+| etkileşim: (başvuru − tekerlek) 10'da − 5'te | −0.67 (5/6) | −0.22 (4/6) |
+
+**Yorum**
+
+- **ZED'e göre:** tekerlek + IMU 10 tarama iki dizide de yatay APE'de ZED'den iyi (−1.86 / −1.74 m, 6/6).
+  01'de RPE ötelemesi ZED'den %27 kötü; 04'te RPE yön %15 iyi.
+- **Tekerlek + IMU, tekerleğe göre:** sonuç tarama sayısına bağlı ve iki dizide aynı değil.
+  - 10 taramada 01'de iyi (−0.96 m, 6/6), 04'te fark yok (+0.04 m).
+  - 5 taramada iki dizide de kötü (+1.38 / +0.77 m, 6/6).
+- **Tarama sayısının etkisi (10 − 5):** iyi pozla büyük ve tutarlı, tekerlek pozuyla yok.
+  - Tekerlek + IMU'da −1.04 / −2.13 m (6/6); başvuruda −0.36 / −0.62 m.
+  - Tekerlekte +0.31 / −0.40 m (işaret tutarsız).
+- **Poz kalitesinin etkisi (başvuru − tekerlek):** küçük ve tutarsız. Ana etki 04'te +0.20 m (5/6), 01'de
+  −0.59 m (6/6). Etkileşim iki dizide de beklenen yönde (−0.67 / −0.22 m), işaret testinden geçmiyor.
+- **Tekerlek + IMU ile başvuru ayrı davranıyor.** Çevrimdışı denetimlerde ikisi neredeyse aynıydı:
+  1 s'lik dönme hatası RMS 0.31/0.60/0.39° ve 0.29/0.53/0.34°; H8 ort. |e| farkı en çok 0.011 m; yanlılık 04'te
+  0.781 / 0.784 m, 01'de 0.142 / 0.139 m. Odometride ise 5 taramada tekerlek + IMU başvurudan iki dizide de
+  kötü (+0.85 / +1.26 m, 6/6).
+  - Tekerlek + IMU kollarının yol oranı en yüksek (04: 1.019, 01: 1.022–1.024).
+  - 01'de iki kolun RPE ötelemesi de en kötü (2.93 / 3.06 %).
+  - Bunun nedeni ölçtüğümüz poz ve derinlik denetimlerinde görünmüyor; ayrı bir inceleme ister.
+- **"İdeal LiDAR" karşılaştırması:**
+  - En düşük yatay APE 04'te tekerlek 5 (3.79 m), 01'de tekerlek + IMU 10 (3.23 m).
+  - Başvuru 10, iki dizide de en iyi iki ya da üç kol içinde (3.96 / 3.48 m).
+  - Aynı tarama sayısında başvuru pozu tekerleği tutarlı biçimde geçmiyor. Bu yüzden ideal LiDAR kolunun avantajı
+    poz kalitesinden çok tarama sayısıyla geliyor; o da yalnız iyi pozla.
