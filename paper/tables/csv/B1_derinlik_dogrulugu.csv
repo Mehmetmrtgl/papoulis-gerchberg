@@ -1,0 +1,21 @@
+yontem,yari,deger,alt_95,ust_95
+LiDAR only (LU=1),development,11.98,11.02,12.82
+LiDAR only (LU=1),test,11.33,10.77,11.83
+PG final,development,5.11,4.95,5.31
+PG final,test,5.07,4.91,5.24
+PG default,development,5.87,5.53,6.25
+PG default,test,5.45,5.25,5.66
+ZED,development,5.16,4.99,5.36
+ZED,test,5.14,4.97,5.31
+Linear interp. (reference),development,3.7,3.61,3.79
+Linear interp. (reference),test,3.57,3.5,3.64
+LiDAR only (LU=1) [m],development,2.965,2.408,3.542
+LiDAR only (LU=1) [m],test,1.622,1.487,1.769
+PG final [m],development,0.543,0.506,0.582
+PG final [m],test,0.519,0.491,0.55
+PG default [m],development,0.983,0.871,1.098
+PG default [m],test,0.721,0.675,0.782
+ZED [m],development,0.543,0.506,0.58
+ZED [m],test,0.521,0.494,0.553
+Linear interp. (reference) [m],development,1.203,0.987,1.447
+Linear interp. (reference) [m],test,0.668,0.614,0.724

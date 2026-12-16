@@ -1,0 +1,13 @@
+kol,bilesen,ortalama_m,en_az,en_cok,n
+ZED (visual),yatay,4.779,2.573,6.871,11
+PG default (visual),yatay,4.518,3.546,5.927,11
+LiDAR ICP,yatay,8.832,8.247,12.185,11
+ICP on PG depth cloud,yatay,12.767,11.372,18.0,11
+"ICP, raw scan (control)",yatay,8.738,8.246,9.23,2
+"ICP, raw scan + PG fill",yatay,13.542,13.521,13.564,2
+ZED (visual),dikey,4.388,2.229,5.746,11
+PG default (visual),dikey,3.151,1.269,5.468,11
+LiDAR ICP,dikey,3.59,1.963,3.814,11
+ICP on PG depth cloud,dikey,4.458,3.389,5.401,11
+"ICP, raw scan (control)",dikey,3.556,3.298,3.813,2
+"ICP, raw scan + PG fill",dikey,7.719,7.665,7.774,2

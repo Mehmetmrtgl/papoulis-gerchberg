@@ -1,0 +1,412 @@
+{
+ "accum_lidar_overlay_uturn": {
+  "caption": "LiDAR points over RGB in the middle of a U-turn: newest scan only (1 scan) and 10 scans transferred with wheel odometry (color = scan age); bottom row: zoom where the 10-scan points spill into the sky (gray line: sky boundary, 3 px inside). Wheel odometry misplaces older scans during the turn.",
+  "height_in": 4.55,
+  "notes": "figure text moved to caption: Zoom: grey line = sky boundary (3 px inside). LiDAR cannot return from the sky.",
+  "section": "Experiments / accumulation and pose source",
+  "source": "scripts/sunum (03_A3_lidar_overlay_uturn): kareler.py",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "accum_point_cap_slice": {
+  "caption": "Effect of the live point cap of the accumulation node (t = 525 s): LiDAR pixels with the cap (left) and without it (right); black: pixels only present without the cap, a slice rotating with each scan.",
+  "height_in": 2.38,
+  "notes": "",
+  "section": "Supplement / implementation",
+  "source": "scripts/sunum (04_A4_lu_blind_slice): kareler.py",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "accum_rotation_1s": {
+  "caption": "Rotation error of the pose sources over 1 s windows against the ZED gyroscope (roll, pitch from the integrated body rates, yaw from the gyro z), 01_13B and 04_13D. Wheel odometry cannot observe roll and pitch; adding the Microstrain IMU brings them to the level of the offline reference.",
+  "height_in": 2.3,
+  "notes": "",
+  "section": "Experiments / accumulation and pose source",
+  "source": "results/microstrain/aktarim_{01,04}.json (scripts/lu_ekf/aktarim_denetim.py)",
+  "status": "final",
+  "width": "single",
+  "width_in": 3.5
+ },
+ "accum_scan_pose_grid": {
+  "caption": "Scan count x pose source. (a, c) Horizontal APE of the fused arm with 5 and 10 accumulated scans transferred with wheel, wheel+IMU or reference poses (mean, min-max over 6 runs; all arms in the same runs, visibility check on); the shaded band is Stereo (ZED). (b, d) Mean absolute error against held-out LiDAR rings for the same inputs (offline, H8 test; held-out LiDAR is not ground truth).",
+  "height_in": 3.5,
+  "notes": "",
+  "section": "Experiments / accumulation and pose source",
+  "source": "results/teker_imu/ozet{01,04}.json (izgara_ozet.py, runs ti01_1..6, ti04_1..6); results/microstrain/h8g_{01,04}.json (teker_imu_h8.sh + teker_imu_ozet.py, --gorunurluk 0.2)",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "cf_depth_accuracy_bars": {
+  "caption": "Depth error against held-out LiDAR rings on straight segments (development and test halves of 01_13B), 95% CIs from a frame-block bootstrap; linear interpolation is a hatched reference. Held-out LiDAR is not ground truth.",
+  "height_in": 2.6,
+  "notes": "",
+  "section": "Experiments / CitrusFarm depth (held-out rings)",
+  "source": "scripts/sunum (06_B1_depth_accuracy_bars): results/faz1, faz1_ozet.py",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "cf_depth_panels": {
+  "caption": "Four representative CitrusFarm frames (straight row, U-turn, close range with many depth edges, far range; timestamps in the panel labels): RGB, Stereo (ZED) depth, Sparse LiDAR projection (1 scan, pixels dilated 3x3 for visibility), Baseline PG (leaky) and Fused 1 scan, on one log color scale (1-25 m, white = no depth). No ground truth exists on CitrusFarm.",
+  "height_in": 3.55,
+  "notes": "",
+  "section": "Experiments / qualitative depth (CitrusFarm)",
+  "source": "scripts/sunum (01_A1_depth_panels)",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "cf_error_maps": {
+  "caption": "Error on held-out ring points for two frames: Fused 1 scan vs nearest-LiDAR fill (absolute error, log color). Held-out LiDAR is not ground truth.",
+  "height_in": 3.75,
+  "notes": "",
+  "section": "Experiments / CitrusFarm depth (held-out rings)",
+  "source": "scripts/sunum (10_B5_error_maps): results/faz1/sinama, kareler.py",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "cf_error_vs_range": {
+  "caption": "Median relative error against held-out LiDAR by range, test half, straight segments; shaded: 95% CI. Held-out LiDAR is not ground truth.",
+  "height_in": 2.22,
+  "notes": "",
+  "section": "Experiments / CitrusFarm depth (held-out rings)",
+  "source": "scripts/sunum (07_B2_error_vs_range): results/faz1/sinama",
+  "status": "final",
+  "width": "single",
+  "width_in": 3.5
+ },
+ "cf_phase1_steps": {
+  "caption": "Step-by-step change of the held-out error during method development (1 scan instead of 10, soft re-imposition of ZED, rejected guided filter, iteration count), 95% CIs.",
+  "height_in": 1.99,
+  "notes": "",
+  "section": "Method / design choices",
+  "source": "scripts/sunum (11_B6_phase1_steps): results/faz1/g1, faz1_secim.py",
+  "status": "final",
+  "width": "single",
+  "width_in": 3.5
+ },
+ "cf_reach_lidar_distance": {
+  "caption": "CitrusFarm: median relative error against held-out LiDAR by distance to the nearest visible LiDAR pixel, test half, straight segments, 95% CI; (a) 1-scan input, (b) 10-scan input with the live point cap. All methods use the same input and points per panel; the share of points per bin is under each label.",
+  "height_in": 2.75,
+  "notes": "",
+  "section": "Experiments / LiDAR reach",
+  "source": "scripts/sunum (08_B3_error_vs_lidar_distance): results/faz1/sinama",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "imu_gyro_vs_gps": {
+  "caption": "ZED gyro z against the GPS yaw rate (2 m GPS segments), original vs corrected chain, with correlation and slope.",
+  "height_in": 2.75,
+  "notes": "",
+  "section": "Setup / IMU frame",
+  "source": "scripts/sunum (16_D2_gyro_vs_gps): bolum_degerlendir.py",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "imu_specific_force": {
+  "caption": "Mean accelerometer reading while stationary, transformed to base_link with the original and the corrected ZED IMU chain; ticks: expected (0, 0, +9.81).",
+  "height_in": 1.9,
+  "notes": "figure text moved to caption: Bars: mean accelerometer while stationary, transformed to base_link. Ticks: expected (0, 0, +9.81).",
+  "section": "Setup / IMU frame",
+  "source": "scripts/sunum (15_D1_specific_force)",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "imu_vertical_drift": {
+  "caption": "Vertical drift over time for Stereo (ZED) and the PG arm with the original and the corrected IMU chain.",
+  "height_in": 2.6,
+  "notes": "",
+  "section": "Setup / IMU frame",
+  "source": "scripts/sunum (17_D3_vertical_drift)",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "kitti_depth_accuracy": {
+  "caption": "KITTI depth: accuracy against the semi-dense ground truth of the depth-completion validation split (median relative error, mean absolute error, coverage) for Stereo (SGBM), Sparse LiDAR, Fused 1 scan and Fused 10 scans, on all pixels and on pixels without LiDAR.",
+  "height_in": null,
+  "notes": "KITTI still downloading; skeleton only (scripts/paper_figures/fig_kitti.py)",
+  "section": "Experiments / KITTI depth",
+  "source": "results/kitti/depth/*.npz (to be produced with the PG harness; same settings as tg_pg.py)",
+  "status": "waiting for data",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "kitti_depth_panels": {
+  "caption": "KITTI frames: RGB, ground truth, Stereo (SGBM), Sparse LiDAR, fused depth and error maps.",
+  "height_in": null,
+  "notes": "KITTI still downloading; skeleton only (scripts/paper_figures/fig_kitti.py)",
+  "section": "Experiments / qualitative depth (KITTI)",
+  "source": "results/kitti/frames.npz",
+  "status": "waiting for data",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "kitti_odometry": {
+  "caption": "KITTI odometry sequences: horizontal APE and RPE per sequence for Stereo, Sparse LiDAR, Fused 1 scan and Fused 10 scans (GT poses as reference).",
+  "height_in": null,
+  "notes": "KITTI still downloading; skeleton only (scripts/paper_figures/fig_kitti.py)",
+  "section": "Experiments / KITTI odometry",
+  "source": "results/kitti/odom/<seq>/ (RTAB-Map runs, evo against the KITTI GT poses)",
+  "status": "waiting for data",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "kitti_resolution": {
+  "caption": "KITTI resolution study: depth error with the 64-ring LiDAR subsampled to 32, 16, 8 and 4 rings (every k-th ring).",
+  "height_in": null,
+  "notes": "KITTI still downloading; skeleton only (scripts/paper_figures/fig_kitti.py)",
+  "section": "Experiments / resolution study",
+  "source": "results/kitti/depth/*_r{64,32,16,8,4}.npz",
+  "status": "waiting for data",
+  "width": "single",
+  "width_in": 3.5
+ },
+ "kitti_trajectories": {
+  "caption": "KITTI trajectories (top view) of a representative run per method against the GT poses.",
+  "height_in": null,
+  "notes": "KITTI still downloading; skeleton only (scripts/paper_figures/fig_kitti.py)",
+  "section": "Experiments / KITTI odometry",
+  "source": "results/kitti/odom/<seq>/",
+  "status": "waiting for data",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "leak_bias_vs_path_ratio": {
+  "caption": "Signed depth bias at ORB keypoints for each hole-initialization setting (thesis initialization, LiDAR initialization, masked filter) next to the path-length ratio of the matching odometry runs: a positive keypoint bias lengthens the path.",
+  "height_in": 2.5,
+  "notes": "",
+  "section": "Leakage mechanism",
+  "source": "scripts/sunum (09_B4_keypoint_bias_path_ratio): results/h8/h1_varyant.npz, h1_mekanizma.py, sizinti_yamasi.py, bolumler.csv",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "leak_bisection_path_ratio": {
+  "caption": "Bisection between the baseline and the final configuration: horizontal and 3D path-length ratio per step.",
+  "height_in": 2.6,
+  "notes": "",
+  "section": "Leakage mechanism",
+  "source": "scripts/sunum (14_C3_bisection_path_ratio): results/bisection_ozet.log",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "leak_difference_maps": {
+  "caption": "(PG - ZED)/ZED on the frames of the qualitative figure: Baseline PG (leaky), the baseline with only the masked low-pass filter added (10 scans), and Fused 1 scan. Gray contours outline ZED-invalid pixels (no reference inside). The leak into ZED-valid pixels next to holes disappears with the masked filter; the thin lines left are LiDAR pixels.",
+  "height_in": 3.45,
+  "notes": "",
+  "section": "Leakage mechanism",
+  "source": "scripts/sunum (02_A2_difference_maps): kareler.py",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "leak_keypoint_hole_histogram": {
+  "caption": "Distance of ORB keypoints of the Baseline PG (leaky) arm to the nearest ZED-invalid pixel, against all published ZED-valid pixels.",
+  "height_in": 2.13,
+  "notes": "",
+  "section": "Leakage mechanism",
+  "source": "scripts/sunum (13_C2_keypoint_hole_distance): results/h8/h1_varyant.npz",
+  "status": "final",
+  "width": "single",
+  "width_in": 3.5
+ },
+ "leak_keypoints_hole_edges": {
+  "caption": "ORB keypoints extracted by RTAB-Map on the Baseline PG (leaky) depth (mask = published depth) and ZED-invalid pixels (gray); right: zoom. Keypoints concentrate at hole edges, where the leaked depth is.",
+  "height_in": 2.45,
+  "notes": "",
+  "section": "Leakage mechanism",
+  "source": "scripts/sunum (05_A5_orb_hole_edges): kareler.py",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "leak_vs_hole_distance": {
+  "caption": "|PG - ZED|/ZED on ZED-valid published pixels by distance to the nearest hole (a) and to the nearest LiDAR pixel (b), for the thesis initialization, the masked filter and ZED initialization.",
+  "height_in": 2.7,
+  "notes": "",
+  "section": "Leakage mechanism",
+  "source": "scripts/sunum (12_C1_leakage_vs_distance): results/h8/h1_varyant.npz",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "method_overview": {
+  "caption": "Pipeline of the final method (Fused 10 scans, wheel+IMU). The last 10 LiDAR scans (1 s) are deskewed and accumulated with wheel-odometry translation and IMU rotation, old points hidden behind the newest scan are removed, and the sparse depth image initializes and constrains a masked Papoulis-Gerchberg fusion with the stereo depth. The dense depth gives depth to the ORB keypoints of an RGB-D visual odometry; the left image is the only image input of the odometry. Rotation error over the 1 s accumulation window: see the rotation-check figure.",
+  "height_in": 2.35,
+  "notes": "schematic; check box wording against the method section",
+  "section": "Method",
+  "source": "schematic (citrusfarm.yaml ideal_zincir + pg_dugumu; scripts/tartanground/tg_pg.py PG_AYAR)",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "odom_keypoints_inliers_04": {
+  "caption": "Valid-depth ORB keypoints (a) and PnP inliers (b) per frame on 04_13D, one run (running median over 31 frames); ticks at the bottom of (b) mark frames where odometry was lost.",
+  "height_in": 3.0,
+  "notes": "missing arms until the final runs: Sparse LiDAR, Fused 1 scan",
+  "section": "Experiments / mechanism",
+  "source": "ti04_1/odom_bilgi.npz (odom_info_lite: features, inliers, lost)",
+  "status": "draft (grid runs, 6 per sequence; rebuild after final runs)",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "odom_per_run": {
+  "caption": "Per-run results on 01_13B (a-d) and 04_13D (e-h): horizontal APE, number of tracking-loss segments, and RPE over 10 m segments (translation, heading). Gray lines join the same run (all arms run simultaneously on the same bag replay); black bars are means.",
+  "height_in": 3.8,
+  "notes": "",
+  "section": "Experiments / CitrusFarm odometry",
+  "source": "01_13B: ti01_1, ti01_2, ti01_3, ti01_4, ti01_5, ti01_6; 04_13D: ti04_1, ti04_2, ti04_3, ti04_4, ti04_5, ti04_6; cozunurluk_ozet.kosu (bolumler.csv, RPE on each arm's valid segments)",
+  "status": "draft (grid runs, 6 per sequence; rebuild after final runs)",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "odom_trajectories": {
+  "caption": "Top-down trajectories on 01_13B (a) and 04_13D (b) for one representative run each, aligned to GPS-RTK with an SE(3) fit (no scale) as in the APE evaluation; GPS-RTK is the thick gray line, the dot marks the start.",
+  "height_in": 3.4,
+  "notes": "missing arms until the final runs: Sparse LiDAR, Fused 1 scan",
+  "section": "Experiments / CitrusFarm odometry",
+  "source": "01_13B: ti01_3 (horizontal APE of Fused 10 scans (wheel+IMU) closest to the mean over 6 runs); 04_13D: ti04_1 (horizontal APE of Fused 10 scans (wheel+IMU) closest to the mean over 6 runs); results/<run>/degerlendirme/*_odom_temiz.tum, gps_fix_odometry.tum",
+  "status": "draft (grid runs, 6 per sequence; rebuild after final runs)",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "p2_ape_over_distance": {
+  "caption": "Phase 2 (01_13B): horizontal error over distance for one run, all arms that keep tracking.",
+  "height_in": 2.4,
+  "notes": "",
+  "section": "Experiments / leakage in odometry (Phase 2)",
+  "source": "scripts/sunum (20_E3_ape_over_distance): bolum_listesi.csv",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "p2_ape_paired": {
+  "caption": "Phase 2 (01_13B): horizontal APE per run and arm with paired lines (6 runs).",
+  "height_in": 2.42,
+  "notes": "",
+  "section": "Experiments / leakage in odometry (Phase 2)",
+  "source": "scripts/sunum (19_E2_ape_paired): bolumler.csv",
+  "status": "final",
+  "width": "single",
+  "width_in": 3.5
+ },
+ "p2_heading_error": {
+  "caption": "Phase 2 (01_13B): heading error per segment type (turns, straights) and cumulative heading error.",
+  "height_in": 2.75,
+  "notes": "",
+  "section": "Experiments / leakage in odometry (Phase 2)",
+  "source": "scripts/sunum (23_E6_heading_error): results/faz2/yon_ayristir.json, yon_ayristir.py, bolum_degerlendir.py",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "p2_horizontal_vertical_ape": {
+  "caption": "Horizontal and vertical APE components for the visual and ICP arms (earlier runs).",
+  "height_in": 2.6,
+  "notes": "",
+  "section": "Supplement / evaluation",
+  "source": "scripts/sunum (24_E7_t6_decomposition): results/bolum_ozet.csv, bolum_degerlendir.py",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "p2_icp_arms": {
+  "caption": "LiDAR ICP arms (LiDAR, PG depth, matching variants): horizontal APE (earlier runs), as a limitation.",
+  "height_in": 2.36,
+  "notes": "",
+  "section": "Supplement / limitations",
+  "source": "scripts/sunum (25_E8_icp_arms): results/bolum_ozet.csv",
+  "status": "final",
+  "width": "single",
+  "width_in": 3.5
+ },
+ "p2_keypoints_inliers": {
+  "caption": "Phase 2 (01_13B): valid-depth keypoints and inliers per frame over time, all arms; Sparse LiDAR fails for lack of valid-depth keypoints.",
+  "height_in": 3.6,
+  "notes": "",
+  "section": "Experiments / leakage in odometry (Phase 2)",
+  "source": "scripts/sunum (21_E4_keypoints_inliers): konteyner_veri.py",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "p2_path_ratio": {
+  "caption": "Phase 2 (01_13B): horizontal path-length ratio per arm (mean, min-max over 6 runs).",
+  "height_in": 2.06,
+  "notes": "",
+  "section": "Experiments / leakage in odometry (Phase 2)",
+  "source": "scripts/sunum (22_E5_path_ratio): bolumler.csv",
+  "status": "final",
+  "width": "single",
+  "width_in": 3.5
+ },
+ "p2_trajectories": {
+  "caption": "Phase 2 (01_13B): top-down trajectories of one representative run, GPS-RTK, Sparse LiDAR (1 and 10 scans, track-loss points marked), Fused 1 scan, Baseline PG (leaky), Stereo (ZED); with a zoom on the first 50 m.",
+  "height_in": 4.3,
+  "notes": "",
+  "section": "Experiments / leakage in odometry (Phase 2)",
+  "source": "scripts/sunum (18_E1_trajectories)",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "resolution_study": {
+  "caption": "Resolution study. (a, b) CitrusFarm horizontal APE with 16, 8 and 4 LiDAR rings (mean, min-max over 6 runs; band: Stereo (ZED) over 12 runs): Fused 1 scan, Fused 10 scans with wheel poses (live accumulation) and Fused with reference poses (5 scans, I16/I8/I4); Sparse LiDAR loses track at every resolution. (c) Tracking-loss segments. (d-f) TartanGround against ground truth with 16-128 rings: median relative error, mean absolute error and coverage over all GT pixels (SGBM: horizontal line; fused with GT poses: 10 scans + visibility; the fused methods were not run at 128 rings, tg_pg.py --pg_desen default r16,r32,r64).",
+  "height_in": 4.0,
+  "notes": "",
+  "section": "Experiments / resolution study",
+  "source": "results/cozunurluk/ozet{01,04}.json (cozunurluk_ozet.py, horizontal APE; cz01_*, cz04_*); results/tartanground/<6 trajectories>.npz (scripts/tartanground/tg_pg.py; 1931 frames, GT <= 40 m)",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "tg_accumulation_bias": {
+  "caption": "Where the positive depth bias of accumulation comes from (TartanGround, r16, ground-truth poses, 1931 frames, GT <= 40 m). A LiDAR pixel is 'behind' if its depth exceeds the ground truth by more than max(0.3 m, 5%), i.e. the point of an older scan is hidden behind a surface visible in the current frame. (a) Contribution of each class to the mean signed error at LiDAR pixels. (b) Share of 'behind' pixels by scan age (dashed: after the visibility check). (c) Share of points removed by the visibility check, by class (colors as in a) and age. (d) The fused output keeps the LiDAR values, so the added bias sits at LiDAR pixels and at pixels within 2 px of a 'behind' pixel.",
+  "height_in": 2.55,
+  "notes": "",
+  "section": "Mechanism / accumulation bias",
+  "source": "results/analiz/tg_yanlilik.json (scripts/analiz/tg_yanlilik.py, same frames and pipeline as tg_pg.py)",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "tg_depth_accuracy": {
+  "caption": "TartanGround depth accuracy against ground-truth depth (GT <= 40 m, 6 trajectories, 1931 frames, r16 LiDAR synthesized from the depth cube, noise-free) for all GT pixels (a, d, g), pixels without a LiDAR return (b, e, h; SGBM hatched on the same pixel set, separately for the 1-scan and 10-scan input) and ORB keypoints (c, f, i; coverage relative to keypoints selected on GT depth). Bars: pooled over trajectories; whiskers: range of the per-trajectory values. Sparse LiDAR is exact where it exists (noise-free simulation) but covers 2.8% of the pixels.",
+  "height_in": 4.3,
+  "notes": "",
+  "section": "Experiments / TartanGround depth",
+  "source": "results/tartanground/<6 trajectories>.npz (scripts/tartanground/tg_pg.py; 1931 frames, GT <= 40 m)",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "tg_depth_panels": {
+  "caption": "TartanGround frames (trajectory and frame in the row label): RGB, ground-truth depth, Stereo (SGBM), Sparse LiDAR (r16, 1 scan, pixels dilated 3x3 for visibility), Fused 1 scan and Fused 10 scans (GT poses, visibility check); second row of each frame: relative error against ground truth (GT <= 40 m; median over the pixels with depth in the corner). White: no depth or GT > 40 m.",
+  "height_in": 7.05,
+  "notes": "",
+  "section": "Experiments / qualitative depth (TartanGround)",
+  "source": "results/paper/tg_frames.npz (scripts/paper_figures/tg_frames.py, same pipeline as tg_pg.py)",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ },
+ "tg_reach": {
+  "caption": "TartanGround: error by distance to the nearest LiDAR pixel on pixels where GT and SGBM are both valid (r16). (a, b) 1 scan; (c) 10 scans accumulated with GT poses and the visibility check (distance to the accumulated LiDAR pixels). Nearest-LiDAR fill has the lower median error only within 2 px. Within 5 px the fused depth has a higher median relative error than SGBM (a, c) but a lower mean absolute error within 3 px (b); beyond 10 px it converges to SGBM.",
+  "height_in": 2.6,
+  "notes": "",
+  "section": "Experiments / LiDAR reach",
+  "source": "results/tartanground/<6 trajectories>.npz (scripts/tartanground/tg_pg.py; 1931 frames, GT <= 40 m) (erim bins)",
+  "status": "final",
+  "width": "double",
+  "width_in": 7.16
+ }
+}

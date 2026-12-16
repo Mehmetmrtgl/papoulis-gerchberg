@@ -1,0 +1,10 @@
+bolum_turu,kol,ortalama_derece,en_az,en_cok
+Left U-turns (17 per run),pg_son,1.024,0.913,1.147
+Left U-turns (17 per run),zed,0.897,0.858,0.932
+Left U-turns (17 per run),pg,-0.426,-0.614,-0.263
+Right U-turns (17 per run),pg_son,0.043,-0.162,0.295
+Right U-turns (17 per run),zed,0.045,-0.011,0.121
+Right U-turns (17 per run),pg,0.587,0.511,0.752
+Straights (37 per run),pg_son,0.124,-0.226,0.29
+Straights (37 per run),zed,-0.051,-0.111,0.055
+Straights (37 per run),pg,0.165,0.081,0.302

@@ -1,0 +1,41 @@
+girdi,yontem,uzaklik_px,medyan_goreli_yuzde,alt_95,ust_95
+H1s,nokta payı (%),0-5,0.28,,
+H1s,LiDAR only (nearest pixel),0-5,167.91,154.13,185.28
+H1s,nokta payı (%),5-10,1.81,,
+H1s,LiDAR only (nearest pixel),5-10,35.93,18.0,55.8
+H1s,nokta payı (%),10-20,59.67,,
+H1s,LiDAR only (nearest pixel),10-20,18.58,18.18,18.93
+H1s,nokta payı (%),20-1e+09,38.24,,
+H1s,LiDAR only (nearest pixel),20-1e+09,3.96,3.82,4.11
+H1s,PG final filter,0-5,39.77,32.96,46.92
+H1s,PG final filter,5-10,8.17,7.07,10.0
+H1s,PG final filter,10-20,6.61,6.39,6.86
+H1s,PG final filter,20-1e+09,3.54,3.43,3.67
+H1s,PG default filter,0-5,97.85,81.78,115.59
+H1s,PG default filter,5-10,10.24,6.92,19.71
+H1s,PG default filter,10-20,6.04,5.85,6.25
+H1s,PG default filter,20-1e+09,3.51,3.39,3.63
+H1s,ZED,0-5,16.56,12.79,23.1
+H1s,ZED,5-10,8.33,7.31,10.1
+H1s,ZED,10-20,6.83,6.6,7.09
+H1s,ZED,20-1e+09,3.54,3.43,3.67
+H10,nokta payı (%),0-5,39.73,,
+H10,LiDAR only (nearest pixel),0-5,7.22,6.86,7.73
+H10,nokta payı (%),5-10,11.61,,
+H10,LiDAR only (nearest pixel),5-10,9.92,9.3,10.7
+H10,nokta payı (%),10-20,33.76,,
+H10,LiDAR only (nearest pixel),10-20,8.37,8.01,8.84
+H10,nokta payı (%),20-1e+09,14.91,,
+H10,LiDAR only (nearest pixel),20-1e+09,6.77,6.29,7.37
+H10,PG final filter,0-5,5.11,4.91,5.35
+H10,PG final filter,5-10,5.12,4.91,5.41
+H10,PG final filter,10-20,5.17,4.96,5.41
+H10,PG final filter,20-1e+09,4.42,4.14,4.69
+H10,PG default filter,0-5,5.35,5.07,5.7
+H10,PG default filter,5-10,5.99,5.7,6.4
+H10,PG default filter,10-20,5.76,5.52,6.04
+H10,PG default filter,20-1e+09,4.79,4.5,5.12
+H10,ZED,0-5,5.51,5.32,5.73
+H10,ZED,5-10,5.07,4.87,5.36
+H10,ZED,10-20,5.16,4.96,5.4
+H10,ZED,20-1e+09,4.43,4.15,4.7

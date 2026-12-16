@@ -9,3 +9,6 @@ logs/
 docker/.env
 __pycache__/
 *.pyc
+# makale şekilleri: görüntüler make_all.py ile yeniden üretilir, depoya girmez
+paper/figures/*.pdf
+paper/figures/*.png

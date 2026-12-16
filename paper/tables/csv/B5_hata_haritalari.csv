@@ -1,0 +1,5 @@
+kare,yontem,medyan_goreli_yuzde,medyan_goreli_pg_kapsaminda_yuzde,kapsama_yuzde,nokta
+Straight row,"LiDAR only (nearest, LU=1)",9.55,7.47,100.0,4979
+Straight row,PG final,4.07,4.07,75.7,3767
+"Close range, edge-rich","LiDAR only (nearest, LU=1)",9.62,8.82,100.0,5494
+"Close range, edge-rich",PG final,4.29,4.29,68.0,3738

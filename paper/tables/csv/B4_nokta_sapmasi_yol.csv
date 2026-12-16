@@ -1,0 +1,10 @@
+ayar,olcu,deger,alt_95,ust_95
+Thesis init (inpaint),keypoint bias (%),-9.2,-10.15,-8.31
+LiDAR init (PG default),keypoint bias (%),2.73,2.15,3.37
+Masked filter,keypoint bias (%),0.46,0.31,0.63
+Nearest-ZED init,keypoint bias (%),0.55,0.4,0.71
+Thesis init (inpaint),horizontal path ratio bis_d1245678,0.9757,,
+LiDAR init (PG default),horizontal path ratio imu_govde_1,1.0374,,
+LiDAR init (PG default),horizontal path ratio imu_govde_2,1.0373,,
+Masked filter,horizontal path ratio maskeli_1,1.0311,,
+Masked filter,horizontal path ratio maskeli_2,1.0293,,

@@ -1,0 +1,26 @@
+yontem,uzaklik_m,medyan_goreli_yuzde,alt_95,ust_95
+LiDAR only (LU=1),0-2,16.91,16.54,17.2
+LiDAR only (LU=1),2-4,10.95,10.04,12.07
+LiDAR only (LU=1),4-8,4.49,4.36,4.65
+LiDAR only (LU=1),8-16,5.47,5.18,5.78
+LiDAR only (LU=1),16-60,16.71,9.71,28.52
+PG final,0-2,6.41,6.07,6.79
+PG final,2-4,4.46,4.28,4.68
+PG final,4-8,4.1,3.94,4.27
+PG final,8-16,7.85,7.42,8.31
+PG final,16-60,14.07,12.0,17.06
+PG default,0-2,5.97,5.51,6.58
+PG default,2-4,5.11,4.89,5.36
+PG default,4-8,4.4,4.21,4.56
+PG default,8-16,8.97,8.43,9.54
+PG default,16-60,17.82,15.2,21.23
+ZED,0-2,6.69,6.33,7.06
+ZED,2-4,4.53,4.35,4.77
+ZED,4-8,4.1,3.93,4.26
+ZED,8-16,7.81,7.39,8.25
+ZED,16-60,14.23,12.35,16.97
+Linear interp. (reference),0-2,3.4,3.32,3.47
+Linear interp. (reference),2-4,4.67,4.54,4.81
+Linear interp. (reference),4-8,2.71,2.65,2.78
+Linear interp. (reference),8-16,2.53,2.42,2.66
+Linear interp. (reference),16-60,6.28,4.93,8.92

@@ -1,0 +1,13 @@
+kare,satir,medyan_mutlak_fark_bosluga_le3px_lidara_gt3px_yuzde,medyan_mutlak_fark_bosluga_gt3px_lidara_gt3px_yuzde
+Straight row,PG default − ZED,4.262,1.054
+Straight row,"PG default, masked filter only − ZED",0.582,0.471
+Straight row,PG final − ZED,0.0,0.04
+U-turn,PG default − ZED,4.711,1.535
+U-turn,"PG default, masked filter only − ZED",1.092,0.763
+U-turn,PG final − ZED,0.0,0.0
+"Close range, edge-rich",PG default − ZED,6.131,1.313
+"Close range, edge-rich","PG default, masked filter only − ZED",1.043,0.703
+"Close range, edge-rich",PG final − ZED,0.0,0.043
+Far range,PG default − ZED,4.397,2.056
+Far range,"PG default, masked filter only − ZED",1.151,1.261
+Far range,PG final − ZED,0.0,0.0

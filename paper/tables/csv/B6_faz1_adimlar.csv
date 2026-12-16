@@ -1,0 +1,11 @@
+adim,A,B,ort_mutlak_hata_farki_m,alt_95,ust_95,nokta,karar
+"1. LU = 1, no cap (vs LU = 10 live)",H1s_M,H10_M,-0.16853,-0.2032,-0.13328,1088204,eklendi
+2. ZED soft re-imposition α = 0.25,H1s_M_a25,H1s_M,-0.00874,-0.01101,-0.00641,1088213,eklendi
+"3. Guided filter (best of 6: r = 2, eps = 1e-2)",H1s_M_a25_R2e2,H1s_M_a25,0.00123,0.0009,0.00159,1088213,eklenmedi
+4. 5 iterations (vs 10),H1s_M_a25_i5,H1s_M_a25,-0.00046,-0.00062,-0.0003,1088213,eklendi
+3. guided filter (hepsi),H1s_M_a25_R2e2,H1s_M_a25,0.00123,0.0009,0.00159,1088213,eklenmedi
+3. guided filter (hepsi),H1s_M_a25_R2e3,H1s_M_a25,0.00166,0.00135,0.00198,1088213,eklenmedi
+3. guided filter (hepsi),H1s_M_a25_R4e2,H1s_M_a25,0.00419,0.00287,0.00571,1088213,eklenmedi
+3. guided filter (hepsi),H1s_M_a25_R4e3,H1s_M_a25,0.00477,0.00367,0.00598,1088213,eklenmedi
+3. guided filter (hepsi),H1s_M_a25_R8e2,H1s_M_a25,0.01518,0.01172,0.01883,1088213,eklenmedi
+3. guided filter (hepsi),H1s_M_a25_R8e3,H1s_M_a25,0.01509,0.01225,0.01808,1088213,eklenmedi
