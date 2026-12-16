@@ -81,6 +81,10 @@ def main():
         gecti &= ok
         print(f"  {a.ad} {f[:-4]:14s} poz {len(e):5d}/{n} (%{100 * oran:.1f}) geçerli %{100 * (1 - bos.mean()) if len(e) else 0:.1f} "
               f"kayıp bölümü {kayip} {'' if ok else '<- kare kaybı'}", file=sys.stderr)
+    eksik = [k for k in KOLLAR if not os.path.exists(os.path.join(O, f"{k}.tum"))]
+    if eksik:
+        print(f"  eksik kol: {eksik}", file=sys.stderr)
+        gecti = False
     yuk = f"{ko.CIKTI}/odom/{a.ad}.yuk.log"
     if os.path.exists(yuk):
         y = np.array([float(s.split()[2]) for s in open(yuk) if len(s.split()) > 2])
