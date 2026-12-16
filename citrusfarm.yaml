@@ -56,6 +56,9 @@ environment:
   # Çözünürlük deneyi (results/plan_cozunurluk.md). Hepsi boşken hiçbir şey başlamaz.
   IDEAL_TUM: ""            # pg_ideal* / seyrek_ideal_maskesiz kollarının pozları (TUM, base_link; scripts/ref_poz/yumusat.py ref_C.tum)
   IDEAL_TEKER_TUM: ""      # pg_ideal_teker kolunun pozları (aynı ideal_lidar düğümü, tekerlek odometrisi; yumusat.py teker.tum)
+  IDEAL_TI_TUM: ""         # pg_ideal_ti* kollarının pozları (aynı düğüm; tekerlek + Microstrain IMU EKF'si, scripts/lu_ekf/teker_imu_kos.sh TUM'u)
+  # Tarama sayısı x poz kaynağı ızgarası (hepsi ideal_lidar, deskew, pg_son PG ayarı): 5 tarama pg_ideal_teker / pg_ideal_ti /
+  # pg_ideal; 10 tarama pg_ideal_teker10 / pg_ideal_ti10 / pg_ideal10 (IDEAL_TEKER_TUM / IDEAL_TI_TUM / IDEAL_TUM).
   ICP_HALKA: ""            # ham LiDAR ICP odometrisi kolları (boşlukla): r16 r8 r4 → /rtabmap/icp_<r>/odom
   KAMERASIZ: ""            # kamerasız LiDAR + IMU + tekerlek kolları (boşlukla): r16 r8 r4 → /rtabmap/kamerasiz_<r>/odom;
                            # icp_odometry + tekerlekten ön tahmin (guess_frame_id, odom_tf düğümü) + ZED IMU (wait_imu_to_init).
@@ -285,6 +288,8 @@ windows:
             pg_teker_r8) GEREK="$GEREK t10_r8";; pg_teker_r4) GEREK="$GEREK t10_r4";;
             pg_ideal|seyrek_ideal_maskesiz) GEREK="$GEREK i16";; pg_ideal_r8) GEREK="$GEREK i8";; pg_ideal_r4) GEREK="$GEREK i4";;
             pg_ideal_teker) GEREK="$GEREK iw16";;
+            pg_ideal_ti) GEREK="$GEREK iti16";; pg_ideal10) GEREK="$GEREK i16n10";;
+            pg_ideal_teker10) GEREK="$GEREK iw16n10";; pg_ideal_ti10) GEREK="$GEREK iti16n10";;
           esac; done
           if [ "$LU_LIDAR_OFFSET" = "true" ]; then OFS="lidar_offset_x:=0.04 lidar_offset_y:=0.0 lidar_offset_z:=0.3787"; else OFS=""; fi
           zincir() {
@@ -380,6 +385,10 @@ windows:
             i8) ideal_zincir i8 ${V}_r8 "$IDEAL_TUM" 5;;
             i4) ideal_zincir i4 ${V}_r4 "$IDEAL_TUM" 5;;
             iw16) ideal_zincir iw16 $V "$IDEAL_TEKER_TUM" 5;;
+            iti16) ideal_zincir iti16 $V "$IDEAL_TI_TUM" 5;;
+            i16n10) ideal_zincir i16n10 $V "$IDEAL_TUM" 10;;
+            iw16n10) ideal_zincir iw16n10 $V "$IDEAL_TEKER_TUM" 10;;
+            iti16n10) ideal_zincir iti16n10 $V "$IDEAL_TI_TUM" 10;;
           esac; done
           for k in $GORSEL_DENEY; do
             MASKE=""
@@ -391,6 +400,8 @@ windows:
               pg_teker_r8) D=/islam/t10_r8/pg_depth;; pg_teker_r4) D=/islam/t10_r4/pg_depth;;
               pg_ideal) D=/islam/i16/pg_depth;; pg_ideal_r8) D=/islam/i8/pg_depth;; pg_ideal_r4) D=/islam/i4/pg_depth;;
               pg_ideal_teker) D=/islam/iw16/pg_depth;;
+              pg_ideal_ti) D=/islam/iti16/pg_depth;; pg_ideal10) D=/islam/i16n10/pg_depth;;
+              pg_ideal_teker10) D=/islam/iw16n10/pg_depth;; pg_ideal_ti10) D=/islam/iti16n10/pg_depth;;
               seyrek1_maskesiz) D=/islam/son/vlp_depth; MASKE="-p Vis/DepthAsMask:=\"false\"";;
               seyrek1_r8_maskesiz) D=/islam/son_r8/vlp_depth; MASKE="-p Vis/DepthAsMask:=\"false\"";;
               seyrek1_r4_maskesiz) D=/islam/son_r4/vlp_depth; MASKE="-p Vis/DepthAsMask:=\"false\"";;
