@@ -221,7 +221,7 @@ darboğaz ICP'nin kare başına süresi: 16 halkada ortanca 70 ms, p90 97 ms, p9
 Hız 1'de (100 ms bütçe) 16 halkalı kollar karelerin ~%5–10'unu atlardı. Karar: LiDAR bloğu hız 0.8'de (125 ms bütçe;
 p99'un üstünde). Kuru başlatmanın APE değerleri kare kaybı yüzünden kullanılmıyor.
 
-## 5. 01_13B görsel blok (12 koşu, hız 1.0, 2026-12-16 02:49 – )
+## 5. 01_13B görsel blok (12 koşu, hız 1.0, 2026-12-16 02:49 – 06:54, yeniden koşular sonra)
 
 Koşular sürüyor (sıra A_1, B_1, A_2, …). Kayıt 1286 s.
 
@@ -249,6 +249,22 @@ geçerli (en düşük kare oranı 0.96 ve 0.98).
 
 Süre (05:25'te yeniden hesap): 01 serisi ~06:56'da, üç yeniden koşu ~08:05'te bitiyor; LiDAR bloğu (hız 0.8) ~08:55'te.
 8 saatlik bütçe ~06:50'de dolduğu için toplam ~2 sa aşıyor. PG kollarının koşu sayısı kesilmedi. Taban bloğu en sonda, dizi başına 1 koşu.
+
+### 5a. 01 ara sonuç (06:55; A kolları 5, B kolları 4 geçerli koşu; yeniden koşular sürüyor)
+
+Ana seri 06:54'te bitti. Geçerli koşular: A_1, A_3–A_6, B_3–B_6 (A_2 ve B_1 oynatmasız, B_2'de pg_son_r8 geçersiz;
+üçü yeniden koşuluyor). Bu koşulardaki bütün PG kollarının kare oranı ≥ 0.96. Hiçbir PG kolunda iz kaybı yok. Ara tam
+tablo: `docs/cozunurluk_ozet01.md`.
+
+Yatay APE ortalaması (m): zed 4.96, pg_son 5.20, pg_son_r8 5.88, pg_son_r4 4.64, pg_teker 3.51, pg_teker_r8 4.95,
+pg_teker_r4 4.58, pg_ideal 4.79, pg_ideal_r8 4.94, pg_ideal_r4 5.86, pg_ideal_teker 6.09.
+
+04'ten farklı görünenler (karar kuralı 5 koşu istiyor; B kolları içeren çiftler henüz 4 koşuda, "az koşu"):
+- `pg_teker` APE'de en iyi kol (3.51 m), ama RPE ötelemesi en kötü PG kolu (3.22 % ↔ zed 2.42 %), yol oranı 1.025.
+  APE ile RPE ters yönü gösteriyor.
+- I16, R16 1 taramadan APE'de ayrışmıyor (4.79 ↔ 5.20, 5 koşuda gürültü içinde). 04'te fark 2.2 m idi.
+- Aynı düğüm ve 5 taramada referans poz APE'yi 1.30 m iyileştiriyor (6.09 → 4.79, 5/5 koşu aynı yönde). 04'te fark yoktu.
+- R8, R16'dan APE'de 1.0–1.6 m kötü (1 ve 10 tarama, 4/4 koşu aynı yönde). 04'te fark gürültü içindeydi.
 
 ## 6. Doğrulama veri seti: AgriGen erişimi (hafif iş, koşulara paralel)
 
