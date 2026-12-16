@@ -221,6 +221,29 @@ darboğaz ICP'nin kare başına süresi: 16 halkada ortanca 70 ms, p90 97 ms, p9
 Hız 1'de (100 ms bütçe) 16 halkalı kollar karelerin ~%5–10'unu atlardı. Karar: LiDAR bloğu hız 0.8'de (125 ms bütçe;
 p99'un üstünde). Kuru başlatmanın APE değerleri kare kaybı yüzünden kullanılmıyor.
 
+## 5. 01_13B görsel blok (12 koşu, hız 1.0, 2026-12-16 02:49 – )
+
+Koşular sürüyor (sıra A_1, B_1, A_2, …). Kayıt 1286 s.
+
+Gözlem (`cz01_A_1`): başvuru kolu zed ilk 6 dakikada dakikada 513–571 kare işledi (sonra 588–600), PG kolları ve PG
+düğümleri her dakikada ~590–596. Yani bu dizinin başında ZED derinliğiyle VO gerçek zamanı ara ara kaçırıyor; PG kolları
+kaçırmıyor. Kolların zed'e göre kare oranı bu yüzden 1'in biraz üstünde (≈1.02).
+
+`cz01_B_1` ilk denemesi: `seyrek1_r4_maskesiz` süreci çalıştığı ve abone olduğu hâlde DDS keşfinde görünmedi
+(`ros2 node list`'te 11 dakika sonra da yok). Oynatma betiği 2 dakika bekleyip hata verdi, oynatma hiç başlamadı. Hat
+03:24'te durduruldu (`eski/cz01_B_1_kesif`); B_1 01 serisinin sonunda yeniden koşulacak. Aynı şey yinelenirse 90 dakika
+boşa gitmesin diye bir bekçi eklendi: oynatma koşu başladıktan 4 dakika sonra hâlâ başlamadıysa hattı durdurup
+`results/cozunurluk/bekci.log`'a yazıyor.
+
+Bekçi aynı şeyi hemen `cz01_A_2`'de yakaladı (bu kez `pg_son` düğümü listede yok). Neden: konteynerdeki ros2 daemon
+(`ros2 node list` buna soruyor) 4 sa 16 dk'dır açıktı, 530 MB tutuyordu ve gece boyunca gelip giden yüzlerce düğümden sonra
+yeni düğümleri listelemez olmuştu. Daemon durdurulunca sonraki koşu (`cz01_B_2`) oynatmaya 13 s'de başladı. Artık her koşu
+bittiğinde daemon durduruluyor (`results/cozunurluk/daemon_tazele.sh`). `cz01_A_2` ve `cz01_B_1` serinin sonunda yeniden
+koşuluyor (`eski/*_kesif`).
+
+Süre: 01 serisi ~07:35'te, yeniden koşular ~08:25'te bitiyor; LiDAR bloğu (hız 0.8) ~09:15'te. 8 saatlik bütçe ~06:50'de
+dolduğu için toplam ~2 sa 25 dk aşıyor. PG kollarının koşu sayısı kesilmedi. Taban bloğu en sonda, dizi başına 1 koşu.
+
 ## 6. Doğrulama veri seti: AgriGen erişimi (hafif iş, koşulara paralel)
 
 Denetlendi 2026-12-15 (proje sayfası, arXiv sayfası, GitHub kullanıcı sayfası):
