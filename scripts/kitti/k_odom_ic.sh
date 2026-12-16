@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # KITTI odometri koşusu, container içinde (k_odom_kos.sh çağırır). Bir bag (/kitti/bag/<dizi>) oynatılır; her kol için
-# CitrusFarm ayarıyla bir rgbd_odometry (citrusfarm_odom.yaml + Odom/ResetCountdown 1 = ODOM_SIFIRLA=1), IMU yok
+# CitrusFarm ayarıyla bir rgbd_odometry (citrusfarm_odom.yaml + Odom/ResetCountdown "1" = ODOM_SIFIRLA=1; RTAB-Map
+# parametreleri metin, odom_secenekleri.sh gibi tırnaklı verilir), IMU yok
 # (wait_imu_to_init false; OXTS yönelimi GPS destekli olduğu için verilmez). base_link = velo; base_link -> kitti_cam2
 # statik TF kalibrasyondan. Kayıt k_odom_kayit.py -> /kitti/odom/<ad>/<kol>.tum.
 # Kullanım: k_odom_ic.sh <dizi> <ad> <hız> <kol> [<kol> ...]   (KITTI_BAG başka bir bag verir)
@@ -27,7 +28,7 @@ for k in $KOLLAR; do
   setsid env FASTRTPS_DEFAULT_PROFILES_FILE=/app/docker/fastdds_kucuk.xml \
     ros2 run rtabmap_odom rgbd_odometry --ros-args -r __ns:=/rtabmap/$k \
     --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_odom.yaml \
-    -p Odom/ResetCountdown:="1" -p wait_imu_to_init:=false -p use_sim_time:=true \
+    -p 'Odom/ResetCountdown:="1"' -p wait_imu_to_init:=false -p use_sim_time:=true \
     -r rgb/image:=/kitti/image_02 -r depth/image:=/kitti/derinlik/$k -r rgb/camera_info:=/kitti/camera_info \
     > "$O/$k.odom.log" 2>&1 &
   PIDS="$PIDS $!"
@@ -41,6 +42,14 @@ for s in $(seq 1 60); do
   sleep 2
 done
 echo "$(date +%T) $AD: $n odometri düğümü açık; oynatma (hız $HIZ)"
+if [ "$n" -lt "$(echo $KOLLAR | wc -w)" ]; then
+  echo "$(date +%T) $AD: düğümlerin hepsi açılmadı ($n / $(echo $KOLLAR | wc -w)); koşu yapılmadı"
+  kill -INT $KAYIT 2>/dev/null
+  for p in $PIDS; do kill -INT -- -$p 2>/dev/null || kill -INT $p 2>/dev/null; done
+  sleep 3; for p in $PIDS; do kill -- -$p 2>/dev/null; done
+  ros2 daemon stop > /dev/null 2>&1
+  exit 1
+fi
 sleep 3
 ros2 bag play "$BAG" --clock 100 --rate "$HIZ" --disable-keyboard-controls > "$O/play.log" 2>&1
 echo "$(date +%T) $AD: oynatma bitti"
