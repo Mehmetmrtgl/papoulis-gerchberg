@@ -203,11 +203,29 @@ KITTI taramasında halka alanı yok.
     çerçevesinde ve GT ile aynı.
 - **Oynatma:** bütün kollar aynı oynatmada (`--clock 100`). Koşular arasında 30 s; daemon durdurulur ve shm temizlenir.
 - **Hız seçimi** (`k_kare_denetim.py`):
-  - 07'de 1.0 hızla kuru başlatma. Her kol karelerin ≥ %98'ini işlerse 1.0.
-  - Tutmazsa 0.5 ile ikinci kuru başlatma yapılır. Hız yarıya inince kare oranı 2 puandan az artan kol kendi işleme
-    hızıyla sınırlı sayılır ve kararı etkilemez (CitrusFarm'daki seyrek 1 tarama kolu gibi).
-  - Yükle sınırlı kol 0.5'te ≥ %98 ise 0.5 seçilir; değilse durulur.
-  - Eksik ya da karelerin %30'undan azını işleyen kol varsa da durulur.
+  - 07'de 1.0 hızla kuru başlatma. Her kol karelerin ≥ %98'ini işlerse 1.0 seçilir. Eksik kareleri iz kaybı sonrası
+    sıfırlamalarla açıklanan kol bu ölçütten muaf: eksik ≤ sıfırlama sayısı + kare sayısının %1'i.
+  - Sıfırlama mekanizması: rgbd_odometry her otomatik sıfırlamada ("Odometry automatically reset to latest computed
+    pose") `odom → base_link` TF'ini `wait_for_transform` = 0.1 s boyunca bekler. Bu TF yok (publish_tf kapalı), bu yüzden
+    10 Hz'de bir kare kaçar. Bu yükten değil iz kaybından gelir. CitrusFarm'daki seyrek 1 tarama kolu da aynı ayarla
+    karelerin %68'ini işledi (son04_1'de 2551 sıfırlama).
+  - Kuru başlatmalar (07):
+
+| kol | 1.0: işlenen / 1101 | sıfırlama | 0.5: işlenen / 1101 | sıfırlama |
+|---|---|---|---|---|
+| Stereo, Fused 16 / 32 / 64, Fused 16 + 10 | 1094 (%99.4) | 0 | 1099 (%99.8) | 0 |
+| Sparse 16 + 10 | 1091 (%99.1) | 5 | 1098 (%99.7) | 4 |
+| Sparse 64 (56) | 893 (%81.1) | 204 | 904 (%82.1) | 213 |
+| Sparse 32 | 770 (%69.9) | 333 | 806 (%73.2) | 348 |
+| Sparse 16 | 748 (%67.9) | 361 | 789 (%71.7) | 381 |
+
+  - 1.0'da eksik kare sayısı sıfırlama sayısına neredeyse eşit (353 / 361, 331 / 333, 208 / 204). Yarım hız eksiği yalnız
+    3–4 puan azaltıyor. Koşular **1.0** hızında; yük ortanca 4.1.
+  - İlk karar kuralı sıfırlamayı hesaba katmıyordu (yarım hızda kare oranı 2 puandan çok artan kolu yükle sınırlı
+    sayıyordu). Bu yüzden ilk zincir durdu; kural düzeltildi.
+  - Daha önce bir kuru başlatma bütün düğümler açılışta çöktüğü için boş kaldı. Neden: Odom/ResetCountdown tamsayı
+    gitti; RTAB-Map metin bekliyor, CitrusFarm'daki gibi `"1"` verilmeli. Düzeltildi; düğümler açılmazsa artık koşu
+    yapılmıyor.
 
 ## 6. Odometri değerlendirmesi (`k_odom_degerlendir.py`)
 
