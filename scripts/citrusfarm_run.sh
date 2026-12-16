@@ -53,6 +53,7 @@
 #                 pg_ideal_teker (aynı düğüm, IDEAL_TEKER_TUM pozlarıyla), seyrek1_maskesiz seyrek1_r8_maskesiz
 #                 seyrek1_r4_maskesiz seyrek_ideal_maskesiz (yalnız LiDAR pikselleri, Vis/DepthAsMask=false)
 #   IDEAL_TUM, IDEAL_TEKER_TUM  ideal kolların poz dosyaları (container yolu)
+#   MICROSTRAIN_BAG  pg_teker_imu kolunun Microstrain IMU bag'i (container yolu; boşsa <CITRUS_BAG>_microstrain)
 #   ICP_HALKA     ham LiDAR ICP kolları: r16 r8 r4 (boş)
 #   KAMERASIZ     kamerasız LiDAR + IMU + tekerlek kolları: r16 r8 r4; ZED_IMU_GOVDE=true ister (boş)
 #   OYNAT_KONULAR yalnız bu konuları oynat (boşlukla; boş: hepsi)
@@ -66,7 +67,7 @@ cd "$KOK/docker"
 
 DEGISKENLER=(RUN_NAME LU_HISTORY LU_MAX_NOKTA PG_ITER PG_FILTER PG_NCUTOFF PG_CROP_TOP PG_CROP_BOTTOM PG_CROP_LEFT
              PG_CROP_RIGHT PG_DIFF_MAX PG_FINAL_FORCE PG_KEEP_LIDAR PG_HOLE_FILL PG_EXTRINSIC PG_NEAREST PG_LPF_PAD PG_AUTO_CROP PG_FILL_BETWEEN PG_FILL_TAU PG_VISIBILITY PG_VISIBILITY_TAU PG_BOSLUK_GECERSIZ PG_BOSLUK_R PG_LPF_MASKELI PG_ZED_AGIRLIK PG_REHBER PG_REHBER_R PG_REHBER_EPS ICP_DENEY GORSEL_DENEY ODOM_BILGI ZED_IMU_GOVDE LU_LIDAR_OFFSET ICP_ODOM ODOM_3DOF ODOM_F2M_YERCEKIMI ODOM_SIFIRLA BAG_RATE BAG_DURATION OTOMATIK_DUR CITRUS_BAG
-             IDEAL_TUM IDEAL_TEKER_TUM ICP_HALKA KAMERASIZ OYNAT_KONULAR KUCUK_SHM_PROFIL ANA_PG)
+             IDEAL_TUM IDEAL_TEKER_TUM ICP_HALKA KAMERASIZ OYNAT_KONULAR KUCUK_SHM_PROFIL ANA_PG MICROSTRAIN_BAG)
 
 docker compose up -d
 # Değişen dosyalar için hızlı (artımlı) derleme.

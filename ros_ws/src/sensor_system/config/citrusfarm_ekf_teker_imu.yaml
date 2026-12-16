@@ -1,0 +1,40 @@
+# LU aktarımı için tekerlek + Microstrain IMU EKF'si (robot_localization 3.5.5 ekf_node), GORSEL_DENEY'de pg_teker_imu.
+# Görsel odometri yok. Girdiler scripts/lu_ekf/teker_imu_girdi.py'den:
+#   odom0 /ekf_ti/teker : tekerlek odometrisi, yalnız ileri hız (vx); yönü kullanılmaz.
+#   imu0  /ekf_ti/imu   : Microstrain GX5 jiroskobu (sapması çıkmış), yalnız açısal hızlar; base_link'e TF ile
+#                         (microstrain_link, citrusfarm_tf.launch.py; resmi kalibrasyon zinciriyle aynı).
+# Tam 3B (two_d_mode false): engebeli zeminden gelen roll ve pitch jiroskoptan. IMU girdi düğümünden /clock'a uyarak
+# ≤ 10 ms geç gelir; smooth_lagged_data geç ölçümde filtreyi geri sarar.
+ekf_ti:
+  ros__parameters:
+    use_sim_time: true
+    frequency: 50.0
+    sensor_timeout: 0.2
+    two_d_mode: false
+    publish_tf: false
+    publish_acceleration: false
+    print_diagnostics: false
+    smooth_lagged_data: true
+    history_length: 1.0
+    map_frame: map
+    odom_frame: odom_ti
+    base_link_frame: base_link
+    world_frame: odom_ti
+    odom0: /ekf_ti/teker
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  false, false,
+                   false, false, false,
+                   false, false, false]
+    odom0_differential: false
+    odom0_queue_size: 50
+    imu0: /ekf_ti/imu
+    imu0_config: [false, false, false,
+                  false, false, false,
+                  false, false, false,
+                  true,  true,  true,
+                  false, false, false]
+    imu0_differential: false
+    imu0_relative: false
+    imu0_queue_size: 400
+    imu0_remove_gravitational_acceleration: false

@@ -50,7 +50,8 @@ environment:
   PG_LPF_MASKELI: "false"  # maskeli (normalize) süzgeç: ZED'in ölçmediği LiDAR'sız pikseller süzgeçte sıfır ağırlıklı;
                            # boşluk başlangıcı komşu ZED-geçerli piksellere sızmaz
   ICP_DENEY: ""            # ICP_ODOM=true iken ek deney kolları (boşlukla): kontrol lidar_pikseli zed seyrek eslesme eslesme_kontrol
-  GORSEL_DENEY: ""         # ek görsel odometri kolları (boşlukla): pg_son seyrek1 seyrek10 pg_ekf pg_teker pg_teker_olcek (gorsel_deney penceresi)
+  GORSEL_DENEY: ""         # ek görsel odometri kolları (boşlukla): pg_son seyrek1 seyrek10 pg_ekf pg_teker pg_teker_olcek pg_teker_imu (gorsel_deney penceresi)
+  MICROSTRAIN_BAG: ""      # pg_teker_imu: Microstrain IMU bag'i (boşsa <CITRUS_BAG>_microstrain; scripts/lu_ekf/microstrain_cevir.sh)
   ODOM_BILGI: "false"      # true: görsel kolların odom_info_lite konusu da kaydedilir (öznitelik, inlier, iz kaybı)
   # Çözünürlük deneyi (results/plan_cozunurluk.md). Hepsi boşken hiçbir şey başlamaz.
   IDEAL_TUM: ""            # pg_ideal* / seyrek_ideal_maskesiz kollarının pozları (TUM, base_link; scripts/ref_poz/yumusat.py ref_C.tum)
@@ -265,13 +266,18 @@ windows:
         #              Derinlik /islam/ekf/pg_depth; EKF çıktısı /ekf/odom. ZED_IMU_GOVDE=true ister.
         #   pg_teker : pg_ekf'nin eşi, ama taramalar tekerlek odometrisiyle taşınır (pg_son'un PG ayarı, LU = 10,
         #              LU_MAX_NOKTA=32000). LU = 10'un etkisini EKF'ninkinden ayırır. Derinlik /islam/t10/pg_depth
+        #   pg_teker_imu : pg_teker'in eşi, ama taramalar tekerlek + Microstrain IMU EKF'siyle taşınır (görsel odometri yok):
+        #              robot_localization ekf_node, config/citrusfarm_ekf_teker_imu.yaml; tekerlekten yalnız ileri hız,
+        #              Microstrain jiroskobu (sapması çıkmış), tam 3B. IMU ana bag'de olmadığı için
+        #              scripts/lu_ekf/teker_imu_girdi.py onu MICROSTRAIN_BAG'den /clock'a uyarak yayınlar. pg_son'un PG
+        #              ayarı, LU = 10, LU_MAX_NOKTA=32000. Derinlik /islam/ti10/pg_depth; EKF çıktısı /ekf_ti/odom.
         #   pg_teker_olcek : pg_teker + ZED ölçek düzeltmesi (pg_zed_olcek=kutu: PG'den önce ZED derinliği kutu kutu girdi
         #              LiDAR piksellerine uydurulur). Derinlik /islam/t10o/pg_depth
         # Her zincirin LU'su ve PG düğümü ayrı adla ve ayrı konularla koşar; PG düğümleri fusion_performance_*.csv'yi
         # results/<RUN_NAME>/<zincir>/logs/ altına yazar. Günlükler: results/<RUN_NAME>.<ad>.{lu,pg,odom}.log
         if [ -n "$GORSEL_DENEY" ]; then
-          SON=false; S10=false; EKF=false; T10=false; T10O=false
-          for k in $GORSEL_DENEY; do case $k in pg_son|seyrek1|seyrek1_maskesiz) SON=true;; seyrek10) S10=true;; pg_ekf) EKF=true;; pg_teker) T10=true;; pg_teker_olcek) T10O=true;; esac; done
+          SON=false; S10=false; EKF=false; T10=false; T10O=false; TI=false
+          for k in $GORSEL_DENEY; do case $k in pg_son|seyrek1|seyrek1_maskesiz) SON=true;; seyrek10) S10=true;; pg_ekf) EKF=true;; pg_teker) T10=true;; pg_teker_olcek) T10O=true;; pg_teker_imu) TI=true;; esac; done
           # [cozunurluk] halka sayısı ve ideal LiDAR kolları: hangi zincirler gerekiyor
           GEREK=""
           for k in $GORSEL_DENEY; do case $k in
@@ -354,6 +360,15 @@ windows:
             zincir ekf 10 32000 5 true 0.25 /ekf/odom
           fi
           if [ "$T10" = true ]; then zincir t10 10 32000 5 true 0.25; fi
+          if [ "$TI" = true ]; then
+            python3 /app/scripts/lu_ekf/teker_imu_girdi.py --ros-args -p use_sim_time:=true \
+              -p imu_bag:=${MICROSTRAIN_BAG:-${CITRUS_BAG}_microstrain} -p dizi:=$(basename "$CITRUS_BAG") \
+              > /app/results/$RUN_NAME.teker_imu_girdi.log 2>&1 &
+            ros2 run robot_localization ekf_node --ros-args -r __node:=ekf_ti \
+              --params-file /app/ros_ws/src/sensor_system/config/citrusfarm_ekf_teker_imu.yaml \
+              -r odometry/filtered:=/ekf_ti/odom > /app/results/$RUN_NAME.ekf_ti.log 2>&1 &
+            zincir ti10 10 32000 5 true 0.25 /ekf_ti/odom
+          fi
           if [ "$T10O" = true ]; then zincir t10o 10 32000 5 true 0.25 /jackal_velocity_controller/odom kutu; fi
           V=/velodyne_points; OD=/jackal_velocity_controller/odom
           for z in $(echo $GEREK | tr ' ' '\n' | sort -u); do case $z in
@@ -371,6 +386,7 @@ windows:
             case $k in
               pg_son) D=/islam/son/pg_depth;; seyrek1) D=/islam/son/vlp_depth;; seyrek10) D=/islam/s10/vlp_depth;;
               pg_ekf) D=/islam/ekf/pg_depth;; pg_teker) D=/islam/t10/pg_depth;; pg_teker_olcek) D=/islam/t10o/pg_depth;;
+              pg_teker_imu) D=/islam/ti10/pg_depth;;
               pg_son_r8) D=/islam/son_r8/pg_depth;; pg_son_r4) D=/islam/son_r4/pg_depth;;
               pg_teker_r8) D=/islam/t10_r8/pg_depth;; pg_teker_r4) D=/islam/t10_r4/pg_depth;;
               pg_ideal) D=/islam/i16/pg_depth;; pg_ideal_r8) D=/islam/i8/pg_depth;; pg_ideal_r4) D=/islam/i4/pg_depth;;
@@ -401,6 +417,7 @@ windows:
         # varsayılanda boş: kayıt komutu öncekiyle aynı).
         KAYIT_EK=""; for k in $GORSEL_DENEY; do KAYIT_EK="$KAYIT_EK /rtabmap/$k/odom"; done
         case " $GORSEL_DENEY " in *" pg_ekf "*) KAYIT_EK="$KAYIT_EK /ekf/odom";; esac
+        case " $GORSEL_DENEY " in *" pg_teker_imu "*) KAYIT_EK="$KAYIT_EK /ekf_ti/odom";; esac
         for r in $ICP_HALKA; do KAYIT_EK="$KAYIT_EK /rtabmap/icp_$r/odom"; done
         for r in $KAMERASIZ; do KAYIT_EK="$KAYIT_EK /rtabmap/kamerasiz_$r/odom"; done
         if [ "$ODOM_BILGI" = "true" ]; then for k in zed pg $GORSEL_DENEY; do KAYIT_EK="$KAYIT_EK /rtabmap/$k/odom_info_lite"; done; fi
