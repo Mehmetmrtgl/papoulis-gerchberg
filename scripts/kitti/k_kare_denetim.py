@@ -2,7 +2,11 @@
 """KITTI odometri koşusunda kare kaybı ve iz denetimi. Kol başına: yayınlanan poz sayısı / bag'deki kare sayısı (iz kaybında
 da poz yayınlanır, publish_null_when_lost), geçerli (boş olmayan) poz payı, kayıp bölümü sayısı.
 Ölçüt: her kol ≥ %98 kare. --karar: ölçüt tutarsa --hiz değerini, tutmazsa "yok" yazar (stdout); ayrıntı stderr'e.
-Kullanım: k_kare_denetim.py <ad> [--karar] [--hiz 1.0]"""
+--iki <ad_1.0> <ad_0.5>: iki kuru başlatmayı karşılaştırır. Hız yarıya inince kare oranı 2 puandan az artan kol yükle değil,
+kendi işleme hızıyla sınırlı sayılır (CitrusFarm'da seyrek 1 tarama kolu her koşuda karelerin ~%68'ini işledi) ve kararı
+etkilemez. Yazar: 1.0, yükle sınırlı kol yoksa; 0.5, yükle sınırlı kollar 0.5'te ≥ %98 ise; yoksa "yok". Herhangi bir kol
+eksikse ya da iki hızda da karelerin %30'undan azını işliyorsa (bozuk düğüm) "yok".
+Kullanım: k_kare_denetim.py <ad> [--karar] [--hiz 1.0] | k_kare_denetim.py --iki <ad_1.0> <ad_0.5>"""
 import argparse
 import os
 import sys
@@ -15,7 +19,48 @@ import k_ortak as ko  # noqa: E402
 ESIK = 0.98
 
 
+def oranlar(ad):
+    O = f"{ko.CIKTI}/odom/{ad}"
+    n = ko.n_kare(ad.replace("kuru", "").split("_")[0].lstrip("k"))
+    out = {}
+    for f in sorted(os.listdir(O)):
+        if f.endswith(".tum"):
+            out[f[:-4]] = len(np.loadtxt(os.path.join(O, f), ndmin=2)) / n
+    return out
+
+
+KOLLAR = os.environ.get("KOLLAR", "stereo seyrek_16_1 seyrek_32_1 seyrek_64_1 seyrek_16_10 pg_16_1 pg_16_10 pg_32_1 "
+                                   "pg_64_1").split()
+EN_AZ = 0.3          # bundan az kare işleyen kol bozuk sayılır (düğüm çökmesi vb.); karar "yok"
+
+
+def iki(a1, a2):
+    r1, r2 = oranlar(a1), oranlar(a2)
+    bozuk = [k for k in KOLLAR if min(r1.get(k, 0), r2.get(k, 0)) < EN_AZ]
+    if bozuk:
+        print(f"  bozuk ya da eksik kol (< %{100 * EN_AZ:.0f} kare): {bozuk}", file=sys.stderr)
+        return "yok"
+    yuk_sinirli, kendi = [], []
+    for k in sorted(r1):
+        if r1[k] >= ESIK:
+            continue
+        if r2.get(k, 0) - r1[k] < 0.02:
+            kendi.append(k)
+        else:
+            yuk_sinirli.append(k)
+        print(f"  {k:14s} 1.0: %{100 * r1[k]:.1f}  0.5: %{100 * r2.get(k, 0):.1f}  -> "
+              f"{'kendi hızıyla sınırlı' if k in kendi else 'yükle sınırlı'}", file=sys.stderr)
+    if not yuk_sinirli:
+        return "1.0"
+    if all(r2.get(k, 0) >= ESIK for k in yuk_sinirli):
+        return "0.5"
+    return "yok"
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--iki":
+        print(iki(sys.argv[2], sys.argv[3]))
+        return
     ap = argparse.ArgumentParser()
     ap.add_argument("ad")
     ap.add_argument("--karar", action="store_true")
