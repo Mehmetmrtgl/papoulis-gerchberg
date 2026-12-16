@@ -228,3 +228,16 @@ Görünürlüksüz 10 taramalı değerler §3b'den (eşli küme neredeyse aynı)
   tekerlekte 1.172 → 1.122, IMU'da 1.081 → 1.073, başvuruda 1.094 → 1.084 m indiriyor; 01'de 0.646 → 0.592,
   0.598 → 0.567, 0.588 → 0.560 m.
 - Bunlar derinlik ölçüsü; odometriye nasıl yansıdığını §4'teki koşular gösterecek.
+
+### Kuru başlatma (04, 150 s, `ti04_kuru1`)
+
+- **Yük:** ortalama 13–26 (32 çekirdek), GPU %50–60.
+- **PG düğümleri:** altısı da her dakikada 604 / 595 çıktı verdi (öteki PG düğümleri gibi, ZED–LiDAR eşleme kaybı).
+  Geri çağırma süresi p50 58–62 ms, p99 79–82 ms (100 ms'nin altında).
+- **Görsel kollar:** dakikada 581–595 kare, zed 593–600. Kollar zed'in en çok 12 kare (%2) gerisinde; çözünürlük deneyinin
+  kabul ettiği düzey (≤ %2.5) içinde. Kare oranı 0.983–0.994.
+- **Görünürlük denetimi:**
+  - attığı pay: 5 taramada %2.6–4.4, 10 taramada %3.7–6.2;
+  - en yeni ham taraması bulunamayan kare ~1400'de 25–32 (o kareler denetimsiz geçiyor).
+- `citrusfarm_degerlendir.sh` yeni kolları tanımıyordu; eklendi (commit aşağıda). Kuru başlatmanın APE'si
+  kullanılmıyor. Tam koşular başladı: 04 ve 01 sırayla, 6'şar.

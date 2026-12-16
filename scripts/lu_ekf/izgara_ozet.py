@@ -40,7 +40,7 @@ def gorunurluk(kosu_ad, kol):
     f = os.path.join(KOK, "results", f"{kosu_ad}.{ZINCIR[kol]}.pg.log")
     if not os.path.isfile(f):
         return None
-    s = [ln for ln in open(f, errors="ignore") if "Görünürlük:" in ln]
+    s = [ln for ln in open(f, errors="ignore") if "karede noktaların" in ln]
     m = re.search(r"Görünürlük: (\d+) karede noktaların %([\d.]+)'i atıldı; en yeni taraması bulunamayan kare (\d+)", s[-1]) if s else None
     return dict(kare=int(m.group(1)), atilan=float(m.group(2)), eksik=int(m.group(3))) if m else None
 

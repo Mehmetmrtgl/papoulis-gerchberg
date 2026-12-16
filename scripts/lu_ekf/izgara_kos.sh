@@ -40,7 +40,7 @@ for AD in "$@"; do
   DEG_NICE=5 ./scripts/citrusfarm_degerlendir.sh "$AD" >> "results/$AD.run.log" 2>&1 || echo "  $AD değerlendirilemedi"
   python3 results/cozunurluk/kare.py "$AD" 2>&1 | tail -12
   for z in iw16 iti16 i16 iw16n10 iti16n10 i16n10; do
-    echo "  görünürlük $z: $(grep -h 'Görünürlük:' results/$AD.$z.pg.log 2>/dev/null | tail -1 | sed 's/.*\] //')"
+    echo "  görünürlük $z: $(grep -h 'karede noktaların' results/$AD.$z.pg.log 2>/dev/null | tail -1 | sed 's/.*\] //')"
   done
   cat "results/$AD/degerlendirme/ozet.txt" 2>/dev/null
   docker exec pg_ros2 bash -lc 'source /etc/profile.d/sfitc.sh >/dev/null 2>&1; ros2 daemon stop' > /dev/null 2>&1
