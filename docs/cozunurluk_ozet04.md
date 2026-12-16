@@ -1,6 +1,6 @@
 # Çözünürlük deneyi özeti (04_13D)
 
-Görsel koşular: cz04_A_1, cz04_A_2, cz04_A_3, cz04_A_4, cz04_A_5, cz04_A_6, cz04_B_1, cz04_B_2, cz04_B_3, cz04_B_4, cz04_B_5, cz04_B_6. LiDAR koşuları: —.
+Görsel koşular: cz04_A_1, cz04_A_2, cz04_A_3, cz04_A_4, cz04_A_5, cz04_A_6, cz04_B_1, cz04_B_2, cz04_B_3, cz04_B_4, cz04_B_5, cz04_B_6. LiDAR koşuları: cz04_L_1.
 
 Ortalama [en az–en çok] koşular üstünden. APE: yatay, m; kayıp süresi koşunun %5'ini aşan kolda verilmez. RPE: 10 m'lik sıfırlamasız bölümlerde, kolun kendi geçerli bölümleri (kollar arası doğrudan karşılaştırma için aşağıdaki eşli tablo).
 
@@ -24,6 +24,12 @@ Kare oranı: kolun poz sayısı / aynı koşudaki zed'in poz sayısı. 95%'in al
 | `pg_ideal_r8` | PG, I8 (5 tarama, referans poz) | 6 | 4.01 [3.73–4.58] | 1.013 [1.012–1.014] | 12 [12–13] | 3.7 [3.6–4.0] | 2.87 [2.83–2.95] | 1.98 [1.97–2.01] | 377 | 0.995 [0.991–0.999] | — |
 | `pg_ideal_r4` | PG, I4 (5 tarama, referans poz) | 6 | 5.21 [5.03–5.60] | 0.994 [0.991–0.997] | 21 [17–22] | 6.3 [5.1–6.7] | 3.72 [3.59–3.95] | 1.98 [1.95–2.07] | 364 | 0.990 [0.967–0.999] | — |
 | `pg_ideal_teker` | PG, 5 tarama, tekerlek pozu (aynı düğüm) | 6 | 3.69 [3.51–3.81] | 1.017 [1.017–1.017] | 8 [8–8] | 2.4 [2.4–2.4] | 3.06 [3.05–3.07] | 2.02 [1.99–2.02] | 392 | 0.997 [0.995–1.010] | — |
+| `icp_r16` | ICP, R16 | 1 | 32.93 | 0.982 | 0 | 0.0 | 6.49 | 3.10 | 420 | — | — |
+| `icp_r8` | ICP, R8 | 1 | 4.74 | 0.949 | 0 | 0.0 | 5.50 | 1.74 | 420 | — | — |
+| `icp_r4` | ICP, R4 | 1 | — | 0.723 | 1 | 717.5 | 26.14 | 3.68 | 20 | — | — |
+| `kamerasiz_r16` | kamerasız ICP+IMU+tekerlek, R16 | 1 | 5.89 | 0.989 | 0 | 0.0 | 1.89 | 1.30 | 420 | — | — |
+| `kamerasiz_r8` | kamerasız, R8 | 1 | 4.20 | 0.953 | 0 | 0.0 | 5.09 | 1.63 | 420 | — | — |
+| `kamerasiz_r4` | kamerasız, R4 | 1 | 11.11 | 0.712 | 0 | 0.0 | 28.55 | 5.10 | 420 | — | — |
 
 ## Eşli karşılaştırmalar (A − B, koşu başına; negatif = A daha iyi)
 

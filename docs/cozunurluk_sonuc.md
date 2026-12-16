@@ -248,8 +248,8 @@ düğümleri her kareyi yayımladı: kayıp aktarımda, yük ortalaması 16–34
 koşusu olsun diye B_2 de serinin sonunda yeniden koşuluyor (`eski/cz01_B_2_aktarim`). B_3 ve B_4'te bütün PG kolları
 geçerli (en düşük kare oranı 0.96 ve 0.98).
 
-Süre: 01 serisi yeniden koşularla 08:02'de bitti; LiDAR bloğu (hız 0.8, dizi başına 1 koşu) 08:02'de başladı, ~09:00'da
-bitecek. 8 saatlik bütçe 06:50'de doldu; toplam ~2 sa 10 dk aşıyor. PG kollarının koşu sayısı kesilmedi.
+Süre: 01 serisi yeniden koşularla 08:02'de bitti; LiDAR bloğu (hız 0.8, dizi başına 1 koşu) 08:02–08:47 (bkz. 7).
+8 saatlik bütçe 06:50'de doldu; toplam ~2 sa aştı. PG kollarının koşu sayısı kesilmedi.
 
 ### 5a. Yeniden koşular ve geçerlilik
 
@@ -335,3 +335,52 @@ Sonuç: AgriGen'in kodu ve sahneleri bugün kullanılamıyor, lisansı yok. **Be
 (veri CC BY 4.0, araç kodu MIT; piksel başına gerçek derinlik ve 6 serbestlik dereceli poz; orman ortamları; LiDAR'ı
 derinlikten istediğimiz kanal sayısıyla biz üretiriz). AgriGen sayfası ileride yeniden denetlenebilir. KITTI hazırlanmadı
 (kullanıcının isteği).
+
+## 7. LiDAR tabanları (hız 0.8, dizi başına 1 koşu; 2026-12-16 08:02 – 08:47)
+
+Koşular `cz04_L_1`, `cz01_L_1`. Kollar: `icp_r*` yalnız LiDAR ICP; `kamerasiz_r*` LiDAR + IMU + tekerlek (kamera yok).
+Halka sayısı R16/R8/R4, görsel bloktaki halka seçimiyle aynı. Taban bloğu en sonda olduğu ve 8 saat aşıldığı için dizi
+başına 1 koşu (plan: süre aşılırsa önce taban koşuları kesilir).
+
+### 7a. Kare kaybı: hız 0.8 de yetmedi
+
+Kolun poz sayısı / (kayıt süresi × 10 Hz):
+
+| Kol | 04 | 01 |
+|---|---|---|
+| `icp_r16` | 0.87 | 0.96 |
+| `icp_r8` | 0.98 | 0.99 |
+| `icp_r4` | 0.99 | 0.99 |
+| `kamerasiz_r16` | 0.77 | 0.90 |
+| `kamerasiz_r8` | 0.92 | 0.96 |
+| `kamerasiz_r4` | 0.96 | 0.98 |
+
+(r4/r8'deki ~0.99, halka düğümünün kendi çıkışı olan dakikada ~595 kareye denk; tam sayılır.) Yük ortalaması 17–23,
+kuru başlatmadakinin (6–11) iki katı. Her `icp_odometry` süreci 1.2–2.5 çekirdek kullanıyor, makinenin %58'i boştaydı:
+darboğaz toplam CPU değil, kare başına süre. 16 halkalı kollar karelerin %4–23'ünü atladı; bu kolların sayıları
+kare kayıplı koşudan, düzgün karşılaştırma için değil. Düzgün koşu için seçenekler (koşulmadı): hız 0.5, ya da ICP ve
+kamerasız kolları ayrı oturumlarda (oturum başına 3 süreç).
+
+### 7b. Sonuçlar (tek koşu)
+
+| Kol | 04 APE (m) | 04 yol oranı | 04 RPE öt. (%) / yön (°/10 m) | 01 APE (m) | 01 yol oranı | 01 RPE öt. (%) / yön (°/10 m) |
+|---|---|---|---|---|---|---|
+| `icp_r16` | 32.93 | 0.982 | 6.49 / 3.10 | 9.26 | 1.004 | 2.01 / 1.86 |
+| `icp_r8` | 4.74 | 0.949 | 5.50 / 1.74 | 6.03 | 0.985 | 2.29 / 1.57 |
+| `icp_r4` | — (kayıp %93) | 0.723 | — | 6.69 | 0.844 | 14.95 / 2.69 |
+| `kamerasiz_r16` | 5.89 | 0.989 | 1.89 / 1.30 | 8.11 | 1.005 | 1.64 / 1.43 |
+| `kamerasiz_r8` | 4.20 | 0.953 | 5.09 / 1.63 | 6.97 | 0.987 | 2.02 / 1.53 |
+| `kamerasiz_r4` | 11.11 | 0.712 | 28.55 / 5.10 | 7.03 | 0.844 | 14.91 / 2.72 |
+
+Hiçbir LiDAR kolunda iz kaybı bölümü yok (icp_r4 04 dışında).
+
+### 7c. Kısa okuma
+
+- 04'te `kamerasiz_r8` (4.20 m) ve `icp_r8` (4.74 m) R16/R8 çok taramalı PG kollarıyla aynı düzeyde (3.69–4.57 m). 16 halkalı
+  ICP 04'te dönüşlerde yönelimi kaybediyor (dönüş kesimlerinde 100 m'de 95° yön kayması; düz kesimlerde 5.5°); bu kolun
+  karelerinin %13'ü atlanmıştı.
+- 01'de bütün LiDAR kolları (6.0–9.3 m) ZED'den (4.92 m) ve en iyi PG kolundan (3.55 m) APE'de kötü.
+- `kamerasiz_r16` iki dizide de öteleme RPE'si en düşük kol (04: 1.89 % ↔ görsel en iyi 2.83 %; 01: 1.64 % ↔ 2.43 %),
+  yönelim RPE'si de en düşük (1.30 ve 1.43 °/10 m). Yerelde en doğru, ama 01'de genel sapması (APE) görsel kollardan büyük.
+- R4'te yol %16–29 kısa ölçülüyor (yol oranı 0.71–0.84), öteleme RPE'si %15–29.
+- Tek koşu: görsel kollarda aynı ayarın koşular arası yayılımı (en az–en çok) 0.15–1.5 m; LiDAR sayıları bu yayılımla birlikte okunmalı.
