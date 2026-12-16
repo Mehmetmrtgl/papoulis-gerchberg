@@ -65,7 +65,7 @@ def odometry():
             if lost:
                 ks = [r[k]["kayip_sure_s"] for r in R]
                 rows.append([f"{SEQ[seq]}" if first else "", S.lab(k),
-                             f"\\multicolumn{{6}}{{l}}{{track lost in {len(R)}/{len(R)} runs (after {np.mean(ks):.0f} s)}}"])
+                             f"\\multicolumn{{6}}{{l}}{{track lost in {len(R)}/{len(R)} runs (lost for {np.mean(ks):.0f} s on average)}}"])
             else:
                 rows.append([f"{SEQ[seq]}" if first else "", S.lab(k), _rng(ape), f"{np.mean(yol):.3f}",
                              f"{np.mean(kb):.1f}", f"{np.mean(rot):.2f}", f"{np.mean(ryon):.2f}", str(len(ape))])
