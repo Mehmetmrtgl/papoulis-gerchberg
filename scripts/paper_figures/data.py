@@ -17,11 +17,11 @@ SEQ = {"04": "04_13D", "01": "01_13B"}
 GRID = {s: [f"ti{s}_{i}" for i in range(1, 7)] for s in SEQ}
 GRID_ARMS = {"zed": "zed", "f10w": "pg_ideal_teker10", "f10wi": "pg_ideal_ti10", "fref": "pg_ideal10",
              "w5": "pg_ideal_teker", "wi5": "pg_ideal_ti", "ref5": "pg_ideal"}
-# final paper runs (step 4; names fixed when the runs are approved). Arm keys -> RTAB-Map arm names.
+# final paper runs (night batch 2026-12-16, scripts/son_gece.sh). Arm keys -> RTAB-Map arm names. Both sparse arms use the
+# final method's chain (ideal_lidar, wheel+IMU poses, deskew, visibility check) without PG.
 FINAL = {s: [f"son{s}_{i}" for i in range(1, 11)] for s in SEQ}
-FINAL_ARMS = {"zed": "zed", "sparse": "seyrek1", "f1": "pg_ideal_ti1", "f10w": "pg_ideal_teker10",
-              "f10wi": "pg_ideal_ti10", "fref": "pg_ideal10"}
-ODOM_KEYS = ["zed", "sparse", "f1", "f10w", "f10wi", "fref"]
+FINAL_ARMS = {"zed": "zed", "sparse": "seyrek_ti1", "sparse10wi": "seyrek_ti10", "f10wi": "pg_ideal_ti10"}
+ODOM_KEYS = ["zed", "sparse", "sparse10wi", "f1", "f10w", "f10wi", "fref"]
 
 
 def evaluated(run):

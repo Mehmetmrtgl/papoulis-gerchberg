@@ -47,6 +47,8 @@ M = {
     "nearest": ("Nearest-LiDAR fill", GRAY1, (0, (1, 1)), "<"),
     "interp": ("Linear interp.", GRAY2, (0, (3, 1, 1, 1, 1, 1)), ">"),
     "sparse10": ("Sparse LiDAR (10 scans)", GRAY1, (0, (3, 1.5)), "^"),
+    # final batch: sparse 10 scans with the final method's chain (wheel+IMU poses, deskew, visibility), no PG
+    "sparse10wi": ("Sparse LiDAR (10 scans)", "#008a17", (0, (1, 1.2, 4, 1.2)), "p"),
     "icp": ("LiDAR ICP", GRAY1, "-", "h"),
 }
 # pose source for the scan-count x pose-source grid uses the 10-scan method colors

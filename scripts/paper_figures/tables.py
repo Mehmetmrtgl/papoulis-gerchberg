@@ -51,6 +51,8 @@ def odometry():
         first = True
         for k in data.ODOM_KEYS:
             if k not in arms:
+                if status == "final":
+                    continue
                 rows.append([f"{SEQ[seq]}" if first else "", S.lab(k), "\\multicolumn{6}{l}{not in the draft run set}"])
                 first = False
                 continue
@@ -70,11 +72,10 @@ def odometry():
             first = False
         # paired tests: final arm against the others
         for k in [x for x in data.ODOM_KEYS if x in arms and x != "f10wi"]:
-            a = [r["f10wi"]["ape"] for r in R]
-            b = [r[k]["ape"] for r in R]
-            if any(x is None for x in a + b):
+            d = [r["f10wi"]["ape"] - r[k]["ape"] for r in R if r["f10wi"]["ape"] is not None and r[k]["ape"] is not None]
+            if len(d) < 2:
+                notes.append(f"{SEQ[seq]}: {S.lab(k)}: no paired runs without track loss")
                 continue
-            d = [x - y for x, y in zip(a, b)]
             notes.append(f"{SEQ[seq]}: final $-$ {S.lab(k)}: {np.mean(d):+.2f} m, final lower in "
                          f"{sum(x < 0 for x in d)}/{len(d)} runs, sign test $p$ = {sign_p(d):.3f}, permutation $p$ = "
                          f"{perm_p(d):.3f}")
@@ -85,7 +86,7 @@ def odometry():
         cap += " DRAFT: scan-count x pose-source grid runs (6 per sequence); replaced by the final 10-run set."
     S.latex_table("odometry_citrusfarm", ["Seq.", "Method", "Hor. APE (m)", "Path ratio", "Losses", "RPE t. (\\%)",
                                           "RPE h.", "Runs"], rows, cap, "tab:odometry", colspec="llrrrrrr",
-                  notes="Paired tests, Fused 10 scans (wheel+IMU) against each arm: " + "; ".join(notes) + ".")
+                  notes="Paired tests on the horizontal APE, Fused 10 scans (wheel+IMU) against each arm (runs where an arm loses track for more than 5\\% of the time are excluded): " + "; ".join(notes) + ".")
     return status
 
 
