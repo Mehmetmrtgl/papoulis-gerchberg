@@ -28,7 +28,9 @@ Her kare i (kamera zamanı = velodyne tetik zamanı, timestamps.txt; görüntül
   kaynaklarda). Kare blokları (--blok kare) ayrı saklanır: bootstrap güven aralığı için.
 - --bag: odometri kollarının derinliği (32FC1, geçersiz NaN), image_02 (bgr8) ve camera_info tek bag'de (mcap), damga tetik
   zamanı (gün içi saniye).
-Kullanım: k_derinlik.py <dizi> <çıktı.npz> [--bag <yol>] [--kare_sayisi N] [--adim 1] [--blok 20]
+- --dok <npz>: işlenen her karenin RGB'si, kaynak pikselleri ve derinliği, kol derinlikleri ve girdi LiDAR'ları (float16),
+  nitel paneller için (scripts/paper_figures/fig_kitti.py). Varsayılan kapalı.
+Kullanım: k_derinlik.py <dizi> <çıktı.npz> [--bag <yol>] [--kare_sayisi N] [--adim 1] [--blok 20] [--dok <npz>]
 """
 import argparse
 import array
@@ -126,6 +128,7 @@ def main():
     ap.add_argument("--adim", type=int, default=1)
     ap.add_argument("--blok", type=int, default=20)
     ap.add_argument("--ekf", default="")
+    ap.add_argument("--dok", default="")      # nitel paneller: işlenen karelerin görüntüsü, kaynağı ve kol derinlikleri (npz)
     a = ap.parse_args()
     assert h.GPU, "HARNESS_GPU=1 gerekli"
     D = ko.Dizi(a.dizi)
@@ -187,6 +190,7 @@ def main():
         ci_m.p = [float(K[0, 0]), 0.0, float(K[0, 2]), 0.0, 0.0, float(K[1, 1]), float(K[1, 2]), 0.0, 0.0, 0.0, 1.0, 0.0]
 
     top = Toplam()
+    dok = {}
     gecmis = []        # (kare, p, r, t, {poz: dünya noktaları})
     sure = {}
     no = 0
@@ -332,6 +336,14 @@ def main():
                 top.ekle(blok, (k, "uzaklik_" + ad), d[m], gk[m], int(m.sum()))
                 top.ekle(blok, ("stereo@" + k, "uzaklik_" + ad), ds[m], gk[m], int(m.sum()))
         sure["olcum"] = sure.get("olcum", 0) + time.time() - t0
+        if a.dok:
+            dok[f"{i}|rgb"] = sol[..., ::-1].copy()
+            dok[f"{i}|kaynak"] = np.stack([vk, uk]).astype(np.int16)
+            dok[f"{i}|kaynak_g"] = gk.astype(np.float32)
+            for k, Dm in derin.items():
+                dok[f"{i}|{k}"] = Dm.astype(np.float16)
+            for an, (_, V) in girdi_mask.items():
+                dok[f"{i}|girdi_" + "_".join(map(str, an))] = V.astype(np.float16)
         if yazici is not None:
             t0 = time.time()
             st = damga(tk)
@@ -353,6 +365,8 @@ def main():
                  istatistik={k: v for k, v in istatistik.items() if k != "orb_gecerli"},
                  orb_gecerli_ortanca={k: float(np.median(v)) for k, v in istatistik["orb_gecerli"].items()})
     top.yaz(a.cikti, bilgi, n_blok)
+    if a.dok:
+        np.savez_compressed(a.dok, **dok)
     if yazici is not None:
         del yazici
     print(json.dumps(bilgi, ensure_ascii=False)[:3000], flush=True)
