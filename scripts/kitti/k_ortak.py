@@ -159,8 +159,17 @@ def yukselme(p):
     return np.degrees(np.arctan2(p[:, 2], np.hypot(p[:, 0], p[:, 1])))
 
 
+# Lazer başına dikey kaçıklık modeli: yükselme (merkezden, °) ≈ θ_k + c_k / uzaklık (m). k_halka.py, tarama sırasından gelen
+# halkalarla her dizide ayrı oturtur; bu değerler bütün taramaları geçen dokuz dizinin ortancası (c üst blokta ~11.2–12 °·m,
+# alt blokta ~6–7 °·m: ~0.21 / ~0.12 m kaçıklık). Ayrı tutulan taramalarda bu modelle atama tarama sırasıyla %100 uyuşuyor.
+KACIK_THETA = np.array([1.937, 1.574, 1.305, 0.871, 0.579, 0.180, -0.089, -0.452, -0.803, -1.201, -1.494, -1.833, -2.208, -2.547, -2.874, -3.236, -3.540, -3.936, -4.216, -4.588, -4.914, -5.251, -5.611, -5.959, -6.329, -6.676, -6.999, -7.288, -7.679, -8.058, -8.311, -8.712, -9.026, -9.574, -10.063, -10.471, -10.957, -11.599, -12.115, -12.562, -13.041, -13.485, -14.049, -14.598, -15.189, -15.657, -16.177, -16.554, -17.187, -17.731, -18.324, -18.797, -19.321, -19.737, -20.223, -20.788, -21.319, -21.936, -22.438, -22.857, -23.323, -23.971, -24.507, -25.000])
+KACIK_C = np.array([11.98, 11.95, 11.93, 11.90, 11.88, 11.85, 11.83, 11.81, 11.78, 11.75, 11.73, 11.71, 11.68, 11.66, 11.63, 11.61, 11.59, 11.56, 11.54, 11.51, 11.49, 11.46, 11.44, 11.41, 11.38, 11.36, 11.34, 11.31, 11.29, 11.26, 11.24, 11.21, 7.12, 7.09, 7.06, 7.03, 7.00, 6.96, 6.92, 6.89, 6.86, 6.83, 6.80, 6.76, 6.72, 6.69, 6.66, 6.63, 6.59, 6.55, 6.51, 6.48, 6.44, 6.41, 6.38, 6.34, 6.30, 6.25, 6.22, 6.19, 6.16, 6.10, 6.07, 6.03])
+
+
 def halkalar(p):
-    """Tarama sırasından halka no (0 = en üst … 63); denetimden geçmezse None."""
+    """Tarama sırasından halka no (0 = en üst … 63); denetimden geçmezse None.
+    Denetim: tam 64 parça ve parçaların kaçıklıkla düzeltilmiş (yükselme − c_k / uzaklık) ortanca yükselmeleri kesin azalan.
+    Düzeltmesiz ortanca, yakın nesne gören alt halkada üstteki halkanın üstüne çıkabiliyor (07'de 1101 taramadan 21'i)."""
     x, y = p[:, 0], p[:, 1]
     q4 = (x > 0) & (y < 0)
     q1 = (x > 0) & (y >= 0)
@@ -170,7 +179,7 @@ def halkalar(p):
     r = np.cumsum(r)
     if r[-1] != 63:
         return None
-    el = yukselme(p)
+    el = yukselme(p) - KACIK_C[r] / np.maximum(np.linalg.norm(p[:, :3], axis=1), 0.5)
     med = np.array([np.median(el[r == k]) for k in range(64)])
     if not np.all(np.diff(med) < 0):
         return None
