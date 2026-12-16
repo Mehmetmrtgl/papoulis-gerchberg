@@ -115,7 +115,8 @@ def main():
                 not_ = f"kayıp payı > %5 koşu: {kayipli}" if m.startswith("yatay") and kayipli else ""
                 if m.startswith("RPE"):
                     not_ = "ortak bölüm sayısı " + ", ".join(str(r[4]) for r in ro if r)
-                c[m] = dict(fark=f, ort=float(np.mean(f)), a_kucuk=int(sum(x < 0 for x in f)), n=len(f), isaret_p=isaret_p(f),
+                ip = isaret_p(f) if any(x != 0 for x in f) else 1.0      # bütün farklar sıfırsa işaret testi tanımsız
+                c[m] = dict(fark=f, ort=float(np.mean(f)), a_kucuk=int(sum(x < 0 for x in f)), n=len(f), isaret_p=ip,
                             perm_p=permutasyon_p(f))
                 satir.append(f"| {AD[A_]} − {AD[B_]} | {m} | {np.mean(f):+.3f} | {c[m]['a_kucuk']}/{len(f)} | {len(f)} | "
                              f"{c[m]['isaret_p']:.3f} | {c[m]['perm_p']:.4f} | {not_} |")
