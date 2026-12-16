@@ -129,7 +129,7 @@ def reach():
                     "(distance to the accumulated LiDAR pixels). Nearest-LiDAR fill has the lower median error only within "
                     "2 px. Within 5 px the fused depth has a higher median relative error than SGBM (a, c) but a lower "
                     "mean absolute error within 3 px (b); beyond 10 px it converges to SGBM."),
-           source=TG_SRC + " (erim bins)", status="final")
+           source=TG_SRC + " (distance-to-LiDAR bins)", status="final")
 
 
 def resolution():

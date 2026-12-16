@@ -404,7 +404,7 @@
   "height_in": 2.6,
   "notes": "",
   "section": "Experiments / LiDAR reach",
-  "source": "results/tartanground/<6 trajectories>.npz (scripts/tartanground/tg_pg.py; 1931 frames, GT <= 40 m) (erim bins)",
+  "source": "results/tartanground/<6 trajectories>.npz (scripts/tartanground/tg_pg.py; 1931 frames, GT <= 40 m) (distance-to-LiDAR bins)",
   "status": "final",
   "width": "double",
   "width_in": 7.16
