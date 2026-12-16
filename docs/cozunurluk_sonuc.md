@@ -241,8 +241,14 @@ yeni düğümleri listelemez olmuştu. Daemon durdurulunca sonraki koşu (`cz01_
 bittiğinde daemon durduruluyor (`results/cozunurluk/daemon_tazele.sh`). `cz01_A_2` ve `cz01_B_1` serinin sonunda yeniden
 koşuluyor (`eski/*_kesif`).
 
-Süre: 01 serisi ~07:35'te, yeniden koşular ~08:25'te bitiyor; LiDAR bloğu (hız 0.8) ~09:15'te. 8 saatlik bütçe ~06:50'de
-dolduğu için toplam ~2 sa 25 dk aşıyor. PG kollarının koşu sayısı kesilmedi. Taban bloğu en sonda, dizi başına 1 koşu.
+`cz01_B_2`: ilk 8 dakikada zed dahil birkaç kol kare kaybetti (pg_son_r8 dakikada 353–434; toplamda zed'in %91'i →
+kurala göre bu koşuda geçersiz; pg_teker_r8/r4 %97–98, geçerli). VO'nun kare başına süresi olağan (ortanca 30 ms), PG
+düğümleri her kareyi yayımladı: kayıp aktarımda, yük ortalaması 16–34 iken. Seri değiştirilmedi; pg_son_r8'in 6 geçerli
+koşusu olsun diye B_2 de serinin sonunda yeniden koşuluyor (`eski/cz01_B_2_aktarim`). B_3 ve B_4'te bütün PG kolları
+geçerli (en düşük kare oranı 0.96 ve 0.98).
+
+Süre (05:25'te yeniden hesap): 01 serisi ~06:56'da, üç yeniden koşu ~08:05'te bitiyor; LiDAR bloğu (hız 0.8) ~08:55'te.
+8 saatlik bütçe ~06:50'de dolduğu için toplam ~2 sa aşıyor. PG kollarının koşu sayısı kesilmedi. Taban bloğu en sonda, dizi başına 1 koşu.
 
 ## 6. Doğrulama veri seti: AgriGen erişimi (hafif iş, koşulara paralel)
 
