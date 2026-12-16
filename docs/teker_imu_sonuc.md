@@ -186,3 +186,45 @@ Odometri koşuları yapılacak (A'nın değerlendirmesi bittikten sonra).
 - **Etkileşim:** (başvuru − tekerlek) 10 taramada − 5 taramada.
 - **"İyileştirir" demek için:** 6 koşunun hepsinde aynı işaret (işaret testi p = 0.031) ve APE'de ortalama fark
   ≥ 0.5 m; RPE'de göreli fark ≥ %10. Çözünürlük deneyinin kuralıyla aynı.
+
+### 3c. H8, ızgara ve görünürlük denetimi (faz1 --gorunurluk 0.2; koşulardan sonra eklendi)
+
+Aynı test, 6 girdi: {5, 10} tarama × {tekerlek, tekerlek + IMU, başvuru}; birikmiş buluta PG düğümünün görünürlük
+denetimi (en yeni taramanın saklanmayan halkaları başvuru). Ort. |e| eşli noktalarda (bütün girdilerde PG geçerli).
+Görünürlüksüz 10 taramalı değerler §3b'den (eşli küme neredeyse aynı).
+
+| Girdi (poz, tarama) | 04: LiDAR px/kare | görünürlüğün attığı % | ort. \|e\| (m) | görünürlüksüz | 01: LiDAR px/kare | görünürlüğün attığı % | ort. \|e\| (m) | görünürlüksüz |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| tekerlek, 5 | 26093 | 4.6 | 1.176 | – | 24557 | 3.3 | 0.590 | – |
+| tekerlek + IMU, 5 | 28333 | 2.9 | 1.148 | – | 26820 | 1.9 | 0.578 | – |
+| başvuru, 5 | 28483 | 3.2 | 1.154 | – | 27124 | 1.8 | 0.574 | – |
+| tekerlek, 10 | 44193 | 6.6 | 1.122 | 1.172 | 41653 | 5.1 | 0.592 | 0.646 |
+| tekerlek + IMU, 10 | 48604 | 4.4 | 1.073 | 1.081 | 46024 | 3.4 | 0.567 | 0.598 |
+| başvuru, 10 | 49534 | 4.8 | 1.084 | 1.094 | 47176 | 3.4 | 0.560 | 0.588 |
+
+| Etki (eşli, ort. \|e\| farkı, m; %95 GA kare bootstrap) | 04 | 01 |
+|---|---|---|
+| poz, 5 tarama: tekerlek + IMU − tekerlek | -0.028 [-0.035, -0.021] | -0.013 [-0.015, -0.010] |
+| poz, 5 tarama: tekerlek + IMU − başvuru | -0.006 [-0.009, -0.003] | +0.004 [+0.002, +0.005] |
+| poz, 5 tarama: tekerlek − başvuru | +0.022 [+0.015, +0.030] | +0.016 [+0.014, +0.019] |
+| poz, 10 tarama: tekerlek + IMU − tekerlek | -0.049 [-0.059, -0.039] | -0.024 [-0.028, -0.021] |
+| poz, 10 tarama: tekerlek + IMU − başvuru | -0.011 [-0.014, -0.007] | +0.008 [+0.005, +0.010] |
+| poz, 10 tarama: tekerlek − başvuru | +0.038 [+0.028, +0.049] | +0.032 [+0.028, +0.036] |
+| tarama sayısı, tekerlek: 10 − 5 | -0.054 [-0.061, -0.047] | +0.001 [-0.000, +0.003] |
+| tarama sayısı, tekerlek + IMU: 10 − 5 | -0.075 [-0.082, -0.068] | -0.011 [-0.013, -0.008] |
+| tarama sayısı, başvuru: 10 − 5 | -0.070 [-0.077, -0.063] | -0.015 [-0.017, -0.013] |
+| tarama sayısı ana etkisi (10 − 5, kaynakların ortalaması) | -0.066 [-0.073, -0.060] | -0.008 [-0.010, -0.006] |
+| poz ana etkisi: tekerlek + IMU − tekerlek (tarama sayılarının ortalaması) | -0.039 [-0.047, -0.031] | -0.019 [-0.022, -0.016] |
+| poz ana etkisi: başvuru − tekerlek (tarama sayılarının ortalaması) | -0.030 [-0.040, -0.022] | -0.024 [-0.028, -0.021] |
+| poz ana etkisi: tekerlek + IMU − başvuru (tarama sayılarının ortalaması) | -0.008 [-0.011, -0.005] | +0.006 [+0.004, +0.007] |
+| etkileşim: (başvuru − tekerlek) 10 taramada − 5 taramada | -0.016 [-0.021, -0.011] | -0.016 [-0.018, -0.014] |
+| tekerlek + IMU 10 tarama − başvuru 5 tarama (I16 kolu) | -0.081 [-0.089, -0.073] | -0.007 [-0.009, -0.004] |
+
+- Poz kaynağının etkisi iki dizide de aynı yönde: tekerlek + IMU ve başvuru tekerlekten iyi, 10 taramada daha çok.
+  Tekerlek + IMU ile başvuru arasındaki fark küçük ve iki dizide ters işaretli (04 −0.008, 01 +0.006 m).
+- Tarama sayısının etkisi (10 − 5) 04'te −0.054…−0.075 m. 01'de tekerlekle 0 (+0.001 [−0.000, +0.003]), IMU ve
+  başvuruyla −0.011 / −0.015 m. Kötü pozla tarama biriktirmek 01'de kazanç getirmiyor (etkileşim iki dizide −0.016 m).
+- Görünürlük denetimi birikmiş noktaların %1.8–6.6'sını atıyor (tekerlekte daha çok). 04'te 10 taramalı ort. |e|'yi
+  tekerlekte 1.172 → 1.122, IMU'da 1.081 → 1.073, başvuruda 1.094 → 1.084 m indiriyor; 01'de 0.646 → 0.592,
+  0.598 → 0.567, 0.588 → 0.560 m.
+- Bunlar derinlik ölçüsü; odometriye nasıl yansıdığını §4'teki koşular gösterecek.
