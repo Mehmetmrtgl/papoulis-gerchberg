@@ -221,9 +221,10 @@ darboğaz ICP'nin kare başına süresi: 16 halkada ortanca 70 ms, p90 97 ms, p9
 Hız 1'de (100 ms bütçe) 16 halkalı kollar karelerin ~%5–10'unu atlardı. Karar: LiDAR bloğu hız 0.8'de (125 ms bütçe;
 p99'un üstünde). Kuru başlatmanın APE değerleri kare kaybı yüzünden kullanılmıyor.
 
-## 5. 01_13B görsel blok (12 koşu, hız 1.0, 2026-12-16 02:49 – 06:54, yeniden koşular sonra)
+## 5. 01_13B görsel blok (12 koşu, hız 1.0, 2026-12-16 02:49 – 08:02, yeniden koşular dahil)
 
-Koşular sürüyor (sıra A_1, B_1, A_2, …). Kayıt 1286 s.
+Koşular: `cz01_A_1` – `cz01_A_6`, `cz01_B_1` – `cz01_B_6` (A_2, B_1, B_2 yeniden koşuldu). Kayıt 1286 s. Tam tablo:
+`docs/cozunurluk_ozet01.md`.
 
 Gözlem (`cz01_A_1`): başvuru kolu zed ilk 6 dakikada dakikada 513–571 kare işledi (sonra 588–600), PG kolları ve PG
 düğümleri her dakikada ~590–596. Yani bu dizinin başında ZED derinliğiyle VO gerçek zamanı ara ara kaçırıyor; PG kolları
@@ -247,24 +248,79 @@ düğümleri her kareyi yayımladı: kayıp aktarımda, yük ortalaması 16–34
 koşusu olsun diye B_2 de serinin sonunda yeniden koşuluyor (`eski/cz01_B_2_aktarim`). B_3 ve B_4'te bütün PG kolları
 geçerli (en düşük kare oranı 0.96 ve 0.98).
 
-Süre (05:25'te yeniden hesap): 01 serisi ~06:56'da, üç yeniden koşu ~08:05'te bitiyor; LiDAR bloğu (hız 0.8) ~08:55'te.
-8 saatlik bütçe ~06:50'de dolduğu için toplam ~2 sa aşıyor. PG kollarının koşu sayısı kesilmedi. Taban bloğu en sonda, dizi başına 1 koşu.
+Süre: 01 serisi yeniden koşularla 08:02'de bitti; LiDAR bloğu (hız 0.8, dizi başına 1 koşu) 08:02'de başladı, ~09:00'da
+bitecek. 8 saatlik bütçe 06:50'de doldu; toplam ~2 sa 10 dk aşıyor. PG kollarının koşu sayısı kesilmedi.
 
-### 5a. 01 ara sonuç (06:55; A kolları 5, B kolları 4 geçerli koşu; yeniden koşular sürüyor)
+### 5a. Yeniden koşular ve geçerlilik
 
-Ana seri 06:54'te bitti. Geçerli koşular: A_1, A_3–A_6, B_3–B_6 (A_2 ve B_1 oynatmasız, B_2'de pg_son_r8 geçersiz;
-üçü yeniden koşuluyor). Bu koşulardaki bütün PG kollarının kare oranı ≥ 0.96. Hiçbir PG kolunda iz kaybı yok. Ara tam
-tablo: `docs/cozunurluk_ozet01.md`.
+`cz01_A_2` ve `cz01_B_1` 06:54–07:39 arasında yeniden koşuldu; oynatma 8–13 s'de başladı, bütün PG kolları geçerli (kare
+oranı ≥ 0.98). `cz01_B_2` 07:40'ta ikinci kez koşuldu. İlk 8 dakikada yine aktarım kaybı oldu, bu kez başka kollarda:
+pg_teker_r4 dakikada 483–551 kare (toplamda zed'in %94'ü → bu koşuda geçersiz), pg_ideal_r8 517–555 (%96, geçerli).
+pg_son_r8 bu kez temiz. Sonuç: pg_teker_r4 5 geçerli koşuyla kaldı (karar kuralının alt sınırı), öteki bütün PG
+kollarında 6. B_2 üçüncü kez koşulmadı (süre). İlk B_2 denemesi `eski/cz01_B_2_aktarim`'da.
 
-Yatay APE ortalaması (m): zed 4.96, pg_son 5.20, pg_son_r8 5.88, pg_son_r4 4.64, pg_teker 3.51, pg_teker_r8 4.95,
-pg_teker_r4 4.58, pg_ideal 4.79, pg_ideal_r8 4.94, pg_ideal_r4 5.86, pg_ideal_teker 6.09.
+### 5b. Kol başına (ortalama [en az – en çok]; zed 12 koşu)
 
-04'ten farklı görünenler (karar kuralı 5 koşu istiyor; B kolları içeren çiftler henüz 4 koşuda, "az koşu"):
-- `pg_teker` APE'de en iyi kol (3.51 m), ama RPE ötelemesi en kötü PG kolu (3.22 % ↔ zed 2.42 %), yol oranı 1.025.
-  APE ile RPE ters yönü gösteriyor.
-- I16, R16 1 taramadan APE'de ayrışmıyor (4.79 ↔ 5.20, 5 koşuda gürültü içinde). 04'te fark 2.2 m idi.
-- Aynı düğüm ve 5 taramada referans poz APE'yi 1.30 m iyileştiriyor (6.09 → 4.79, 5/5 koşu aynı yönde). 04'te fark yoktu.
-- R8, R16'dan APE'de 1.0–1.6 m kötü (1 ve 10 tarama, 4/4 koşu aynı yönde). 04'te fark gürültü içindeydi.
+| Kol | Girdi | Koşu | Yatay APE (m) | Yol oranı | İz kaybı (bölüm / s) | RPE öteleme (%) | RPE yön (°/10 m) |
+|---|---|---|---|---|---|---|---|
+| `zed` | ZED derinliği | 12 | 4.92 [4.58–5.59] | 1.013 | 0 / 0 | 2.43 | 1.89 |
+| `pg_son` | PG, R16, 1 tarama | 6 | 5.18 [4.42–5.59] | 1.018 | 0 / 0 | 2.65 | 1.83 |
+| `pg_son_r8` | PG, R8, 1 tarama | 6 | 6.09 [5.61–6.77] | 1.017 | 0 / 0 | 2.58 | 1.82 |
+| `pg_son_r4` | PG, R4, 1 tarama | 6 | 4.61 [4.00–5.45] | 1.016 | 0 / 0 | 2.55 | 1.84 |
+| `pg_teker` | PG, R16, 10 tarama, tekerlek | 6 | 3.55 [2.81–4.02] | 1.025 | 0 / 0 | 3.22 | 1.81 |
+| `pg_teker_r8` | PG, R8, 10 tarama, tekerlek | 6 | 4.94 [4.59–5.36] | 1.022 | 0 / 0 | 2.92 | 1.83 |
+| `pg_teker_r4` | PG, R4, 10 tarama, tekerlek | 5 | 4.57 [4.32–4.89] | 1.019 | 0 / 0 | 2.71 | 1.84 |
+| `pg_ideal` | PG, I16 (5 tarama, referans poz) | 6 | 4.80 [4.45–5.15] | 1.021 | 0 / 0 | 2.83 | 1.83 |
+| `pg_ideal_r8` | PG, I8 | 6 | 5.00 [4.85–5.31] | 1.019 | 0 / 0 | 2.68 | 1.82 |
+| `pg_ideal_r4` | PG, I4 | 6 | 5.53 [4.56–6.01] | 1.017 | 0 / 0 | 2.59 | 1.86 |
+| `pg_ideal_teker` | PG, 5 tarama, tekerlek pozu | 6 | 5.97 [5.37–6.29] | 1.022 | 0 / 0 | 2.95 | 1.85 |
+| `seyrek1` | seyrek R16, maskeli | 6 | — (kayıp) | 0.005 | 4320 / 1274 | — | — |
+| `seyrek1_maskesiz` | seyrek R16 | 6 | — (kayıp) | 0.140 | 3518 / 1071 | — | — |
+| `seyrek1_r8_maskesiz` | seyrek R8 | 6 | — (kayıp) | 0.015 | 4116 / 1261 | — | — |
+| `seyrek1_r4_maskesiz` | seyrek R4 | 6 | — (kayıp) | 0.001 | 2160 / 659 | — | — |
+| `seyrek_ideal_maskesiz` | seyrek I16 | 6 | — (kayıp %9; ham 23.79) | 0.907 | 371 / 115 | 2.71 | 1.93 |
+
+Kayıt 1286 s. PG kollarının hiçbirinde iz kaybı yok. Seyrek kollar (I16 dışında) sürenin %51–99'unda kayıp. Seyrek I16
+sürenin %9'unda kayıp, eşik %5 olduğu için APE tanımsız.
+
+### 5c. Eşli karşılaştırmalar (A − B, negatif = A iyi; 6 koşu, pg_teker_r4 içeren çiftler 5)
+
+| Soru | A ↔ B | APE farkı (m) | RPE öteleme (puan) | RPE yön (°/10 m) |
+|---|---|---|---|---|
+| R8 ↔ R16, 1 tarama* | `pg_son_r8` ↔ `pg_son` | +1.08 [+0.35…+2.18] **R16 iyi** | −0.08 gürültü içinde | −0.02 gürültü içinde |
+| R8 ↔ R16, 10 tarama* | `pg_teker_r8` ↔ `pg_teker` | +1.57 [+0.94…+2.31] **R16 iyi** | −0.30 belirsiz | +0.01 gürültü içinde |
+| R4 ↔ R16, 1 tarama* | `pg_son_r4` ↔ `pg_son` | −0.40 [−1.25…+1.90] gürültü içinde | −0.11 belirsiz | +0.01 gürültü içinde |
+| R4 ↔ R16, 10 tarama* | `pg_teker_r4` ↔ `pg_teker` | +1.28 [+0.42…+1.67] **R16 iyi** | −0.52 **R4 iyi** | +0.01 gürültü içinde |
+| R16 1 tarama ↔ I16 | `pg_son` ↔ `pg_ideal` | +0.38 [−0.34…+1.10] gürültü içinde | −0.18 belirsiz | −0.00 gürültü içinde |
+| R16 10 tarama tekerlek ↔ I16 | `pg_teker` ↔ `pg_ideal` | −1.25 [−1.64…−0.74] **tekerlek iyi** | +0.39 **I16 iyi** | −0.02 gürültü içinde |
+| poz: 5 tarama, tekerlek ↔ referans | `pg_ideal_teker` ↔ `pg_ideal` | +1.17 [+0.52…+1.64] **referans iyi** | +0.12 belirsiz | +0.02 gürültü içinde |
+| poz: R8, 10 tarama tekerlek ↔ I8 | `pg_teker_r8` ↔ `pg_ideal_r8` | −0.06 [−0.55…+0.26] gürültü içinde | +0.24 belirsiz | +0.01 gürültü içinde |
+| poz: R4, 10 tarama tekerlek ↔ I4 | `pg_teker_r4` ↔ `pg_ideal_r4` | −1.15 [−1.69…−0.67] **tekerlek iyi** | +0.13 belirsiz | −0.02 gürültü içinde |
+| PG ↔ seyrek, I16 | `pg_ideal` ↔ `seyrek_ideal_maskesiz` | APE yok (seyrek %9 kayıp) | −0.07 gürültü içinde | −0.35 **PG iyi** |
+| başvuru: R16 1 tarama ↔ ZED | `pg_son` ↔ `zed` | +0.18 [−1.17…+0.74] gürültü içinde | +0.23 belirsiz | −0.06 belirsiz |
+| başvuru: R16 10 tarama ↔ ZED | `pg_teker` ↔ `zed` | −1.45 [−2.00…−0.98] **PG iyi** | +0.80 **ZED iyi** | −0.07 belirsiz |
+| başvuru: I16 ↔ ZED | `pg_ideal` ↔ `zed` | −0.20 [−0.83…+0.28] gürültü içinde | +0.41 **ZED iyi** | −0.06 belirsiz |
+
+\* Oturumlar arası, zed'e göre (bkz. 3b).
+
+PG R8 ↔ seyrek R16: seyrek kollar sürenin %83–99'unda kayıp, APE ve ortak RPE bölümü yok.
+
+### 5d. 01 için kısa okuma ve 04 ile karşılaştırma
+
+- **8 halkada PG, ham 16 halkayla aynı mı?** Ham 16 halkayı doğrudan seyrek derinlik olarak verince VO iki dizide de çoğu
+  zaman iz tutamıyor; PG R8 hiç iz kaybetmiyor. PG'nin kendi 16 halkasıyla: 01'de R8 APE'de 1.1–1.6 m kötü (6/6 koşu, iki
+  tarama ayarında da); 04'te fark gürültü içindeydi. RPE'de iki dizide de belirgin fark yok ya da yön karışık.
+- **16 halkada PG ideal I16'ya yaklaşıyor mu?** 01'de 1 taramalı R16 ile I16 APE'de ayrışmıyor (5.18 ↔ 4.80, gürültü
+  içinde); 04'te I16 2.2 m iyiydi. 10 tarama tekerlekli R16 01'de APE'de I16'dan 1.25 m iyi (6/6), ama öteleme RPE'si %14
+  kötü (3.22 ↔ 2.83 %). 04'te I16 bu koldan 0.54 m iyiydi.
+- **Poz kalitesi ne kadar katkı veriyor?** Aynı düğümde 5 tarama, yalnız poz değişince: 01'de referans poz APE'yi 1.17 m
+  iyileştiriyor (5.97 → 4.80, 6/6); 04'te APE değişmiyordu, yalnız yönelim RPE'si %14 iyiydi. Toplama biçimi (LU'nun
+  tekerlekle 10 taraması ↔ deskew'li 5 tarama) dizi başına farklı yönde: 01'de `pg_teker` `pg_ideal_teker`'den 2.4 m iyi,
+  04'te 0.6 m kötü.
+- İki dizide aynı yönde olanlar: R4, 10 taramada R16'dan ~1.0–1.3 m kötü; 10 taramalı PG ZED'den APE'de 1.45–1.76 m iyi;
+  PG kollarının yol oranı ZED'den büyük (01'de 1.016–1.025 ↔ 1.013, 04'te çok taramalılar 1.017–1.020 ↔ 0.994).
+- Uyarı: 01'de `pg_teker` APE'de en iyi kol, öteleme RPE'sinde en kötü PG kolu. APE ile RPE ters yön gösterdiğinde tek
+  sayılık bir "daha iyi" demiyorum.
 
 ## 6. Doğrulama veri seti: AgriGen erişimi (hafif iş, koşulara paralel)
 
