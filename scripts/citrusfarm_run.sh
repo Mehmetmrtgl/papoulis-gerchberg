@@ -56,6 +56,7 @@
 #   MICROSTRAIN_BAG  pg_teker_imu kolunun Microstrain IMU bag'i (container yolu; boşsa <CITRUS_BAG>_microstrain)
 #   IDEAL_TI_TUM  pg_ideal_ti / pg_ideal_ti10 kollarının pozları (tekerlek + IMU EKF'si TUM'u); pg_ideal10 /
 #                 pg_ideal_teker10 / pg_ideal_ti10: aynı ideal_lidar düğümü, 10 tarama
+#                 seyrek_ti1 / seyrek_ti10: yalnız LiDAR pikselleri (PG yok), IDEAL_TI_TUM pozlarıyla 1 / 10 tarama
 #   ICP_HALKA     ham LiDAR ICP kolları: r16 r8 r4 (boş)
 #   KAMERASIZ     kamerasız LiDAR + IMU + tekerlek kolları: r16 r8 r4; ZED_IMU_GOVDE=true ister (boş)
 #   OYNAT_KONULAR yalnız bu konuları oynat (boşlukla; boş: hepsi)
@@ -99,6 +100,8 @@ if "pg_ekf" in str(e.get("GORSEL_DENEY") or "").split() and str(e.get("ZED_IMU_G
 gd = str(e.get("GORSEL_DENEY") or "").split()
 if any(k.startswith("pg_ideal") and k != "pg_ideal_teker" or k == "seyrek_ideal_maskesiz" for k in gd) and not os.path.exists(str(e.get("IDEAL_TUM") or "/yok")):
     raise SystemExit("pg_ideal / seyrek_ideal_maskesiz kolları IDEAL_TUM ister (var olan bir TUM dosyası, container yolu)")
+if any(k.startswith("pg_ideal_ti") or k.startswith("seyrek_ti") for k in gd) and not os.path.exists(str(e.get("IDEAL_TI_TUM") or "/yok")):
+    raise SystemExit("pg_ideal_ti* / seyrek_ti* kolları IDEAL_TI_TUM ister (var olan bir TUM dosyası, container yolu)")
 if "pg_ideal_teker" in gd and not os.path.exists(str(e.get("IDEAL_TEKER_TUM") or "/yok")):
     raise SystemExit("pg_ideal_teker kolu IDEAL_TEKER_TUM ister (var olan bir TUM dosyası, container yolu)")
 if str(e.get("KAMERASIZ") or "").strip() and str(e.get("ZED_IMU_GOVDE")).lower() != "true":

@@ -51,6 +51,7 @@ environment:
                            # boşluk başlangıcı komşu ZED-geçerli piksellere sızmaz
   ICP_DENEY: ""            # ICP_ODOM=true iken ek deney kolları (boşlukla): kontrol lidar_pikseli zed seyrek eslesme eslesme_kontrol
   GORSEL_DENEY: ""         # ek görsel odometri kolları (boşlukla): pg_son seyrek1 seyrek10 pg_ekf pg_teker pg_teker_olcek pg_teker_imu (gorsel_deney penceresi)
+  #                          seyrek_ti1 / seyrek_ti10: yalnız LiDAR pikselleri, ideal_lidar 1 / 10 tarama, IDEAL_TI_TUM pozları, deskew, görünürlük
   MICROSTRAIN_BAG: ""      # pg_teker_imu: Microstrain IMU bag'i (boşsa <CITRUS_BAG>_microstrain; scripts/lu_ekf/microstrain_cevir.sh)
   ODOM_BILGI: "false"      # true: görsel kolların odom_info_lite konusu da kaydedilir (öznitelik, inlier, iz kaybı)
   # Çözünürlük deneyi (results/plan_cozunurluk.md). Hepsi boşken hiçbir şey başlamaz.
@@ -290,6 +291,9 @@ windows:
             pg_ideal_teker) GEREK="$GEREK iw16";;
             pg_ideal_ti) GEREK="$GEREK iti16";; pg_ideal10) GEREK="$GEREK i16n10";;
             pg_ideal_teker10) GEREK="$GEREK iw16n10";; pg_ideal_ti10) GEREK="$GEREK iti16n10";;
+            # [son] seyrek kollar: final yöntemin zinciri (iti16n10) ve onun 1 taramalı eşi (iti16n1); PG düğümünün
+            # girdi görüntüsü (vlp_depth: görünürlük denetiminden sonra izdüşürülmüş LiDAR, PG yok)
+            seyrek_ti1) GEREK="$GEREK iti16n1";; seyrek_ti10) GEREK="$GEREK iti16n10";;
           esac; done
           if [ "$LU_LIDAR_OFFSET" = "true" ]; then OFS="lidar_offset_x:=0.04 lidar_offset_y:=0.0 lidar_offset_z:=0.3787"; else OFS=""; fi
           zincir() {
@@ -389,6 +393,7 @@ windows:
             i16n10) ideal_zincir i16n10 $V "$IDEAL_TUM" 10;;
             iw16n10) ideal_zincir iw16n10 $V "$IDEAL_TEKER_TUM" 10;;
             iti16n10) ideal_zincir iti16n10 $V "$IDEAL_TI_TUM" 10;;
+            iti16n1) ideal_zincir iti16n1 $V "$IDEAL_TI_TUM" 1;;
           esac; done
           for k in $GORSEL_DENEY; do
             MASKE=""
@@ -402,6 +407,7 @@ windows:
               pg_ideal_teker) D=/islam/iw16/pg_depth;;
               pg_ideal_ti) D=/islam/iti16/pg_depth;; pg_ideal10) D=/islam/i16n10/pg_depth;;
               pg_ideal_teker10) D=/islam/iw16n10/pg_depth;; pg_ideal_ti10) D=/islam/iti16n10/pg_depth;;
+              seyrek_ti1) D=/islam/iti16n1/vlp_depth;; seyrek_ti10) D=/islam/iti16n10/vlp_depth;;
               seyrek1_maskesiz) D=/islam/son/vlp_depth; MASKE="-p Vis/DepthAsMask:=\"false\"";;
               seyrek1_r8_maskesiz) D=/islam/son_r8/vlp_depth; MASKE="-p Vis/DepthAsMask:=\"false\"";;
               seyrek1_r4_maskesiz) D=/islam/son_r4/vlp_depth; MASKE="-p Vis/DepthAsMask:=\"false\"";;

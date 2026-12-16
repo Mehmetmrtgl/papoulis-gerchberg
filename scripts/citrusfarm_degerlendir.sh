@@ -41,13 +41,13 @@ KOLLAR = ("zed", "pg", "pg_derinlik", "lidar", "d_kontrol", "d_lidar_pikseli", "
           "pg_teker_olcek",
           "pg_son_r8", "pg_son_r4", "pg_teker_r8", "pg_teker_r4", "pg_ideal", "pg_ideal_r8", "pg_ideal_r4",
           "pg_ideal_teker", "pg_teker_imu", "pg_ideal_ti", "pg_ideal10", "pg_ideal_teker10", "pg_ideal_ti10",
-          "seyrek1_maskesiz", "seyrek1_r8_maskesiz", "seyrek1_r4_maskesiz", "seyrek_ideal_maskesiz",
+          "seyrek1_maskesiz", "seyrek1_r8_maskesiz", "seyrek1_r4_maskesiz", "seyrek_ideal_maskesiz", "seyrek_ti1", "seyrek_ti10",
           "icp_r16", "icp_r8", "icp_r4", "kamerasiz_r16", "kamerasiz_r8", "kamerasiz_r4")
 print(" ".join(k for k in KOLLAR if n.get("/rtabmap/" + k + "/odom", 0) > 0))
 PY
 )
 TOPICLER=""; for k in $VAR; do TOPICLER="$TOPICLER /rtabmap/$k/odom"; done
-EK=""; for k in $VAR; do case $k in pg_derinlik|lidar|d_*|pg_son|seyrek1|seyrek10|pg_ekf|pg_teker|pg_teker_olcek|pg_teker_imu|pg_son_r*|pg_teker_r*|pg_ideal*|seyrek*_maskesiz|icp_r*|kamerasiz_r*) EK="$EK $k";; esac; done
+EK=""; for k in $VAR; do case $k in pg_derinlik|lidar|d_*|pg_son|seyrek1|seyrek10|pg_ekf|pg_teker|pg_teker_olcek|pg_teker_imu|pg_son_r*|pg_teker_r*|pg_ideal*|seyrek*_maskesiz|seyrek_ti*|icp_r*|kamerasiz_r*) EK="$EK $k";; esac; done
 evo_traj bag2 ../odom /gps/fix/odometry $TOPICLER --save_as_tum > evo_traj.log 2>&1 || true
 [ -s gps_fix_odometry.tum ] || { echo "$AD: kayıtta referans (/gps/fix/odometry) yok" >&2; exit 1; }
 # GPS_CERCEVESI=true: kestirimler GPS alıcısının merkezine taşınır; (0,0,0) iz kaybı pozları olduğu gibi kalır.
