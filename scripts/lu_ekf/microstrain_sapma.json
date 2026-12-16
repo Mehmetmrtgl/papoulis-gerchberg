@@ -1,0 +1,30 @@
+{
+ "01_13B_Jackal": {
+  "sapma_imu_rad_s": [
+   -0.0009984666707019893,
+   0.0005329056584187172,
+   -0.001444769391653471
+  ],
+  "gurultu_sd_imu_rad_s": [
+   0.0013234643397767457,
+   0.0029405825375803723,
+   0.0037599746790805185
+  ],
+  "duragan_s": 12.460163831710815,
+  "kaynak": "scripts/lu_ekf/microstrain_kontrol.py, 2026-12-16 (duran aral\u0131klar: kay\u0131t ba\u015f\u0131 ve sonu)"
+ },
+ "04_13D_Jackal": {
+  "sapma_imu_rad_s": [
+   -0.0012748905494316478,
+   4.970341900660161e-05,
+   -0.0018496121277866281
+  ],
+  "gurultu_sd_imu_rad_s": [
+   0.0010294277238068617,
+   0.0017940251122210327,
+   0.0021706166083678923
+  ],
+  "duragan_s": 6.879405975341797,
+  "kaynak": "scripts/lu_ekf/microstrain_kontrol.py, 2026-12-16 (duran aral\u0131klar: kay\u0131t ba\u015f\u0131 ve sonu)"
+ }
+}
