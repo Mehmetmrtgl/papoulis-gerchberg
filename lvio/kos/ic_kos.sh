@@ -11,6 +11,7 @@ EK=$(sed -n 2p "$RD/cfg/konular.txt")
 BAGS="$BD/temel.bag $BD/imu.bag"
 [ "$EK" = onhesap ] && BAGS="$BAGS $BD/onhesap.bag"
 [ "$EK" = hibrit ] && BAGS="$BAGS $BD/hibrit15.bag"
+[ "$EK" = kamera ] && BAGS="$BAGS $BD/kamera.bag"   # KITTI kanal deneyi (lvio/kitti)
 roscore -p 11411 > "$RD/roscore.log" 2>&1 &
 RC=$!
 for i in $(seq 1 50); do rosparam list > /dev/null 2>&1 && break; sleep 0.2; done

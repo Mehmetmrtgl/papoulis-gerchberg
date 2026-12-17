@@ -5,6 +5,12 @@ set -u
 KOK=/home/mehmet/papoulis-gerchberg-lvio
 ALG=$1; KOL=$2; D=$3; AD=$4; BD=${5:-/lvio/results/lvio/bag/$D}
 RD=$KOK/results/lvio/runs/$AD
+# Duraklatma: results/lvio/DURAKLAT varken yeni koşu başlamaz (öncelikli iş, ör. KITTI kanal deneyi, bitene kadar bekler)
+if [ -e "$KOK/results/lvio/DURAKLAT" ]; then
+  echo "$(date '+%F %T') seri duraklatıldı ($(cat $KOK/results/lvio/DURAKLAT)), $AD bekliyor"
+  while [ -e "$KOK/results/lvio/DURAKLAT" ]; do sleep 60; done
+  echo "$(date '+%F %T') duraklatma kalktı, $AD başlıyor"
+fi
 if pgrep -af "son_kos|izgara_kos|citrusfarm_run|kitti_kos|k_odom_kos|faz1.py" | grep -v pgrep > /dev/null \
    || docker exec pg_ros2 tmux has-session 2>/dev/null; then
   echo "$(date '+%F %T') CitrusFarm/KITTI işi çalışıyor, $AD başlatılmadı"; exit 1

@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""KITTI kanal deneyi: LVI-SAM / FAST-LIVO2 yapılandırması. CitrusFarm üreticisini (lvio/kos/yapilandir.py) aynen kullanır;
+yalnız sensöre bağlı değerler değişir:
+  - dış kalibrasyon: tarih kalibrasyonu (k_ortak.kalibrasyon: T_velo_imu, düzeltilmiş cam2);
+  - kamera: image_02 düzeltilmiş, P_rect_02 (D = 0), görüntü boyutu bag'den (kayit.json);
+  - N_SCAN (LVI-SAM) / scan_line (FAST-LIVO2) = kanal sayısı. Kanal sayısına göre değişen başka ayar yok.
+Geri kalan her ayar CitrusFarm koşularıyla aynı (algoritmaların kendi örnekleri; döngü kapama kapalı; GPS yok).
+  kyapilandir.py <lvisam|fastlivo2> <64|48|32|24|16> <05|07|09> <çıktı klasörü> --ad <koşu adı>"""
+import argparse
+import json
+import os
+import sys
+
+import numpy as np
+
+KOK = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(KOK, "lvio", "kos"))
+import yapilandir as y  # noqa: E402
+
+ESLEME = {"05": "2011_09_30_drive_0018", "07": "2011_09_30_drive_0027", "09": "2011_09_30_drive_0033"}
+
+
+def kalibrasyon(dz):
+    """k_ortak.kalibrasyon ile aynı (container'da k_ortak yok: tarih kalibrasyonu worktree'deki kopyadan, kal.json)."""
+    return json.load(open(f"{KOK}/results/lvio/kitti_kanal/bag/{dz}/kal.json"))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("alg", choices=["lvisam", "fastlivo2"])
+    ap.add_argument("kanal", type=int, choices=[64, 48, 32, 24, 16])
+    ap.add_argument("dizi", choices=list(ESLEME))
+    ap.add_argument("cikti")
+    ap.add_argument("--ad", default="kosu")
+    a = ap.parse_args()
+    os.makedirs(a.cikti, exist_ok=True)
+    k = kalibrasyon(a.dizi)
+    T_vi, T_c2v = np.array(k["T_velo_imu"]), np.array(k["T_cam2_velo"])
+    T_vc = np.linalg.inv(T_c2v)
+    T_ic = np.linalg.inv(T_vi) @ T_vc
+    D = {ad: {"R": M[:3, :3].tolist(), "t": M[:3, 3].tolist()} for ad, M in
+         (("T_velo_imu", T_vi), ("T_velo_cam", T_vc), ("T_imu_cam", T_ic))}
+    Kc = np.array(k["K"])
+    y.K = dict(fx=float(Kc[0, 0]), fy=float(Kc[1, 1]), cx=float(Kc[0, 2]), cy=float(Kc[1, 2]), w=int(k["W"]), h=int(k["H"]))
+    kol = f"K{a.kanal}"
+    y.KOL[kol] = ("/points_raw", a.kanal, False, "", "kamera")
+    (y.lvisam(kol, a.cikti, D) if a.alg == "lvisam" else y.fastlivo2(kol, a.cikti, D, a.ad))
+    open(f"{a.cikti}/konular.txt", "w").write("/imu_raw /camera/image_raw /camera/camera_info /points_raw\nkamera\n")
+
+
+if __name__ == "__main__":
+    main()
