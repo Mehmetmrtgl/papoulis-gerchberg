@@ -12,6 +12,9 @@
   /depth/stereo        ZED derinliği (depth_registered), 16UC1 mm, 0 geçersiz, 20 m'den uzak geçersiz (PG'nin ZED sınırı).
   /gps/odom            GPS-RTK (/gps/fix/odometry), değerlendirme için.
 Bag zamanı ROS2 kaydının alış zamanı."""
+import os
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")   # BLAS iş parçacıkları bütün çekirdekleri kaplamasın
+os.environ.setdefault("OMP_NUM_THREADS", "1")
 import argparse
 import os
 import sys

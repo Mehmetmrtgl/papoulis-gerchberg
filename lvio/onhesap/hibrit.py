@@ -16,6 +16,9 @@ Görüş alanı dışı (|azimut| >= 51°):
   - A3 (/points_hyb_a3): 10 tarama birikimi (onhesap.bag /points_acc10), time = 0; başlık damgası birikiminki (tarama damgası).
 Sıra: birleşik noktalar önde, sonra arka bölüm (A2'de zamana göre artan).
 Çıktı results/lvio/bag/<D>/hibrit<kap>.bag; sayılar hibrit<kap>_kayit.npz."""
+import os
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")   # BLAS iş parçacıkları bütün çekirdekleri kaplamasın
+os.environ.setdefault("OMP_NUM_THREADS", "1")
 import argparse
 import json
 import os
