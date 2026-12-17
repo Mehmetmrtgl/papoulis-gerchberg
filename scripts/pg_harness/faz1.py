@@ -43,6 +43,34 @@ KARE_EK = [False]
 # visible_mask, PG_VISIBILITY=true'nun eşi). Başvuru en yeni taramanın girdide olan halkaları (H8'de saklananlar hariç).
 # Atılan nokta payı kare başına {gi}_gor_atilan (halka saklanmamış gerçek girdiyle; _kare.npz'de).
 GOR_TAU = [None]
+# Varsayılan kapalı (--deskew AD): H<n>@AD girdisinin taramaları final koşunun ideal_lidar düğümüyle aynı fonksiyonlarla
+# (sfitc/ideal_lidar.py: nokta_zamanlari, dunyaya, lidara) taşınır: nokta başına zaman (damga kuralı 'son', 0.1 s dönüş),
+# deskew, LiDAR'ın base_link'e göre ofseti (0.04, 0, 0.3787; düğümün varsayılanı), poz ara değeri PozTablosu (nlerp).
+# Verilmezse H<n>@AD tarama başına tek pozla (LU gibi) taşınır.
+DESKEW_TL = np.array([0.04, 0.0, 0.3787])
+
+
+class LUDeskew(h.LU):
+    """ideal_lidar düğümünün birikimi: son H taramanın dünya noktaları, en yeni taramanın damga anındaki LiDAR çerçevesinde."""
+
+    def __init__(self, H, poz):
+        super().__init__(H, None)
+        self.poz = poz
+
+    def ekle_d(self, st, pts, ring):
+        import sfitc.ideal_lidar as il
+        x = pts.astype(np.float64)
+        tn = il.nokta_zamanlari(x, st, "son", 0.1)
+        if not (self.poz.kapsar(tn.min()) and self.poz.kapsar(tn.max())):
+            return                                                  # düğüm gibi: pozu olmayan tarama atlanır
+        Xw = il.dunyaya(x, tn, self.poz, DESKEW_TL)
+        R, p = self.poz.poz([st])
+        self.halka.append((st, Xw, ring, R[0], p[0]))
+        self.halka = self.halka[-max(self.H, 10):]
+
+    def bulut(self, H=None, gizli=None):
+        p, r, k = super().bulut(H, gizli)                           # (X - p_n) R_n
+        return (p - DESKEW_TL).astype(np.float32), r, k              # lidara(): (X - p_n) R_n - t_lidar
 
 
 def gorunurluk(pts, rr, kk):
@@ -316,6 +344,8 @@ def main():
     p.add_argument("--adim", type=float, default=1.0)
     p.add_argument("--poz", action="append", default=[], help="ek poz kaynağı ad=TUM (girdi H<n>@ad için); varsayılan yok")
     p.add_argument("--kare_ek", action="store_true", help="kare başına LiDAR pikseli ve gökyüzü payı; varsayılan kapalı")
+    p.add_argument("--deskew", action="append", default=[],
+                   help="H<n>@AD girdisi ideal_lidar gibi (deskew, LiDAR ofseti) taşınır; AD --poz ile verilmeli; varsayılan yok")
     p.add_argument("--gorunurluk", type=float, default=None,
                    help="birikmiş buluta görünürlük denetimi, sınır tau (PG_VISIBILITY_TAU gibi, ör. 0.2); varsayılan kapalı")
     a = p.parse_args()
@@ -327,7 +357,12 @@ def main():
         T = np.loadtxt(yol, ndmin=2)
         T = T[np.argsort(T[:, 0], kind="stable")]
         T = T[~np.all(T[:, 1:4] == 0.0, axis=1)]
-        EK_LU[ad] = (T, h.LU(10, None))
+        if ad in a.deskew:
+            import sfitc.ideal_lidar as il
+            EK_LU[ad] = (None, LUDeskew(10, il.PozTablosu(*il.tum_oku(yol))))
+        else:
+            EK_LU[ad] = (T, h.LU(10, None))
+    assert all(d in EK_LU for d in a.deskew), "--deskew AD için --poz AD=TUM gerekli"
     KARE_EK[0] = a.kare_ek
     varyantlar = {v: varyant_coz(v) for v in a.varyant.split(",")}
     girdiler = a.girdi.split(",")
@@ -398,7 +433,10 @@ def main():
             lu_c.ekle(st, pc, rc, R, t)
             lu_s.ekle(st, ps, rs, R, t)
             for T_, lu_ in EK_LU.values():
-                lu_.ekle(st, ps, rs, *tum_poz(T_, st))
+                if isinstance(lu_, LUDeskew):
+                    lu_.ekle_d(st, ps, rs)
+                else:
+                    lu_.ekle(st, ps, rs, *tum_poz(T_, st))
             taramalar = (taramalar + [(st, ps, rs, np.arange(len(ps)), (R, t))])[-2:]
             for k in kalan:
                 if len(k) == 4 and abs(st - k[0]) <= 0.1 and len(lu_c.halka) >= 10:
