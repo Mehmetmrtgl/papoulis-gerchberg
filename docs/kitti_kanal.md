@@ -234,14 +234,107 @@ KITTI taramasında halka alanı yok.
   - yatay APE (birincil) ve 3B APE: geçerli pozlar, tek SE(3) Umeyama hizalaması, ölçeksiz;
   - KITTI t_err (%) ve r_err (°/m): devkit gibi, 100–800 m bölümler, her 10 karede başlangıç, cam0 çerçevesinde;
   - yol oranı;
-  - iz kaybı (bölüm, süre, pay);
+  - iz kaybı (bölüm, süre, pay): null poz (publish_null_when_lost, sıfır kuaterniyon) bölümleri, ilk kareden itibaren.
+    CitrusFarm'daki `rpe_ozet.kayiplar` konumun sıfır olmasına bakar ve ilk iyi pozdan önceki boşları saymaz. KITTI'de
+    hiç hareket etmeyen kolun sıfırlama sonrası pozları orijinde kalır (09'da Sparse 16: bütün koşu L-O-L-O); eski ölçüt
+    bunu %0.5 kayıp sayıyordu. Her kol ilk kareden itibaren aynı veriyi aldığı için başlangıç beklemesi yok;
   - RPE (10 m'lik bölümler).
 - **Eşli testler:** aynı oynatmada koşu başına A − B; işaret testi ve kesin permütasyon (işaret çevirme). Sorular:
   - 16 + birikim − 32, PG'siz ve PG'li;
   - final PG 16 + birikim − seyrek 32 ve 64;
   - final PG 16 + birikim − SGBM.
-- **Dışlanan koşular:** zamanın %5'inden fazlasında izi kaybolan kol-koşu hata sütunlarına ve testlere girmez; sayısı
-  verilir.
+- **Dışlanan koşular:** zamanın %5'inden fazlasında izi kaybolan kol-koşu, kağıt tablolarında hata sütunlarına ve
+  testlere girmez; her koşuda dışlanan kol için kayıp payı ve geçerli pozlardan ham hata verilir. İç değerlendirme
+  (`odom/degerlendirme.md`) testleri bütün koşularla da yapar ve kayıplı koşu sayısını ayrı sütunda verir.
+
+## 7. Sonuçlar
+
+Koşular 2026-12-17 01:50–03:48, hız 1.0, 10 koşu × (05, 07, 09), her koşuda 9 kol aynı oynatmada. Değerler 10 koşunun
+ortalaması [en az–en çok]. Eşli testler koşu başına A − B; n = 10; işaret testi p / kesin permütasyon p.
+
+**Kayıp eşiği notu:** Seyrek tek taramalı kollar (16, 32, 64) her koşuda zamanın %57–100'ünde izi kaybediyor. 09'da
+Sparse 16 + 10 da her koşuda %6.2–6.6 kayıpla eşiği aşıyor. Bu yüzden S1a ve S2 kağıt tablosunda
+"dışlanmış" görünür. Aşağıdaki APE / t_err sayıları geçerli pozlardan ham değerlerdir; bu kolların asıl ölçüsü kayıp payıdır ve kağıt
+tablosunda eşli test kayıp payı üzerinden yapılır.
+
+### S1a. 16 + 10 tarama, 32 kanala karşı, PG'siz (Sparse 16 + 10 − Sparse 32)
+
+| dizi | Sparse 16 + 10: yatay APE (m) / t_err (%) / kayıp | Sparse 32: yatay APE (m) / t_err (%) / kayıp | APE farkı, A < B, p |
+|---|---|---|---|
+| 05 | 26.49 [20.48–29.87] / 4.94 / %1.2 | 156.96 [156.11–158.47] / 58.42 / %96.9 | −130.5 m, 10/10, 0.002 / 0.002 |
+| 07 | 3.29 [3.22–3.61] / 2.10 / %1.4 | 89.75 [89.18–90.47] / 61.93 / %90.4 | −86.5 m, 10/10, 0.002 / 0.002 |
+| 09 | 42.89 [40.05–49.38] / 14.50 / %6.3 | 226.34 [225.68–226.92] / 74.27 / %98.3 | −183.4 m, 10/10, 0.002 / 0.002 |
+| SGBM (bağlam) | 05: 4.89 / 1.77; 07: 2.10 / 1.61; 09: 9.00 / 2.58 | | |
+
+- Kayıp payı farkı (A − B, bütün koşular): 05 −95.8, 07 −89.0, 09 −92.0 puan; her dizide 10/10, p = 0.002 / 0.002.
+
+- Tek taramalı 32 kanalda ORB anahtar noktalarının ortancası 89–103'ü geçerli derinlik buluyor; 16 + 10 taramada
+  258–271 nokta. 07'nin 10 koşusunda işlenen karelerin
+  "Not enough inliers" ile reddedilen payı: Sparse 16 %48, Sparse 32 %43, Sparse 64 %23, Sparse 16 + 10 %0.3.
+- 16 + 10 tarama 07'de SGBM'ye yakın (3.29 vs 2.10 m), 05 ve 09'da çok gerisinde (26.5 vs 4.9 m, 42.9 vs 9.0 m).
+
+### S1b. 16 + 10 tarama, 32 kanala karşı, PG ile (Fused 16 + 10 − Fused 32)
+
+| dizi | Fused 16 + 10: yatay APE (m) / t_err (%) | Fused 32: yatay APE (m) / t_err (%) | APE farkı, A < B, p | t_err farkı, A < B, p |
+|---|---|---|---|---|
+| 05 | 5.52 [5.43–5.57] / 1.99 | 5.92 [5.88–6.00] / 2.09 | −0.40 m, 10/10, 0.002 / 0.002 | −0.10, 10/10, 0.002 / 0.002 |
+| 07 | 2.69 [2.64–2.71] / 1.97 | 2.57 [2.50–2.95] / 1.88 | +0.12 m, 1/10, 0.021 / 0.029 | +0.09, 1/10, 0.021 / 0.004 |
+| 09 | 11.52 [11.16–11.76] / 3.03 | 8.91 [8.72–8.98] / 2.86 | +2.61 m, 0/10, 0.002 / 0.002 | +0.17, 0/10, 0.002 / 0.002 |
+
+- Bağlam, öteki PG'li kollar (yatay APE / t_err): Fused 16 tek tarama 05: 5.70 / 2.09, 07: 3.40 / 2.14, 09: 9.16 / 2.83;
+  Fused 64 (56) 05: 6.22 / 2.17, 07: 2.67 / 2.00, 09: 9.89 / 2.98.
+- r_err her dizide Fused 16 + 10'da biraz yüksek (+0.0002 … +0.0011 °/m, 0/10).
+- 09'da birikim PG ile APE'yi artırıyor (Fused 16: 9.16 → Fused 16 + 10: 11.52 m). Saklı halkalara göre derinlik farkı
+  bunu açıklamıyor: 09'da Fused 16, 16 + 10 ve 32'nin ortalama |e| değerleri 0.89–0.94 m, güven aralıkları örtüşüyor.
+
+### S2. Final (Fused 16 + 10), seyrek 32 ve 64 kanala karşı
+
+| dizi | Final: yatay APE / kayıp | Sparse 32: yatay APE / kayıp | Sparse 64 (56): yatay APE / kayıp | fark − 32 | fark − 64 |
+|---|---|---|---|---|---|
+| 05 | 5.52 / %0.0 | 156.96 / %96.9 | 138.72 / %74.4 | −151.4 m, 10/10 | −133.2 m, 10/10 |
+| 07 | 2.69 / %0.0 | 89.75 / %90.4 | 63.23 / %57.3 | −87.1 m, 10/10 | −60.5 m, 10/10 |
+| 09 | 11.52 / %0.7 | 226.34 / %98.3 | 184.77 / %75.9 | −214.8 m, 10/10 | −173.3 m, 10/10 |
+
+Bütün farklarda p = 0.002 / 0.002 (seyrek kollar ham, kayıplı). Kayıp payı farkı: − 32: −96.9 / −90.4 / −97.6 puan,
+− 64: −74.4 / −57.3 / −75.2 puan (05 / 07 / 09; hepsi 10/10, p = 0.002).
+
+### S3. Final (Fused 16 + 10), SGBM stereoya karşı
+
+| dizi | Final: yatay APE (m) / t_err (%) | SGBM: yatay APE (m) / t_err (%) | APE farkı, A < B, p | t_err farkı, A < B, p |
+|---|---|---|---|---|
+| 05 | 5.52 / 1.99 | 4.89 [4.85–4.92] / 1.77 | +0.63 m, 0/10, 0.002 / 0.002 | +0.21, 0/10, 0.002 / 0.002 |
+| 07 | 2.69 / 1.97 | 2.10 [2.00–2.77] / 1.61 | +0.60 m, 1/10, 0.021 / 0.004 | +0.36, 0/10, 0.002 / 0.002 |
+| 09 | 11.52 / 3.03 | 9.00 [8.71–10.52] / 2.58 | +2.52 m, 0/10, 0.002 / 0.002 | +0.45, 0/10, 0.002 / 0.002 |
+
+- KITTI'de SGBM üç dizide de finalden düşük hata veriyor. CitrusFarm'da sıra tersti (ZED 6.08 / 4.68 m, final
+  3.95 / 2.66 m). KITTI stereo 0.54 m tabanlı, rektifiye bir kamera çifti; CitrusFarm'daki ZED başka bir sensör.
+
+### Kanal tablosu: derinlik (saklı halkalar, birleşik 05 + 07 + 09) ve odometri
+
+| girdi | PG'siz: kapsam | PG'siz: ort. \|e\| (m) | PG'siz: t_err 05 / 07 / 09 (%) | PG ile: ort. \|e\| (m) | PG ile: t_err 05 / 07 / 09 (%) |
+|---|---|---|---|---|---|
+| 16 | %0.0 | — | 58.6† / 61.7† / 75.9† | 0.82 [0.75, 0.90] | 2.09 / 2.14 / 2.83 |
+| 16 + 10 tarama | %6.9 | 0.76 [0.72, 0.79] | 4.94 / 2.10 / 14.5† | 0.79 [0.72, 0.87] | 1.99 / 1.97 / 3.03 |
+| 32 | %0.2 | — | 58.4† / 61.9† / 74.3† | 0.82 [0.75, 0.90] | 2.09 / 1.88 / 2.86 |
+| 64 (56) | %0.3 | — | 48.8† / 47.4† / 60.2† | 0.84 [0.77, 0.92] | 2.17 / 2.00 / 2.98 |
+| SGBM | %84.9 | 0.82 [0.74, 0.91] | 1.77 / 1.61 / 2.58 | | |
+
+- †: zamanın %5'inden fazlasında iz kaybı (her koşuda); geçerli pozlu bölümlerden ham değer.
+- Kapsam: saklı halka noktalarının seyrek girdiyle aynı pikselde ölçülen payı. Saklı halkalar girdi halkalarının
+  arasında olduğundan tek taramalı girdi bunu tasarım gereği neredeyse hiç kapsamaz; %1'in altındaki kapsamda hata
+  verilmiyor.
+- Saklı halkalar referans, yer gerçeği değil. PG'li kolların derinlik farkları güven aralıkları içinde. ORB
+  noktalarında ortalama |e|: SGBM 0.97, Fused 16 1.07, Fused 16 + 10 1.08, Fused 32 1.12, Fused 64 1.17 m.
+
+### Cevap
+
+PG'siz: 16 kanal + 10 tarama, tek taramalı 32 kanalla yarışmaktan öte onu geçiyor. 32 kanal RTAB-Map'te zamanın
+%90–98'inde izi kaybediyor, 16 + 10 tarama %1.2–6.3'ünde; ham yatay APE 05/07/09'da 26 / 3.3 / 43 m'ye karşı
+157 / 90 / 226 m (10/10 koşu, p = 0.002). Ama 16 + 10 tarama 05 ve 09'da SGBM'nin (4.9 / 9.0 m) çok gerisinde.
+
+PG ile: fark küçük ve diziye göre yön değiştiriyor. 16 + 10 tarama 05'te 32'den iyi (5.52 vs 5.92 m, 10/10), 07'de
+(2.69 vs 2.57 m, 9/10) ve 09'da (11.52 vs 8.91 m, 10/10) kötü. t_err farkı en çok 0.17 puan. PG'li tek taramalı 16 kanal
+da 32'ye bu kadar yakın; yani PG ile hem kanal sayısının hem birikimin odometriye etkisi küçük.
 
 ## İşletim notu
 

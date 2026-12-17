@@ -184,6 +184,10 @@ def channel_study(Dz, O):
         ax.set_xlabel("Rings (+ accumulated scans)")
         ax.set_ylabel("KITTI translational error (%)")
         ax.set_yscale("log")
+        from matplotlib.ticker import FixedLocator, FormatStrFormatter, NullFormatter
+        ax.yaxis.set_major_locator(FixedLocator([1, 2, 3, 5, 10, 20, 50, 100]))
+        ax.yaxis.set_major_formatter(FormatStrFormatter("%g"))
+        ax.yaxis.set_minor_formatter(NullFormatter())
         ax.grid(axis="x", visible=False)
         S.panel(ax, "def"[c], SEQ_NAME[seq])
     from matplotlib.lines import Line2D
@@ -353,8 +357,10 @@ def odometry_runs(O):
                     ax.plot([x[j] - 0.3, x[j] + 0.3], [np.nanmean(V[:, j])] * 2, color=S.INK, lw=1.0, zorder=4)
                 n_lost = int(np.sum(~np.isfinite(V[:, j])))
                 if n_lost and r == 0:
-                    ax.text(x[j], 1.0, f"{n_lost}x", transform=ax.get_xaxis_transform(), ha="center", va="top",
-                            color=S.INK2, fontsize=6)
+                    kp = _mean(odom_vals(O, seq, kol, "kayip_pay"))
+                    lab_ = (f"lost\n{100 * kp[0]:.0f}%" if n_lost == len(runs) and kp else f"{n_lost}/{len(runs)}\nlost")
+                    ax.text(x[j], 0.99, lab_, transform=ax.get_xaxis_transform(), ha="center", va="top",
+                            color=S.INK2, fontsize=5.5, linespacing=0.95)
             ax.set_xticks(x)
             ax.set_xticklabels([a[2] for a in ODOM_ARMS] if r == 1 else [], rotation=60, ha="right", fontsize=7)
             ax.set_xlim(-0.6, len(ODOM_ARMS) - 0.4)
@@ -365,8 +371,8 @@ def odometry_runs(O):
     S.save(fig, "kitti_odometry", width="double", section="Experiments / KITTI odometry",
            caption=("KITTI odometry per run (10 runs per sequence; all arms on the same bag replay, gray lines join a "
                     "replay; black bars: means). S = sparse LiDAR, F = fused (PG), number = rings, +10 = 10 accumulated "
-                    "scans. Runs where an arm loses track for more than 5% of the time are not plotted (count shown "
-                    "as Nx above the axis)."),
+                    "scans. Runs where an arm loses track for more than 5% of the time are not plotted; the label above the "
+                    "axis gives the mean share of lost time (or the number of such runs)."),
            source=ODOM_SRC, status="final")
 
 
@@ -459,16 +465,35 @@ def table_odometry(O):
                              f"{te[0]:.2f}", f"{re_[0]:.4f}", f"{yol[0]:.3f}", f"{100 * kp[0]:.1f}",
                              f"{ape[3]}/{nrun}"])
             first = False
-        for qname, A, B in QUESTIONS:
-            for m, unit in (("ape_yatay", "m"), ("kitti_t_yuzde", "\\%")):
+    neg = lambda v, f="{:+.2f}": f.format(v).replace("-", "$-$")  # noqa: E731
+    for qname, A, B in QUESTIONS:
+        parts, any_pair = [], False
+        for seq in SEQS:
+            seg = []
+            for m, mlab, unit in (("ape_yatay", "hor. APE", " m"), ("kitti_t_yuzde", "$t_{err}$", "\\%")):
                 a, b = odom_vals(O, seq, A, m, True), odom_vals(O, seq, B, m, True)
                 d = [x - y for x, y in zip(a, b) if x is not None and y is not None]
-                if len(d) < 2:
-                    notes.append(f"{SEQ_NAME[seq]}, {qname} ({m}): fewer than 2 paired runs without track loss")
-                    continue
-                notes.append(f"{SEQ_NAME[seq]}, {qname}, {'hor. APE' if m == 'ape_yatay' else '$t_{err}$'}: "
-                             f"{np.mean(d):+.2f} {unit}, A lower in {sum(x < 0 for x in d)}/{len(d)}, sign $p$ = "
-                             f"{sign_p(d):.3f}, permutation $p$ = {perm_p(d):.3f}")
+                if len(d) >= 2:
+                    seg.append(f"{mlab} {neg(np.mean(d))}{unit} (A lower in {sum(x < 0 for x in d)}/{len(d)}, sign $p$ = "
+                               f"{sign_p(d):.3f}, perm.\\ $p$ = {perm_p(d):.3f})")
+            if seg:
+                any_pair = True
+                parts.append(f"{SEQ_NAME[seq]}: " + ", ".join(seg))
+            else:
+                parts.append(f"{SEQ_NAME[seq]}: no paired runs")
+        if not any_pair:
+            # an arm is lost in every run: the paired test is on the share of lost time, over all runs
+            parts = []
+            for seq in SEQS:
+                a, b = odom_vals(O, seq, A, "kayip_pay"), odom_vals(O, seq, B, "kayip_pay")
+                d = [100 * (x - y) for x, y in zip(a, b) if x is not None and y is not None]
+                if len(d) >= 2:
+                    parts.append(f"{SEQ_NAME[seq]}: {neg(np.mean(d), '{:+.1f}')} points (A lower in {sum(x < 0 for x in d)}/"
+                                 f"{len(d)}, sign $p$ = {sign_p(d):.3f}, perm.\\ $p$ = {perm_p(d):.3f})")
+            notes.append(f"{qname}: an arm loses track for more than 5\\% of the time in every run; lost time: "
+                         + "; ".join(parts))
+        else:
+            notes.append(f"{qname}: " + "; ".join(parts))
     S.latex_table("kitti_odometry", ["Seq.", "Arm", "Hor. APE (m)", "3D APE (m)", "$t_{err}$ (\\%)",
                                      "$r_{err}$ (deg/m)", "Path ratio", "Lost (\\%)", "Runs"], rows,
                   "KITTI odometry (RTAB-Map rgbd\\_odometry, CitrusFarm settings without IMU; 10 runs per sequence, all "
@@ -478,7 +503,7 @@ def table_odometry(O):
                   notes="S = sparse LiDAR, F = fused (PG), number = rings (64 = 56 non-held-out rings), +10 = 10 "
                         "accumulated scans. Runs with more than 5\\% lost time are excluded from the error columns and the "
                         "paired tests (A $-$ B per replay); for arms excluded in every run the raw errors over valid poses "
-                        "are given. " + "; ".join(notes) + ".")
+                        "are given. Paired tests, A $-$ B: " + ". ".join(notes) + ".")
 
 
 def table_channels(Dz, O):
