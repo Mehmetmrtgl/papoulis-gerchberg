@@ -82,3 +82,34 @@
   geliyor, yükten değil.
 - **Seyrek 1 tarama kolu her koşuda karelerin ~%68'ini işliyor** (04: 0.681–0.685, 01: 0.679–0.682). Bu kolun kendi
   özelliği; kuru başlatmada da aynıydı.
+
+## Saklı halka derinliği, final yöntem (2026-12-17)
+
+`scripts/pg_harness/final_h8.sh <04|01>` ve `final_h8_ozet.py`. Çıktı: `results/cf_final_derinlik/ozet.{md,json}`.
+Makale çıktıları: `fig_cf_depth.py`. Bunlar `depth_citrusfarm.tex`, `cf_depth_accuracy_bars` ve `cf_depth_panels`'i üretir;
+port edilen sunum figürleri a1/b1 artık kullanılmıyor.
+
+**Ayar**
+- faz1.py'ye `--deskew ti` eklendi. Final kolun ideal_lidar birikimiyle aynı: nokta zamanları "son", dönüş 0.1 s,
+  LiDAR ofseti. Eşdeğerlik denetimi: aynı nokta sayısı, en büyük fark 7.6e-6 m.
+- Pozlar: `results/microstrain/ekf/<D>.tum`. Görünürlük tau 0.2. Maskeli PG M_a25_i5.
+- Kareler: bütün kayıt, saniyede bir. Her 4. halka sırayla saklı (dört düzen).
+- %95 aralık: 10 s'lik blok bootstrap'ı.
+
+**Kümeler**
+- **Tüm noktalar.**
+- **> 2 px LiDAR'dan:** Sparse LiDAR bu kümede hiçbir noktayı kapsamaz.
+- **ORB:** maskesiz ORB noktasına ≤ 2 px.
+
+**Sonuç (tüm noktalar; |e|/z medyanı %, ortalama |e| m, sapma m)**
+
+| Kol | 04 | 01 |
+|---|---|---|
+| ZED | %10.2 / 1.22 / +0.85, kapsam %54.7 | %5.04 / 0.59 / +0.14, kapsam %65.6 |
+| Sparse 10 | %4.3 / 0.53 / +0.07, kapsam %5.6 | %3.8 / 0.94 / +0.24, kapsam %6.0 |
+| Final | %8.6 / 1.05 / +0.67, kapsam %57.2 | %4.5 / 0.60 / +0.14, kapsam %67.6 |
+
+- **> 2 px kümesi:** final ZED'den biraz daha düşük medyan verir (04: 9.6 [8.9, 10.4] ve 10.0 [9.2, 10.8]; 01: 4.77 ve
+  4.97). Aralıklar örtüşüyor.
+- **ORB:** final kapsamı ZED'in yaklaşık 1.6–1.8 katı (04: %10.4 ve %5.9; 01: %13.8 ve %8.8).
+- Saklı LiDAR yer gerçeği değil. Sıralama iddiası yok.
