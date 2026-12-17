@@ -118,8 +118,11 @@ def kol_degerlendir(e, G, t, Tr, gt_tum):
     out.update(kitti_t_yuzde=float(100 * te.mean()) if len(te) else None,
                kitti_r_derece_m=float(np.degrees(re_.mean())) if len(re_) else None, kitti_bolum=int(len(te)),
                kitti_bolum_atlanan=int(nn))
-    r = ro.rpe(e, gt_tum, K)
-    out.update(rpe_n=r["n"], rpe_oteleme=r["oteleme_ort"], rpe_yon=r["yon_ort"])
+    try:
+        r = ro.rpe(e, gt_tum, K)
+        out.update(rpe_n=r["n"], rpe_oteleme=r["oteleme_ort"], rpe_yon=r["yon_ort"])
+    except (np.linalg.LinAlgError, ValueError, IndexError, ZeroDivisionError):
+        out.update(rpe_n=0, rpe_oteleme=None, rpe_yon=None)      # geçerli 10 m'lik bölüm yok (iz neredeyse hep kayıp)
     return out
 
 
@@ -165,17 +168,17 @@ def main():
                          f"{h(kol, 'kitti_r_derece_m', '{:.4f}')} | {h(kol, 'yol_orani', '{:.3f}')} | {h(kol, 'kayip_pay', '{:.3f}')} | "
                          f"{h(kol, 'kayip_bolum', '{:.1f}')} | {h(kol, 'rpe_oteleme')} | {h(kol, 'rpe_yon', '{:.3f}')} | {h(kol, 'kare_orani', '{:.3f}')} |")
         satir += ["", "Eşli testler (koşu başına A − B; işaret testi p / kesin permütasyon p; kayıp payı > %5 olan koşu-kol APE'si yine de dahil, ayrıca belirtilir):", "",
-                  "| soru | ölçü | ortalama fark | A < B koşu | n | işaret p | permütasyon p |", "|---|---|---|---|---|---|---|"]
+                  "| soru | ölçü | ortalama fark | A < B koşu | n | işaret p | permütasyon p | kayıplı koşu (A veya B) |", "|---|---|---|---|---|---|---|---|"]
         for ad_s, A_, B_ in SORULAR:
             for m in ("ape_yatay", "kitti_t_yuzde", "kitti_r_derece_m"):
                 f = [R[k][A_][m] - R[k][B_][m] for k in R if A_ in R[k] and B_ in R[k]
                      and R[k][A_].get(m) is not None and R[k][B_].get(m) is not None]
                 if not f:
-                    satir.append(f"| {ad_s} | {m} | — | — | 0 | — | — |")
+                    satir.append(f"| {ad_s} | {m} | — | — | 0 | — | — | — |")
                     continue
                 kayipli = sum(1 for k in R if A_ in R[k] and B_ in R[k] and max(R[k][A_].get("kayip_pay", 1), R[k][B_].get("kayip_pay", 1)) > KAYIP_ESIK)
                 satir.append(f"| {ad_s} | {m} | {np.mean(f):+.4f} | {sum(x < 0 for x in f)}/{len(f)} | {len(f)} | {isaret_p(f):.3f} | "
-                             f"{permutasyon_p(f):.4f} |" + (f" kayıplı koşu {kayipli}" if kayipli else ""))
+                             f"{permutasyon_p(f):.4f} | {kayipli} |")
         satir.append("")
     json.dump(sonuc, open(a.json, "w"), indent=1)
     open(a.md, "w").write("\n".join(satir) + "\n")
