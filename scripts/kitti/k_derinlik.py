@@ -28,6 +28,7 @@ Her kare i (kamera zamanı = velodyne tetik zamanı, timestamps.txt; görüntül
   kaynaklarda). Kare blokları (--blok kare) ayrı saklanır: bootstrap güven aralığı için.
 - --bag: odometri kollarının derinliği (32FC1, geçersiz NaN), image_02 (bgr8) ve camera_info tek bag'de (mcap), damga tetik
   zamanı (gün içi saniye).
+- --bag_kollar: bag'e yazılan kollar (virgüllü; varsayılan BAG_KOLLARI). Örn. GT pozlu birikim başvurusu için pg_16_10_gt.
 - --dok <npz>: işlenen her karenin RGB'si, kaynak pikselleri ve derinliği, kol derinlikleri ve girdi LiDAR'ları (float16),
   nitel paneller için (scripts/paper_figures/fig_kitti.py). Varsayılan kapalı.
 Kullanım: k_derinlik.py <dizi> <çıktı.npz> [--bag <yol>] [--kare_sayisi N] [--adim 1] [--blok 20] [--dok <npz>]
@@ -128,6 +129,7 @@ def main():
     ap.add_argument("--adim", type=int, default=1)
     ap.add_argument("--blok", type=int, default=20)
     ap.add_argument("--ekf", default="")
+    ap.add_argument("--bag_kollar", default=",".join(BAG_KOLLARI))   # bag'e yazılan kollar (varsayılan: odometri kolları)
     ap.add_argument("--dok", default="")      # nitel paneller: işlenen karelerin görüntüsü, kaynağı ve kol derinlikleri (npz)
     a = ap.parse_args()
     assert h.GPU, "HARNESS_GPU=1 gerekli"
@@ -144,8 +146,9 @@ def main():
            "gt": ko.PozTablosu.matrislerden(D.t_tetik, D.gt())}
     kollar = a.kollar.split(",")
     kc = {k: kol_coz(k) for k in kollar}
+    bag_kollari = a.bag_kollar.split(",")
     if a.bag:
-        eksik = [k for k in BAG_KOLLARI if k != "stereo" and k not in kollar]
+        eksik = [k for k in bag_kollari if k != "stereo" and k not in kollar]
         assert not eksik, f"bag için eksik kollar: {eksik}"
     n_max = max([c["n"] for c in kc.values()] + [10])
     kumeler = {R: ko.halka_kumesi(R) for R in ("16", "32", "64")}
@@ -160,7 +163,7 @@ def main():
         yazici = rosbag2_py.SequentialWriter()
         yazici.open(rosbag2_py.StorageOptions(uri=a.bag, storage_id="mcap"), rosbag2_py.ConverterOptions("cdr", "cdr"))
         konular = {"/kitti/image_02": "sensor_msgs/msg/Image", "/kitti/camera_info": "sensor_msgs/msg/CameraInfo"}
-        for k in BAG_KOLLARI:
+        for k in bag_kollari:
             konular[f"/kitti/derinlik/{k}"] = "sensor_msgs/msg/Image"
         for i_, (k, t_) in enumerate(konular.items()):
             yazici.create_topic(rosbag2_py.TopicMetadata(name=k, type=t_, serialization_format="cdr"))
@@ -351,7 +354,7 @@ def main():
             yazici.write("/kitti/image_02", serialize_message(goruntu(sol, "bgr8", st)), ns)
             ci_m.header.stamp = st
             yazici.write("/kitti/camera_info", serialize_message(ci_m), ns)
-            for k in BAG_KOLLARI:
+            for k in bag_kollari:
                 yazici.write(f"/kitti/derinlik/{k}", serialize_message(goruntu(derin[k].astype(np.float32), "32FC1", st)), ns)
             sure["bag"] = sure.get("bag", 0) + time.time() - t0
         no += 1
