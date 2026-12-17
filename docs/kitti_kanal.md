@@ -412,6 +412,42 @@ yaw'ı kaydırmasından geliyor.
 - Kenar dışı süzgeç SGBM'nin kendi 5x5 komşuluğuna bakıyor. Yani SGBM aykırılarını da çıkarıyor; bu küme tek başına
   kanıt değil.
 
+## 10. ORB noktalarında düz zemin denetimi, füzyon kolları (05, 07, 09; her 10. kare)
+
+`scripts/kitti/k_dok_fused.sh` ve `k_sgbm_zemin.py --kollar stereo,pg_16_1,pg_16_10,pg_16_10_gt`.
+Çıktı: `/kitti/panel/<d>_fused_zemin.json`.
+
+**Yöntem**
+- Her kol kendi ORB kümesini kullanır: kolun derinlik maskesiyle ORB 2000, noktaya ≤ 2 px (k_derinlik.py gibi).
+- Zemin: RANSAC düzlemi. Başvurunun düzlem artığı 2.1–2.2 cm.
+- Kaba hata: |e| > 1 m.
+
+**Ortanca imzalı sapma (m) [%95]**
+
+| küme | kol | 05 | 07 | 09 |
+|---|---|---|---|---|
+| ORB, zemin | SGBM | +0.003 | +0.004 | −0.021 |
+| | Fused 16 | +0.009 | −0.001 | −0.018 |
+| | Fused 16+10, EKF | −0.034 [−0.045, −0.022] | −0.041 | −0.062 [−0.070, −0.051] |
+| | Fused 16+10, GT | +0.025 | +0.001 | −0.006 |
+| ORB, zemin dışı | SGBM | +0.076 | +0.078 | +0.058 |
+| | Fused 16 | +0.120 | +0.103 | +0.096 |
+| | Fused 16+10, EKF | +0.113 | +0.089 | +0.072 |
+| | Fused 16+10, GT | +0.127 | +0.095 | +0.100 |
+
+**Ortalama imzalı sapma (m)**
+- ORB zemin: bütün kollarda −0.13…+0.08.
+- ORB zemin dışı: SGBM +0.46…+0.63; füzyon kolları +0.56…+0.86.
+
+**Kaba hata payı (|e| > 1 m)**
+- ORB zemin: %3–7.
+- ORB zemin dışı: SGBM %12–13; füzyon kolları %15–19.
+
+**Okuma**
+- Düz zeminde bütün kolların ortancası sıfıra yakın; ORB noktalarındaki pozitif ortalama sapma zemin dışından geliyor.
+- EKF birikimli kol zeminde üç dizide de birkaç cm yakın veriyor. GT birikiminde bu yok; poz hatasının küçük bir izi.
+- Füzyon kolları zemin dışında SGBM'den daha fazla kaba hata taşıyor.
+
 ## İşletim notu
 
 - `scripts/stop_inside.sh` (her CitrusFarm koşusunun sonunda) container'da komut satırında `ros2 run`, `ekf_node`,
