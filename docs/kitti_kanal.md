@@ -336,6 +336,82 @@ PG ile: fark küçük ve diziye göre yön değiştiriyor. 16 + 10 tarama 05'te 
 (2.69 vs 2.57 m, 9/10) ve 09'da (11.52 vs 8.91 m, 10/10) kötü. t_err farkı en çok 0.17 puan. PG'li tek taramalı 16 kanal
 da 32'ye bu kadar yakın; yani PG ile hem kanal sayısının hem birikimin odometriye etkisi küçük.
 
+## 8. 09'da birikim neden APE'yi artırıyor? (2026-12-17)
+
+`scripts/kitti/k09_inceleme.py`. 20 karelik (2 s) bölümler; çıktı `/kitti/odom/k09_inceleme.json` ve `k09gt_inceleme.json`.
+
+**1. ORB noktası sapması (saklı halkalara karşı, dizi geneli)**
+- Fused 16: +0.575 m. Fused 16 + 10: +0.519 m. Birikimle sapma düşüyor.
+- Aynı birikim GT pozlarıyla: +0.603 m.
+- Bölüm başına Δsapma ile Δyol oranı ilişkisi zayıf: Spearman ρ = 0.16.
+
+**2. Yol oranı.** 16: 1.0294, 16 + 10: 1.0295. Ölçek farkı yok.
+
+**3. Yaw.** Koşu başına toplam yaw hatası:
+- 16: 5.15–5.59°
+- 16 + 10: 5.65–5.94°
+- 10 koşunun hepsinde birikimli kol daha büyük.
+- Fark çoğunlukla 46–48. bölümlerde: kare 920–979, 15–20 °/s'lik dönüş. Orada inlier sayıları aynı (odometri günlüğü).
+
+**4. EKF**
+- 1 s pencere hatası 09'da 05/07'ye benzer. Dönme ortancası 0.246° (05: 0.214°, 07: 0.255°).
+- Öteleme: 0.146 m (%1.57). 05: %1.61, 07: %2.00.
+- Ödünç gyro sapması (z 0.046 °/s) 0.9 s'de yaklaşık 0.04° eder. Ama 05 ile 07'nin kendi z sapmaları arasında 0.087 °/s
+  fark var. Bu terim pencere hatasının küçük bir parçası.
+
+**5. Doğrudan sınama: aynı birikim GT pozlarıyla (yalnız başvuru)**
+- Bag `/kitti/bag/09_gt`: `k_derinlik.py --bag_kollar stereo,pg_16_1,pg_16_10,pg_16_10_gt`.
+- 10 koşu: `k09gt_1..10`, 4 düğüm, aynı oynatma.
+
+| kol | yatay APE ortancası (m) |
+|---|---|
+| Stereo (SGBM) | 8.95 |
+| Fused 16 | 9.28 |
+| Fused 16 + 10, EKF birikimi | 11.64 |
+| Fused 16 + 10, GT birikimi | 9.57 |
+
+- EKF birikimi − Fused 16: +2.39 m, 0/10.
+- GT birikimi − EKF birikimi: −2.08 m, 10/10, p 0.002. Farkın %87'si poz hatasından.
+- GT birikimi − Fused 16: +0.31 m, 0/10, p 0.002. Kalan küçük pay birikimin kendisinden.
+- 44–49. bölümlerin yaw toplamı:
+
+  | kol | yaw toplamı |
+  |---|---|
+  | EKF birikimi | +0.47° |
+  | GT birikimi | −0.40° |
+  | Fused 16 | −0.44° |
+
+**6. Hareketli nesneler**
+- Ham sürüş 2011_09_30_drive_0033'ün tracklet dosyası yok.
+- Dönüş karelerine (900–980) gözle bakıldı: park etmiş araçlar ve bir yaya; hareket eden araç görülmedi.
+- GT birikiminde kalan +0.31 m hareketli nesneleri ve birikimin öteki etkilerini birlikte içerir; ayrıştırılmadı.
+
+**Sonuç.** 09'daki artış ölçekten veya ORB sapmasından gelmiyor. Esas olarak dönüşte EKF poz hatasıyla biriken taramaların
+yaw'ı kaydırmasından geliyor.
+
+## 9. SGBM'nin pozitif sapması başvurudan mı? (09, her 10. kare, 160 kare)
+
+`scripts/kitti/k_sgbm_zemin.py`. Kaynak `/kitti/panel/09_dok10.npz.dok.npz`, çıktı `09_sgbm_zemin.json`.
+
+**Yöntem**
+- Zemin: kameranın 1 m'den fazla altındaki noktalar; RANSAC düzlemi, 5 cm eşik.
+- Başvuru zeminde düz: düzlem artığı RMS 2.1 cm.
+
+| küme | SGBM sapması (m) | ortanca | e > 1 m payı |
+|---|---|---|---|
+| tüm | +0.629 [0.445, 0.844] | +0.006 | %5.8 |
+| zemin | +0.787 | −0.018 | %2.6 |
+| zemin, kenar dışı | −0.015 [−0.025, −0.007] | | |
+| zemin dışı | +0.500 | | |
+
+- Zemindeki ortalama sapmanın tamamı, e > 1 m olan %2.6'lık kuyruktan geliyor. Bu noktalarda SGBM ortalama ~30 m fazla
+  derinlik veriyor (çok küçük fark eşleşmeleri).
+- |e| ≤ 1 m kırpılmış sapma +0.013 m.
+- Pozitif ortalama sapma, başvurunun temiz olduğu düz zeminde de var. Ortanca ≈ 0, kaynağı SGBM'nin seyrek kaba
+  eşleşmeleri. Kenar/karışık piksel başvurusu bu sapmayı açıklamıyor.
+- Kenar dışı süzgeç SGBM'nin kendi 5x5 komşuluğuna bakıyor. Yani SGBM aykırılarını da çıkarıyor; bu küme tek başına
+  kanıt değil.
+
 ## İşletim notu
 
 - `scripts/stop_inside.sh` (her CitrusFarm koşusunun sonunda) container'da komut satırında `ros2 run`, `ekf_node`,
