@@ -65,3 +65,122 @@ index f6c31cd..e8f3c41 100644
      tf::Quaternion q_odom_ros = q_odom_cam * q_cam_to_lidar;
      tf::quaternionTFToMsg(q_odom_ros, odometry.pose.pose.orientation);
      pub_latest_odometry_ros.publish(odometry);
+diff --git a/src/visual_odometry/visual_feature/feature_tracker_node.cpp b/src/visual_odometry/visual_feature/feature_tracker_node.cpp
+index 0ecd61c..18689eb 100644
+--- a/src/visual_odometry/visual_feature/feature_tracker_node.cpp
++++ b/src/visual_odometry/visual_feature/feature_tracker_node.cpp
+@@ -16,6 +16,55 @@ deque<double> timeQueue;
+ // global depth register for obtaining depth of a feature
+ DepthRegister *depthRegister;
+ 
++// lvio: derinlik görüntüsü kuyruğu (DEPTH_IMAGE_TOPIC verildiğinde)
++std::mutex mtx_depth;
++deque<sensor_msgs::ImageConstPtr> depthQueue;
++
++void depth_image_callback(const sensor_msgs::ImageConstPtr &msg)
++{
++    std::lock_guard<std::mutex> lock(mtx_depth);
++    depthQueue.push_back(msg);
++    while (!depthQueue.empty() && depthQueue.front()->header.stamp.toSec() < msg->header.stamp.toSec() - 3.0)
++        depthQueue.pop_front();
++}
++
++// lvio: özniteliğin derinliği, görüntü damgasıyla eşleşen (<= 5 ms; yoksa en yakın <= 50 ms) derinlik görüntüsünde
++// özniteliğin pikselinden (en yakın piksel). Dönen değer optik eksen boyunca derinlik (VINS'in beklediği; orijinal
++// get_depth'in döndürdüğüyle aynı nicelik). Orijinaldeki kabul kuralı korunur: yalnız 3 m'den uzak derinlikler; yoksa -1.
++sensor_msgs::ChannelFloat32 depth_from_image(const ros::Time &stamp, const vector<float> &us, const vector<float> &vs)
++{
++    sensor_msgs::ChannelFloat32 out;
++    out.name = "depth";
++    out.values.resize(us.size(), -1);
++    sensor_msgs::ImageConstPtr d;
++    {
++        std::lock_guard<std::mutex> lock(mtx_depth);
++        double best = 0.05;
++        for (auto &m : depthQueue)
++        {
++            double dt = fabs(m->header.stamp.toSec() - stamp.toSec());
++            if (dt <= best) { best = dt; d = m; }
++        }
++    }
++    if (!d)
++        return out;
++    bool mm = d->encoding == sensor_msgs::image_encodings::TYPE_16UC1 || d->encoding == sensor_msgs::image_encodings::MONO16;
++    for (size_t i = 0; i < us.size(); ++i)
++    {
++        int u = (int)std::lround(us[i]), v = (int)std::lround(vs[i]);
++        if (u < 0 || v < 0 || u >= (int)d->width || v >= (int)d->height)
++            continue;
++        float z;
++        if (mm)
++            z = reinterpret_cast<const uint16_t *>(&d->data[v * d->step])[u] * 0.001f;
++        else
++            z = reinterpret_cast<const float *>(&d->data[v * d->step])[u];
++        if (std::isfinite(z) && z > 3.0f)
++            out.values[i] = z;
++    }
++    return out;
++}
++
+ // feature publisher for VINS estimator
+ ros::Publisher pub_feature;
+ ros::Publisher pub_match;
+@@ -173,7 +222,9 @@ void img_callback(const sensor_msgs::ImageConstPtr &img_msg)
+         *depth_cloud_temp = *depthCloud;
+         mtx_lidar.unlock();
+ 
+-        sensor_msgs::ChannelFloat32 depth_of_points = depthRegister->get_depth(img_msg->header.stamp, show_img, depth_cloud_temp, trackerData[0].m_camera, feature_points->points);
++        sensor_msgs::ChannelFloat32 depth_of_points = DEPTH_IMAGE_TOPIC.empty()
++            ? depthRegister->get_depth(img_msg->header.stamp, show_img, depth_cloud_temp, trackerData[0].m_camera, feature_points->points)
++            : depth_from_image(img_msg->header.stamp, u_of_point.values, v_of_point.values);  // lvio
+         feature_points->channels.push_back(depth_of_points);
+         
+         // skip the first image; since no optical speed on frist image
+@@ -349,6 +400,12 @@ int main(int argc, char **argv)
+     ros::Subscriber sub_lidar = n.subscribe(POINT_CLOUD_TOPIC, 5,    lidar_callback);
+     if (!USE_LIDAR)
+         sub_lidar.shutdown();
++    ros::Subscriber sub_depth_img;  // lvio
++    if (!DEPTH_IMAGE_TOPIC.empty())
++    {
++        sub_depth_img = n.subscribe(DEPTH_IMAGE_TOPIC, 20, depth_image_callback);
++        ROS_WARN("lvio: feature depth from depth image %s", DEPTH_IMAGE_TOPIC.c_str());
++    }
+ 
+     // messages to vins estimator
+     pub_feature = n.advertise<sensor_msgs::PointCloud>(PROJECT_NAME + "/vins/feature/feature",     5);
+diff --git a/src/visual_odometry/visual_feature/parameters.cpp b/src/visual_odometry/visual_feature/parameters.cpp
+index 6f62f0a..da4017f 100644
+--- a/src/visual_odometry/visual_feature/parameters.cpp
++++ b/src/visual_odometry/visual_feature/parameters.cpp
+@@ -3,6 +3,7 @@
+ std::string IMAGE_TOPIC;
+ std::string IMU_TOPIC;
+ std::string POINT_CLOUD_TOPIC;
++std::string DEPTH_IMAGE_TOPIC;  // lvio
+ std::string PROJECT_NAME;
+ 
+ std::vector<std::string> CAM_NAMES;
+@@ -50,6 +51,9 @@ void readParameters(ros::NodeHandle &n)
+     fsSettings["image_topic"]       >> IMAGE_TOPIC;
+     fsSettings["imu_topic"]         >> IMU_TOPIC;
+     fsSettings["point_cloud_topic"] >> POINT_CLOUD_TOPIC;
++    // lvio: derinlik görüntüsü konusu (yoksa boş: orijinal LiDAR eşlemesi)
++    if (!fsSettings["depth_image_topic"].empty())
++        fsSettings["depth_image_topic"] >> DEPTH_IMAGE_TOPIC;
+ 
+     // lidar configurations
+     fsSettings["use_lidar"] >> USE_LIDAR;
+diff --git a/src/visual_odometry/visual_feature/parameters.h b/src/visual_odometry/visual_feature/parameters.h
+index 458b255..5f099da 100644
+--- a/src/visual_odometry/visual_feature/parameters.h
++++ b/src/visual_odometry/visual_feature/parameters.h
+@@ -68,6 +68,8 @@ extern std::string PROJECT_NAME;
+ extern std::string IMAGE_TOPIC;
+ extern std::string IMU_TOPIC;
+ extern std::string POINT_CLOUD_TOPIC;
++// lvio: boş değilse öznitelik derinliği LiDAR bulutu yerine bu derinlik görüntüsünden (16UC1 mm ya da 32FC1 m)
++extern std::string DEPTH_IMAGE_TOPIC;
+ 
+ extern int USE_LIDAR;
+ extern int LIDAR_SKIP;

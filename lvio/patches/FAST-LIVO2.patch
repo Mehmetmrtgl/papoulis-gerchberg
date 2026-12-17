@@ -1,29 +1,138 @@
+diff --git a/include/LIVMapper.h b/include/LIVMapper.h
+index 46664d2..bd48afd 100644
+--- a/include/LIVMapper.h
++++ b/include/LIVMapper.h
+@@ -164,6 +164,14 @@ public:
+   ros::Subscriber sub_pcl;
+   ros::Subscriber sub_imu;
+   ros::Subscriber sub_img;
++  // lvio: derinlik görüntüsü (vio/depth_image_topic boş değilse)
++  ros::Subscriber sub_depth;
++  std::string depth_topic;
++  std::deque<std::pair<double, cv::Mat>> depth_buffer;
++  std::mutex mtx_depth;
++  int depth_hit = 0, depth_miss = 0, depth_step_ = 4;
++  double depth_max_ = 0.0, depth_dept_err_ = 0.05, depth_beam_err_ = 0.02;
++  void depth_cbk(const sensor_msgs::ImageConstPtr &msg);
+   ros::Publisher pubLaserCloudFullRes;
+   ros::Publisher pubNormal;
+   ros::Publisher pubSubVisualMap;
 diff --git a/include/preprocess.h b/include/preprocess.h
-index bf74f60..b320e4a 100755
+index bf74f60..3b2980f 100755
 --- a/include/preprocess.h
 +++ b/include/preprocess.h
-@@ -167,6 +167,7 @@ public:
+@@ -167,6 +167,8 @@ public:
    
    double blind, blind_sqr;
    bool feature_enabled, given_offset_time;
-+  bool zero_time_given = false;  // lvio: zamanı 0 olan bulutu (deskew edilmiş) olduğu gibi al, azimuttan zaman uydurma
++  bool zero_time_given = false;
++  double vel_time_to_ms = 0.001;  // lvio: velodyne time alanı -> ms (orijinal: time / 1000)  // lvio: zamanı 0 olan bulutu (deskew edilmiş) olduğu gibi al, azimuttan zaman uydurma
    ros::Publisher pub_full, pub_surf, pub_corn;
  
  private:
+diff --git a/include/vio.h b/include/vio.h
+index d5600b1..b536bc2 100755
+--- a/include/vio.h
++++ b/include/vio.h
+@@ -118,6 +118,13 @@ public:
+ 
+   int frame_count = 0;
+   bool plot_flag;
++  // lvio: depth_map_en ise yeni görsel harita noktaları LiDAR noktaları yerine derinlik görüntüsünden (metre, CV_32F)
++  bool depth_map_en = false;
++  cv::Mat depth_img;
++  int depth_step = 4;
++  double depth_dept_err = 0.05, depth_beam_err = 0.02, depth_max = 0.0;
++  int depth_added = 0;
++  void depthCandidates(cv::Mat img);
+ 
+   Matrix<double, DIM_STATE, DIM_STATE> G, H_T_H;
+   MatrixXd K, H_sub_inv;
 diff --git a/src/LIVMapper.cpp b/src/LIVMapper.cpp
-index 15af354..e6fa291 100755
+index 15af354..31b5cb4 100755
 --- a/src/LIVMapper.cpp
 +++ b/src/LIVMapper.cpp
-@@ -92,6 +92,7 @@ void LIVMapper::readParameters(ros::NodeHandle &nh)
+@@ -64,6 +64,11 @@ void LIVMapper::readParameters(ros::NodeHandle &nh)
+   nh.param<bool>("vio/exposure_estimate_en", exposure_estimate_en, true);
+   nh.param<double>("vio/inv_expo_cov", inv_expo_cov, 0.2);
+   nh.param<int>("vio/grid_size", grid_size, 5);
++  nh.param<std::string>("vio/depth_image_topic", depth_topic, "");  // lvio
++  nh.param<int>("vio/depth_step", depth_step_, 4);  // lvio
++  nh.param<double>("vio/depth_max", depth_max_, 0.0);  // lvio: 0 = sınırsız
++  nh.param<double>("lio/dept_err", depth_dept_err_, 0.05);  // lvio: LiDAR noktalarıyla aynı kovaryans modeli (voxel_map ile aynı varsayılan)
++  nh.param<double>("lio/beam_err", depth_beam_err_, 0.02);  // lvio
+   nh.param<int>("vio/grid_n_height", grid_n_height, 17);
+   nh.param<int>("vio/patch_pyrimid_level", patch_pyrimid_level, 3);
+   nh.param<int>("vio/patch_size", patch_size, 8);
+@@ -92,6 +97,8 @@ void LIVMapper::readParameters(ros::NodeHandle &nh)
    nh.param<int>("preprocess/scan_line", p_pre->N_SCANS, 6);
    nh.param<int>("preprocess/point_filter_num", p_pre->point_filter_num, 3);
    nh.param<bool>("preprocess/feature_extract_enabled", p_pre->feature_enabled, false);
 +  nh.param<bool>("preprocess/zero_time_given", p_pre->zero_time_given, false);  // lvio
++  nh.param<double>("preprocess/vel_time_to_ms", p_pre->vel_time_to_ms, 0.001);  // lvio: saniye için 1000
  
    nh.param<int>("pcd_save/interval", pcd_save_interval, -1);
    nh.param<bool>("pcd_save/pcd_save_en", pcd_save_en, false);
+@@ -128,6 +135,11 @@ void LIVMapper::initializeComponents()
+   if (!vk::camera_loader::loadFromRosNs("laserMapping", vio_manager->cam)) throw std::runtime_error("Camera model not correctly specified.");
+ 
+   vio_manager->grid_size = grid_size;
++  vio_manager->depth_map_en = !depth_topic.empty();  // lvio
++  vio_manager->depth_step = depth_step_;
++  vio_manager->depth_max = depth_max_;
++  vio_manager->depth_dept_err = depth_dept_err_;
++  vio_manager->depth_beam_err = depth_beam_err_;
+   vio_manager->patch_size = patch_size;
+   vio_manager->outlier_threshold = outlier_threshold;
+   vio_manager->setImuToLidarExtrinsic(extT, extR);
+@@ -196,6 +208,7 @@ void LIVMapper::initializeSubscribersAndPublishers(ros::NodeHandle &nh, image_tr
+             nh.subscribe(lid_topic, 200000, &LIVMapper::standard_pcl_cbk, this);
+   sub_imu = nh.subscribe(imu_topic, 200000, &LIVMapper::imu_cbk, this);
+   sub_img = nh.subscribe(img_topic, 200000, &LIVMapper::img_cbk, this);
++  if (!depth_topic.empty()) sub_depth = nh.subscribe(depth_topic, 200000, &LIVMapper::depth_cbk, this);  // lvio
+   
+   pubLaserCloudFullRes = nh.advertise<sensor_msgs::PointCloud2>("/cloud_registered", 100);
+   pubNormal = nh.advertise<visualization_msgs::MarkerArray>("visualization_marker", 100);
+@@ -302,6 +315,17 @@ void LIVMapper::handleVIO()
+     vio_manager->plot_flag = false;
+   }
+ 
++  if (vio_manager->depth_map_en)  // lvio: görüntü damgasıyla eşleşen derinlik görüntüsü (<= 5 ms), yoksa bu karede yeni nokta yok
++  {
++    double t_img = LidarMeasures.measures.back().vio_time - exposure_time_init;
++    std::lock_guard<std::mutex> lock(mtx_depth);
++    vio_manager->depth_img = cv::Mat();
++    for (auto &d : depth_buffer)
++      if (fabs(d.first - t_img) <= 0.005) { vio_manager->depth_img = d.second; break; }
++    if (vio_manager->depth_img.empty()) depth_miss++; else depth_hit++;
++    while (!depth_buffer.empty() && depth_buffer.front().first < t_img - 1.0) depth_buffer.pop_front();
++    if ((depth_hit + depth_miss) % 500 == 0) ROS_WARN("lvio depth: hit %d miss %d", depth_hit, depth_miss);
++  }
+   vio_manager->processFrame(LidarMeasures.measures.back().img, _pv_list, voxelmap_manager->voxel_map_, LidarMeasures.last_lio_update_time - _first_lidar_time);
+ 
+   if (imu_prop_enable) 
+@@ -819,6 +843,19 @@ void LIVMapper::imu_cbk(const sensor_msgs::Imu::ConstPtr &msg_in)
+   sig_buffer.notify_all();
+ }
+ 
++// lvio: derinlik görüntüsü (16UC1 mm ya da 32FC1 m) -> CV_32F metre, damga görüntüyle aynı düzeltmeyle (img_time_offset)
++void LIVMapper::depth_cbk(const sensor_msgs::ImageConstPtr &msg)
++{
++  cv::Mat d;
++  if (msg->encoding == sensor_msgs::image_encodings::TYPE_16UC1 || msg->encoding == sensor_msgs::image_encodings::MONO16)
++    cv_bridge::toCvShare(msg)->image.convertTo(d, CV_32F, 0.001);
++  else
++    d = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::TYPE_32FC1)->image;
++  std::lock_guard<std::mutex> lock(mtx_depth);
++  depth_buffer.emplace_back(msg->header.stamp.toSec() + img_time_offset, d);
++  while (depth_buffer.size() > 200) depth_buffer.pop_front();
++}
++
+ cv::Mat LIVMapper::getImageFromMsg(const sensor_msgs::ImageConstPtr &img_msg)
+ {
+   cv::Mat img;
 diff --git a/src/preprocess.cpp b/src/preprocess.cpp
-index afe3414..d625169 100755
+index afe3414..2864e88 100755
 --- a/src/preprocess.cpp
 +++ b/src/preprocess.cpp
 @@ -361,7 +361,7 @@ void Preprocess::velodyne_handler(const sensor_msgs::PointCloud2::ConstPtr &msg)
@@ -35,3 +144,104 @@ index afe3414..d625169 100755
    else
    {
      given_offset_time = false;
+@@ -399,7 +399,7 @@ void Preprocess::velodyne_handler(const sensor_msgs::PointCloud2::ConstPtr &msg)
+       added_pt.y = pl_orig.points[i].y;
+       added_pt.z = pl_orig.points[i].z;
+       added_pt.intensity = pl_orig.points[i].intensity;
+-      added_pt.curvature = pl_orig.points[i].time / 1000.0; // units: ms
++      added_pt.curvature = pl_orig.points[i].time * vel_time_to_ms; // units: ms (lvio: orijinal / 1000)
+ 
+       if (!given_offset_time)
+       {
+@@ -462,7 +462,7 @@ void Preprocess::velodyne_handler(const sensor_msgs::PointCloud2::ConstPtr &msg)
+       added_pt.y = pl_orig.points[i].y;
+       added_pt.z = pl_orig.points[i].z;
+       added_pt.intensity = pl_orig.points[i].intensity;
+-      added_pt.curvature = pl_orig.points[i].time / 1000.0;
++      added_pt.curvature = pl_orig.points[i].time * vel_time_to_ms;  // lvio: orijinal / 1000
+ 
+       if (!given_offset_time)
+       {
+diff --git a/src/vio.cpp b/src/vio.cpp
+index 2ff8fd0..ef66090 100755
+--- a/src/vio.cpp
++++ b/src/vio.cpp
+@@ -805,6 +805,9 @@ void VIOManager::generateVisualMapPoints(cv::Mat img, vector<pointWithVar> &pg)
+ {
+   if (pg.size() <= 10) return;
+ 
++  // lvio: derinlik görüntüsü kipinde adaylar derinlik görüntüsünden; LiDAR taraması ve LiDAR voksel haritası adayları kullanılmaz
++  if (depth_map_en) depthCandidates(img);
++  else {
+   // double t0 = omp_get_wtime();
+   for (int i = 0; i < pg.size(); i++)
+   {
+@@ -853,6 +856,7 @@ void VIOManager::generateVisualMapPoints(cv::Mat img, vector<pointWithVar> &pg)
+     }
+   }
+ 
++  }  // lvio: depth_map_en değilse (orijinal adaylar)
+   // double t_b1 = omp_get_wtime() - t0;
+   // t0 = omp_get_wtime();
+ 
+@@ -905,6 +909,60 @@ void VIOManager::generateVisualMapPoints(cv::Mat img, vector<pointWithVar> &pg)
+   // printf("B2. : %.6lf \n", t_b2);
+ }
+ 
++// lvio: derinlik görüntüsünden aday görsel harita noktaları. Her ızgara hücresinde (TYPE_MAP olmayan) depth_step pikselde bir
++// örnek; geçerli derinliği olan ve görüntü kenarına border'dan yakın olmayan piksellerden Shi-Tomasi puanı en yüksek olan
++// (orijinal seçimle aynı ölçüt). Nokta: piksel ışını * derinlik (optik eksen boyunca), dünya çerçevesine çerçevenin pozuyla.
++// Normal: ±3 px komşuların geri izdüşümlerinden (komşu derinlik farkı 0.1 z + 0.05 m'yi aşarsa aday atlanır; orijinalde
++// normal LiDAR voksel düzleminden gelir, normalsiz nokta atlanır). Kovaryans: LiDAR noktalarıyla aynı model (calcBodyCov,
++// dept_err / beam_err), kamera çerçevesinde hesaplanıp dünyaya döndürülür.
++void VIOManager::depthCandidates(cv::Mat img)
++{
++  depth_added = 0;
++  if (depth_img.empty()) return;
++  SE3 T_w_f = new_frame_->T_f_w_.inverse();
++  M3D R_wf = T_w_f.rotation_matrix();
++  const int H = depth_img.rows, W = depth_img.cols, s = std::max(1, depth_step), k = 3;
++  auto geri = [&](int u, int v, V3D &p) -> bool {
++    if (u < 0 || v < 0 || u >= W || v >= H) return false;
++    float z = depth_img.at<float>(v, u);
++    if (!(z > 0.3f) || (depth_max > 0 && z > depth_max)) return false;
++    V3D f = cam->cam2world(V2D(u, v));
++    p = f / f.z() * z;
++    return true;
++  };
++  for (int index = 0; index < length; index++)
++  {
++    if (grid_num[index] == TYPE_MAP) continue;
++    int r = index / grid_n_width, c = index % grid_n_width;
++    for (int v = r * grid_size + s / 2; v < std::min((r + 1) * grid_size, H); v += s)
++      for (int u = c * grid_size + s / 2; u < std::min((c + 1) * grid_size, W); u += s)
++      {
++        if (!new_frame_->cam_->isInFrame(Vector2i(u, v), border)) continue;
++        V3D p;
++        if (!geri(u, v, p)) continue;
++        float score = vk::shiTomasiScore(img, u, v);
++        if (score <= scan_value[index]) continue;
++        V3D pl, pr, pu, pd;
++        if (!geri(u - k, v, pl) || !geri(u + k, v, pr) || !geri(u, v - k, pu) || !geri(u, v + k, pd)) continue;
++        double tol = 0.1 * p.z() + 0.05;
++        if (fabs(pl.z() - p.z()) > tol || fabs(pr.z() - p.z()) > tol || fabs(pu.z() - p.z()) > tol || fabs(pd.z() - p.z()) > tol) continue;
++        V3D n = (pr - pl).cross(pd - pu);
++        if (n.norm() < 1e-9) continue;
++        n.normalize();
++        pointWithVar pv;
++        pv.point_w = T_w_f * p;
++        pv.normal = R_wf * n;
++        M3D cov;
++        calcBodyCov(p, depth_dept_err, depth_beam_err, cov);
++        pv.var = R_wf * cov * R_wf.transpose();
++        scan_value[index] = score;
++        append_voxel_points[index] = pv;
++        grid_num[index] = TYPE_POINTCLOUD;
++      }
++    if (grid_num[index] == TYPE_POINTCLOUD) depth_added++;
++  }
++}
++
+ void VIOManager::updateVisualMapPoints(cv::Mat img)
+ {
+   if (total_points == 0) return;

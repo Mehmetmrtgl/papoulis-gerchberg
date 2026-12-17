@@ -1,0 +1,16 @@
+<launch>
+    <!-- lvio: LVI-SAM launch/include/module_sam.launch (6f83063) temel alınarak: yapılandırma dosyaları argüman, respawn kapalı
+         (çöken düğüm sessizce yeniden başlamasın, başarısızlık sayılsın), rviz / robot_state_publisher / sıkıştırılmış görüntü
+         dönüştürücüsü yok (ham görüntü oynatılıyor). -->
+    <arg name="project" default="lvi_sam"/>
+    <arg name="lidar_yaml"/>
+    <arg name="camera_yaml"/>
+    <rosparam file="$(arg lidar_yaml)" command="load" />
+    <param name="vins_config_file" type="string" value="$(arg camera_yaml)" />
+    <node pkg="$(arg project)" type="$(arg project)_imuPreintegration" name="$(arg project)_imuPreintegration" output="log" respawn="false" required="true"/>
+    <node pkg="$(arg project)" type="$(arg project)_imageProjection"   name="$(arg project)_imageProjection"   output="log" respawn="false" required="true"/>
+    <node pkg="$(arg project)" type="$(arg project)_featureExtraction" name="$(arg project)_featureExtraction" output="log" respawn="false" required="true"/>
+    <node pkg="$(arg project)" type="$(arg project)_mapOptmization"    name="$(arg project)_mapOptmization"    output="log" respawn="false" required="true"/>
+    <node pkg="$(arg project)" type="$(arg project)_visual_feature"    name="$(arg project)_visual_feature"    output="log" respawn="false" required="true"/>
+    <node pkg="$(arg project)" type="$(arg project)_visual_odometry"   name="$(arg project)_visual_odometry"   output="log" respawn="false" required="true"/>
+</launch>

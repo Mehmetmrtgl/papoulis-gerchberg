@@ -1,0 +1,9 @@
+<launch>
+    <!-- lvio: FAST-LIVO2 launch/mapping_ouster_ntu.launch (0d2c034) temel alınarak: yapılandırma dosyaları argüman, rviz yok. -->
+    <arg name="cfg"/>
+    <arg name="cam"/>
+    <rosparam command="load" file="$(arg cfg)" />
+    <node pkg="fast_livo" type="fastlivo_mapping" name="laserMapping" output="log" required="true">
+        <rosparam file="$(arg cam)" />
+    </node>
+</launch>
