@@ -48,8 +48,27 @@ def main():
     ap.add_argument("--md")
     ap.add_argument("--json")
     ap.add_argument("--sekil")
+    ap.add_argument("--kisa", action="store_true", help="terminal için: hücrede yatay APE ve t_err ortalaması, koşu / ıraksayan")
     a = ap.parse_args()
     O = yukle()
+    if a.kisa:
+        print("| algoritma | kanal | " + " | ".join(f"{d}: yatay APE (m) / t_err (%) [koşu, ıraksayan]" for d in DIZI) + " |")
+        print("|---|---|" + "---|" * len(DIZI))
+        for alg in ALG:
+            for c in KANAL:
+                if not any((alg, c, d) in O for d in DIZI):
+                    continue
+                h = []
+                for d in DIZI:
+                    R = O.get((alg, c, d), {})
+                    if not R:
+                        h.append("–")
+                        continue
+                    ap_ = [o["ape_yatay"] for o in R.values() if o.get("ape_yatay") is not None]
+                    te = [o["kitti_t_yuzde"] for o in R.values() if o.get("kitti_t_yuzde") is not None]
+                    ir = sum(o["iraksadi"] or o["basarisiz"] for o in R.values())
+                    h.append(f"{np.mean(ap_):.2f} / {np.mean(te):.2f} [{len(R)}, {ir}]" if ap_ and te else f"– [{len(R)}, {ir}]")
+                print(f"| {ALG[alg]} | {c} | " + " | ".join(h) + " |")
     S = ["## Koşu sayıları", "", "| algoritma | kanal | " + " | ".join(f"{d}: koşu / başarısız / ıraksayan" for d in DIZI) + " |",
          "|---|---|" + "---|" * len(DIZI)]
     for alg in ALG:
@@ -89,7 +108,8 @@ def main():
                     S.append(f"| {ALG[alg]} | {d} | {c} | {ad} | {r['n']} | {r['ort_fark']:+.4f} | {r['iyi']}/{r['n']} | "
                              f"{r['isaret_p']:.3f} | {r['perm_p']:.4f} |")
     metin = "\n".join(S)
-    print(metin)
+    if not a.kisa:
+        print(metin)
     if a.md:
         open(a.md, "w").write(metin + "\n")
     if a.json:
