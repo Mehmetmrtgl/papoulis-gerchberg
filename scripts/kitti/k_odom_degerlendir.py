@@ -48,6 +48,27 @@ def bos(e):
     return np.all(e[:, 1:8] == 0, axis=1)
 
 
+def kayiplar_kitti(e, t0):
+    """İz kaybı bölümleri [(t_son_iyi, t_ilk_iyi, kare, toparlandı)], null poza göre (publish_null_when_lost: sıfır
+    kuaterniyon). rpe_ozet.kayiplar'dan farkı: (1) boş = null poz, konumun sıfır olması değil (sıfırlamadan sonraki
+    yeniden başlatma pozu hiç hareket etmemiş kolda orijinde kalır ve geçerlidir); (2) ilk karedeki boşlar da kayıp:
+    KITTI'de her kol ilk kareden itibaren aynı veriyi alır, başlangıç beklemesi yok."""
+    b_ = bos(e)
+    out, i = [], 0
+    while i < len(e):
+        if b_[i]:
+            j = i
+            while j < len(e) and b_[j]:
+                j += 1
+            a = e[i - 1, 0] if i > 0 else t0
+            b = e[j, 0] if j < len(e) else e[-1, 0]
+            out.append((float(a), float(b), j - i, j < len(e)))
+            i = j
+        else:
+            i += 1
+    return out
+
+
 def kitti_hata(Tg, Te, gecerli):
     """devkit calcSequenceErrors: (t_err oranı, r_err rad/m) listeleri."""
     dist = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(Tg[:, :3, 3], axis=0), axis=1))]
@@ -92,7 +113,7 @@ def kol_degerlendir(e, G, t, Tr, gt_tum):
     gec[k[~b]] = True
     Te_k = np.tile(np.eye(4), (n, 1, 1))
     Te_k[k[~b]] = matris(e[~b])
-    K = ro.kayiplar(e, gt_tum)
+    K = kayiplar_kitti(e, float(t[0]))
     kayip_s = float(sum(bb - aa for aa, bb, _, _ in K))
     out = dict(n_poz=int(len(e)), kare_orani=len(e) / n, gecerli_pay=float(gec.mean()), kayip_bolum=len(K),
                kayip_sure_s=kayip_s, kayip_pay=kayip_s / sure, kayip_yol_m=float(sum(ro.gps_yolu(gt_tum, aa, bb) for aa, bb, _, _ in K)))

@@ -175,13 +175,15 @@ def channel_study(Dz, O):
                 hi.append(s[2] - s[0] if s else 0)
             for i, ch in enumerate(odo_x):
                 k = fam if i != 1 else ("k_sparse_acc" if fam == "k_sparse" else "k_fused_acc")
+                kp = _mean(odom_vals(O, seq, ch[idx], "kayip_pay"))
+                lost = kp is not None and kp[0] > LOSS_MAX
                 ax.errorbar(xo[i] + dx, y[i], yerr=[[lo[i]], [hi[i]]], color=S.col(k), marker=S.mk(k), ms=4,
-                            capsize=1.5, lw=0.8, ls="none")
+                            capsize=1.5, lw=0.8, ls="none", mfc="white" if lost else S.col(k), mew=0.9)
         ax.set_xticks(xo)
         ax.set_xticklabels([c_[0] for c_ in odo_x])
         ax.set_xlabel("Rings (+ accumulated scans)")
         ax.set_ylabel("KITTI translational error (%)")
-        ax.set_ylim(0, None)
+        ax.set_yscale("log")
         ax.grid(axis="x", visible=False)
         S.panel(ax, "def"[c], SEQ_NAME[seq])
     from matplotlib.lines import Line2D
@@ -201,7 +203,8 @@ def channel_study(Dz, O):
                     "input's own set as open diamonds; "
                     "whiskers: 95% block-bootstrap intervals over 2 s blocks; held-out LiDAR is a reference, not ground "
                     "truth). (d-f) KITTI translational error (100-800 m segments) of RTAB-Map visual odometry per sequence, "
-                    "mean and range over 10 runs; band: SGBM. Accumulation uses the final method's EKF poses (OXTS "
+                    "mean and range over 10 runs, log scale; open markers: track lost for more than 5% of the time, error over the "
+                    "segments with valid poses only; band: SGBM. Accumulation uses the final method's EKF poses (OXTS "
                     "forward speed and angular rates), deskew and the visibility check."),
            source=DEPTH_SRC + "; " + ODOM_SRC, status=st,
            notes="" if st == "final" else "odometry panels pending")
@@ -445,8 +448,11 @@ def table_odometry(O):
                 gl("yol_orani"), g("kayip_pay")
             nrun = len(O[seq])
             if ape is None:
+                ra, rt = g("ape_yatay"), g("kitti_t_yuzde")
+                raw = (f"; raw hor. APE {ra[0]:.2f} m, $t_{{err}}$ {rt[0]:.2f}\\%" if ra and rt else "")
                 rows.append([SEQ_NAME[seq] if first else "", lab,
-                             f"\\multicolumn{{7}}{{l}}{{track lost in {nrun}/{nrun} runs (lost {100 * kp[0]:.0f}\\% of the time)}}"
+                             f"\\multicolumn{{7}}{{l}}{{lost $>$ 5\\% of the time in {nrun}/{nrun} runs "
+                             f"(mean {100 * kp[0]:.1f}\\%){raw}}}"
                              if kp else "\\multicolumn{7}{l}{no output}"])
             else:
                 rows.append([SEQ_NAME[seq] if first else "", lab, f"{ape[0]:.2f} [{ape[1]:.2f}, {ape[2]:.2f}]", f"{a3[0]:.2f}",
@@ -471,7 +477,8 @@ def table_odometry(O):
                   "tab:kitti_odometry", colspec="llrrrrrrr",
                   notes="S = sparse LiDAR, F = fused (PG), number = rings (64 = 56 non-held-out rings), +10 = 10 "
                         "accumulated scans. Runs with more than 5\\% lost time are excluded from the error columns and the "
-                        "paired tests (A $-$ B per replay). " + "; ".join(notes) + ".")
+                        "paired tests (A $-$ B per replay); for arms excluded in every run the raw errors over valid poses "
+                        "are given. " + "; ".join(notes) + ".")
 
 
 def table_channels(Dz, O):
@@ -491,7 +498,8 @@ def table_channels(Dz, O):
             lost = 0
             for seq in SEQS:
                 s = _mean(odom_vals(O, seq, kol, "kitti_t_yuzde", loss_ok=True))
-                te.append(f"{s[0]:.2f}" if s else "lost")
+                r_ = _mean(odom_vals(O, seq, kol, "kitti_t_yuzde"))
+                te.append(f"{s[0]:.2f}" if s else (f"{r_[0]:.1f}$^\\dagger$" if r_ else "---"))
             row.append(" / ".join(te))
         rows.append(row)
     st = dstat(Dz, "stereo", "tum")
@@ -508,8 +516,8 @@ def table_channels(Dz, O):
                   "tab:kitti_channels", colspec="lrrrrr",
                   notes="Coverage: share of held-out points that the sparse input covers (1-scan sparse inputs cover "
                         "almost none by construction; errors are given only where an arm covers at least 1\\% of the held-out "
-                        "points). 'lost': track lost "
-                        "for more than 5\\% of the time in every run.")
+                        "points). $^\\dagger$: track lost for more than 5\\% of the time in every run; raw error over the segments "
+                        "with valid poses (lost shares in Table~\\ref{tab:kitti_odometry}).")
 
 
 def make():
