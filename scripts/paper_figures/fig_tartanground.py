@@ -102,33 +102,37 @@ def accuracy_bars():
 
 
 def reach():
+    """10 scans accumulated with GT poses + visibility check: SGBM and Fused 10 scans by distance to the nearest accumulated
+    LiDAR pixel; Sparse LiDAR (10 scans) exists only on its own pixels (bin 0)."""
     T, kenar = data.tg_sums()
-    bins = ["0-1", "1-2", "2-3", "3-5", "5-10", "10-20", ">20"]
+    bins = ["0", "0-1", "1-2", "2-3", "3-5", "5-10", "10-20", ">20"]
+    labs = ["LiDAR\npx", "0-1", "1-2", "2-3", "3-5", "5-10", "10-20", ">20"]
     fig = S.figure("double", 2.6)
-    gs, lax = S.grid_with_legend(fig, 1, 3, leg=0.14)
-    for c, (kip, q, ylab, letter) in enumerate((("son", "med", "Median |rel. error| (%)", "a"),
-                                                ("son", "mae", "Mean |error| (m)", "b"),
-                                                ("birikim_gor", "med", "Median |rel. error| (%)", "c"))):
+    gs, lax = S.grid_with_legend(fig, 1, 2, leg=0.14)
+    for c, (q, ylab, letter) in enumerate((("med", "Median |rel. error| (%)", "a"), ("mae", "Mean |error| (m)", "b"))):
         ax = fig.add_subplot(gs[0, c])
-        for mk_, kol in (("sgbm", "sgbm"), ("nearest", "en_yakin"), ("f1" if kip == "son" else "fref", "pg")):
-            y = [data.tg_stats(T[f"{kol}|r16|{kip}|uzak_{b}|0-40"], kenar)[q] for b in bins]
+        for mk_, kol in (("sgbm", "sgbm"), ("f10wi", "pg")):
+            y = [data.tg_stats(T[f"{kol}|r16|birikim_gor|uzak_{b}|0-40"], kenar)[q] for b in bins]
             ax.plot(range(len(bins)), y, color=S.col(mk_), ls=S.ls(mk_), marker=S.mk(mk_), ms=3.5)
+        sp = data.tg_stats(T["lidar|r16|birikim_gor|tum|0-40"], kenar)[q]
+        ax.plot([0], [sp], ls="none", color=S.col("sparse10wi"), marker=S.mk("sparse10wi"), ms=5)
         ax.set_xticks(range(len(bins)))
-        ax.set_xticklabels(bins)
-        ax.set_xlabel("Distance to nearest LiDAR pixel (px)")
+        ax.set_xticklabels(labs)
+        ax.set_xlabel("Distance to the nearest accumulated LiDAR pixel (px)")
         ax.set_ylabel(ylab)
         if q == "med":
             ax.set_yscale("log")
-            ax.set_yticks([1, 2, 5, 10, 20])
-            ax.set_yticklabels(["1", "2", "5", "10", "20"])
-        S.panel(ax, letter, "1 scan" if kip == "son" else "10 scans + visibility")
-    S.legend_methods(lax, ["sgbm", "nearest", "f1", "fref"], ncol=4)
+            ax.set_yticks([0.2, 0.5, 1, 2, 5, 10, 20])
+            ax.set_yticklabels(["0.2", "0.5", "1", "2", "5", "10", "20"])
+        S.panel(ax, letter, "10 scans + visibility")
+    from matplotlib.lines import Line2D
+    h = [Line2D([], [], color=S.col(k), ls=S.ls(k), marker=S.mk(k), ms=3.5) for k in ("sgbm", "f10wi")] + \
+        [Line2D([], [], ls="none", color=S.col("sparse10wi"), marker=S.mk("sparse10wi"), ms=5)]
+    lax.legend(h, ["Stereo (SGBM)", "Fused 10 scans", "Sparse LiDAR (10 scans), on its own pixels"], loc="center", ncol=3)
     S.save(fig, "tg_reach", width="double", section="Experiments / LiDAR reach",
-           caption=("TartanGround: error by distance to the nearest LiDAR pixel on pixels where GT and SGBM are both "
-                    "valid (r16). (a, b) 1 scan; (c) 10 scans accumulated with GT poses and the visibility check "
-                    "(distance to the accumulated LiDAR pixels). Nearest-LiDAR fill has the lower median error only within "
-                    "2 px. Within 5 px the fused depth has a higher median relative error than SGBM (a, c) but a lower "
-                    "mean absolute error within 3 px (b); beyond 10 px it converges to SGBM."),
+           caption=("TartanGround: error by distance to the nearest accumulated LiDAR pixel (r16, 10 scans accumulated "
+                    "with GT poses and the visibility check) on pixels where GT and SGBM are both valid. Sparse LiDAR "
+                    "has depth only on its own pixels; its marker gives its error over all of its pixels with GT."),
            source=TG_SRC + " (distance-to-LiDAR bins)", status="final")
 
 
@@ -325,9 +329,9 @@ def qualitative():
     Z = np.load(f)
     nfr = len([k for k in Z.files if k.endswith("_name")])
     fig = S.figure("double", 2.3 * nfr + 0.15)
-    gs = fig.add_gridspec(2 * nfr, 7, width_ratios=[1] * 6 + [0.06])
-    cols = [("rgb", "RGB"), ("gt", "Ground truth"), ("sgbm", "Stereo (SGBM)"), ("f1_lidar", "Sparse LiDAR"),
-            ("f1", "Fused 1 scan"), ("f10", "Fused 10 scans")]
+    gs = fig.add_gridspec(2 * nfr, 6, width_ratios=[1] * 5 + [0.06])
+    cols = [("rgb", "RGB"), ("gt", "Ground truth"), ("sgbm", "Stereo (SGBM)"), ("f10_lidar", "Sparse LiDAR (10 scans)"),
+            ("f10", "Fused 10 scans")]
     from matplotlib.colors import Normalize
     im_d = im_e = None
     for fr in range(nfr):
@@ -349,26 +353,26 @@ def qualitative():
                         rotation=90, ha="right", va="center", fontsize=8, color=S.INK)
             ax = fig.add_subplot(gs[2 * fr + 1, c])
             S.clean(ax)
-            if k in ("sgbm", "f1", "f10"):
+            if k in ("sgbm", "f10"):
                 D = Z[f"{fr}_{k}"]
                 E = np.where(Gv & np.isfinite(D) & (D > 0), np.abs(D - G) / np.where(Gv, G, 1), np.nan)
                 im_e = ax.imshow(100 * E, cmap=S.ERR_CMAP, norm=Normalize(0, 10), interpolation="nearest")
                 ax.text(0.02, 0.97, f"median {100 * np.nanmedian(E):.1f}%", transform=ax.transAxes, ha="left", va="top",
                         fontsize=8, color=S.INK, bbox=dict(fc="white", ec="none", alpha=0.8, pad=1))
-        cax = fig.add_subplot(gs[2 * fr, 6])
+        cax = fig.add_subplot(gs[2 * fr, 5])
         cb = fig.colorbar(im_d, cax=cax)
         cb.set_ticks([1, 2, 5, 10, 20, 40])
         cb.set_ticklabels(["1", "2", "5", "10", "20", "40"])
         cb.set_label("Depth (m)", color=S.INK2)
         cb.outline.set_visible(False)
-        cax = fig.add_subplot(gs[2 * fr + 1, 6])
+        cax = fig.add_subplot(gs[2 * fr + 1, 5])
         cb = fig.colorbar(im_e, cax=cax, extend="max")
         cb.set_label("|rel. error| (%)", color=S.INK2)
         cb.outline.set_visible(False)
     S.save(fig, "tg_depth_panels", width="double", section="Experiments / qualitative depth (TartanGround)",
            caption=("TartanGround frames (trajectory and frame in the row label): RGB, ground-truth depth, Stereo "
-                    "(SGBM), Sparse LiDAR (r16, 1 scan, pixels dilated 3x3 for visibility), Fused 1 scan and Fused 10 "
-                    "scans (GT poses, visibility check); second row of each frame: relative error against ground truth "
+                    "(SGBM), Sparse LiDAR (r16, 10 scans accumulated with GT poses and the visibility check, pixels dilated 3x3 "
+                    "for visibility) and Fused 10 scans from that input; second row of each frame: relative error against ground truth "
                     "(GT <= 40 m; median over the pixels with depth in the corner). White: no depth or GT > 40 m."),
            source="results/paper/tg_frames.npz (scripts/paper_figures/tg_frames.py, same pipeline as tg_pg.py)",
            status="final")

@@ -177,7 +177,7 @@ def cf_depth():
 
 
 def make():
-    cf_depth()
+    # depth_citrusfarm.tex is written by fig_cf_depth.py (final method); cf_depth() is the earlier development table
     st = odometry()
     scan_pose()
     resolution()

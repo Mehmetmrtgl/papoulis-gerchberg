@@ -2,18 +2,32 @@
 \begin{table}[t]
 \centering
 \footnotesize
-\caption{CitrusFarm depth against held-out LiDAR rings (every 4th ring held out; straight segments; 95\% block-bootstrap intervals). Held-out LiDAR is a reference, not ground truth.}
+\caption{CitrusFarm depth against held-out LiDAR rings (every 4th ring held out in turn; whole recordings, one frame per second; 95\% block-bootstrap intervals over 10 s blocks). Held-out LiDAR is a reference, not ground truth.}
 \label{tab:depth_cf}
-\begin{tabular}{lrrrr}
+\begin{tabular}{lllrrrr}
 \toprule
-Method & Med. rel. dev. (\%) & Med. rel. test (\%) & Mean $|e|$ dev. (m) & Mean $|e|$ test (m) \\
+Seq. & Point set & Method & Cov. (\%) & Med. rel. (\%) & Mean $|e|$ (m) & Bias (m) \\
 \midrule
-Nearest-LiDAR fill (1 scan) & 11.98 [11.02, 12.82] & 11.33 [10.77, 11.83] & 2.965 [2.408, 3.542] & 1.622 [1.487, 1.769] \\
-Fused 1 scan & 5.11 [4.95, 5.31] & 5.07 [4.91, 5.24] & 0.543 [0.506, 0.582] & 0.519 [0.491, 0.550] \\
-Baseline PG (leaky) & 5.87 [5.53, 6.25] & 5.45 [5.25, 5.66] & 0.983 [0.871, 1.098] & 0.721 [0.675, 0.782] \\
-Stereo (ZED) & 5.16 [4.99, 5.36] & 5.14 [4.97, 5.31] & 0.543 [0.506, 0.580] & 0.521 [0.494, 0.553] \\
-Linear interp. (ref.) & 3.70 [3.61, 3.79] & 3.57 [3.50, 3.64] & 1.203 [0.987, 1.447] & 0.668 [0.614, 0.724] \\
+04_13D & All points & Stereo (ZED) & 54.7 [52.2, 57.1] & 10.22 [9.70, 10.82] & 1.224 [1.115, 1.333] & +0.850 [+0.744, +0.954] \\
+ &  & Sparse LiDAR (10 scans) & 5.6 [5.3, 5.8] & 4.26 [4.05, 4.47] & 0.531 [0.491, 0.571] & +0.068 [+0.030, +0.106] \\
+ &  & Fused 10 scans (wheel+IMU) & 57.2 [55.0, 59.4] & 8.56 [8.13, 9.04] & 1.048 [0.956, 1.139] & +0.670 [+0.584, +0.757] \\
+ & > 2 px from LiDAR & Stereo (ZED) & 55.0 [52.4, 57.5] & 9.99 [9.24, 10.81] & 1.212 [1.101, 1.320] & +0.763 [+0.665, +0.862] \\
+ &  & Sparse LiDAR (10 scans) & 0.0 [0.0, 0.0] & --- & --- & --- \\
+ &  & Fused 10 scans (wheel+IMU) & 55.0 [52.4, 57.5] & 9.58 [8.86, 10.39] & 1.162 [1.054, 1.267] & +0.721 [+0.627, +0.815] \\
+ & ORB keypoints & Stereo (ZED) & 5.9 [4.4, 7.4] & 5.38 [4.62, 6.54] & 0.982 [0.865, 1.129] & +0.378 [+0.277, +0.494] \\
+ &  & Sparse LiDAR (10 scans) & 4.7 [4.3, 5.2] & 4.15 [3.88, 4.45] & 0.818 [0.713, 0.936] & +0.149 [+0.055, +0.257] \\
+ &  & Fused 10 scans (wheel+IMU) & 10.4 [9.2, 11.6] & 4.64 [4.38, 5.00] & 0.877 [0.800, 0.958] & +0.256 [+0.181, +0.339] \\
+\midrule
+01_13B & All points & Stereo (ZED) & 65.6 [64.5, 66.7] & 5.04 [4.92, 5.17] & 0.590 [0.538, 0.678] & +0.137 [+0.087, +0.229] \\
+ &  & Sparse LiDAR (10 scans) & 6.0 [5.7, 6.2] & 3.81 [3.69, 3.96] & 0.939 [0.830, 1.052] & +0.237 [+0.172, +0.307] \\
+ &  & Fused 10 scans (wheel+IMU) & 67.6 [66.6, 68.6] & 4.52 [4.42, 4.62] & 0.597 [0.543, 0.683] & +0.140 [+0.094, +0.225] \\
+ & > 2 px from LiDAR & Stereo (ZED) & 65.4 [64.3, 66.5] & 4.97 [4.83, 5.12] & 0.633 [0.562, 0.768] & +0.162 [+0.091, +0.303] \\
+ &  & Sparse LiDAR (10 scans) & 0.0 [0.0, 0.0] & --- & --- & --- \\
+ &  & Fused 10 scans (wheel+IMU) & 65.4 [64.3, 66.5] & 4.77 [4.63, 4.92] & 0.620 [0.549, 0.754] & +0.159 [+0.089, +0.299] \\
+ & ORB keypoints & Stereo (ZED) & 8.8 [8.2, 9.3] & 4.90 [4.66, 5.25] & 0.660 [0.550, 0.858] & +0.142 [+0.028, +0.337] \\
+ &  & Sparse LiDAR (10 scans) & 5.6 [5.3, 5.8] & 4.19 [3.92, 4.49] & 1.631 [1.345, 1.966] & +0.495 [+0.258, +0.783] \\
+ &  & Fused 10 scans (wheel+IMU) & 13.8 [13.3, 14.3] & 4.34 [4.17, 4.54] & 1.041 [0.896, 1.216] & +0.285 [+0.167, +0.434] \\
 \bottomrule
 \end{tabular}
-\\[2pt]\parbox{\linewidth}{\scriptsize Linear interpolation between rings is a reference only (it uses the ring structure of the held-out evaluation).}
+\\[2pt]\parbox{\linewidth}{\scriptsize All methods use the same input: the last 10 scans accumulated with the wheel+IMU EKF poses, deskewed, visibility-checked, with the held-out rings removed. Sparse LiDAR has depth only on its own pixels, so it covers no point more than 2 px from LiDAR. ORB keypoints: held-out points within 2 px of an ORB keypoint of the image (detected without a depth mask). Coverage: share of the held-out points of the set where the method has depth; errors over those points.}
 \end{table}

@@ -17,7 +17,7 @@ import traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import style as S  # noqa: E402
 
-MODULES = ["fig_overview", "port_sunum", "fig_odometry", "fig_tartanground", "fig_kitti", "tables"]
+MODULES = ["fig_overview", "port_sunum", "fig_cf_depth", "fig_odometry", "fig_tartanground", "fig_kitti", "tables"]
 ODOM_PATTERNS = ["ros2 bag play", "rgbd_odometry", "citrusfarm_kos", "ideal_lidar", "sfitc pg"]
 
 

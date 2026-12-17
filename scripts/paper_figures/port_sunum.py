@@ -272,7 +272,8 @@ def make():
     import sekil_c
     import sekil_d
     import sekil_e
-    for mod, fns in ((sekil_a, "a1 a2 a3 a4 a5"), (sekil_b, "b1 b2 b3 b4 b5 b6"), (sekil_c, "c1 c2 c3"),
+    # a1 (cf_depth_panels) and b1 (cf_depth_accuracy_bars) are drawn by fig_cf_depth.py with the final method
+    for mod, fns in ((sekil_a, "a2 a3 a4 a5"), (sekil_b, "b2 b3 b4 b5 b6"), (sekil_c, "c1 c2 c3"),
                      (sekil_d, "d1 d2 d3"), (sekil_e, "e1 e2 e3 e4 e5 e6 e7 e8")):
         for fn in fns.split():
             try:

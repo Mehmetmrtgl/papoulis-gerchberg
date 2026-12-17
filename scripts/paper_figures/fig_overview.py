@@ -61,7 +61,7 @@ def make():
     ax.add_patch(FancyArrowPatch((xb, yr), (xb, Y1 + H), arrowstyle="-|>", mutation_scale=7, lw=0.8, color=S.INK2,
                                  shrinkA=0, shrinkB=1))
     ax.text(0.30, yr - 0.012, "left image", ha="center", va="top", fontsize=8, color=S.INK2)
-    ax.text(0.305, 0.11, "1 s roll / pitch error (RMS):\n0.2-0.6° (wheel only 1.3-3.1°)", fontsize=8, color=S.INK2,
+    ax.text(0.305, 0.11, "1 s roll / pitch error (RMS):\n0.2-0.6°", fontsize=8, color=S.INK2,
             va="center")
     S.save(fig, "method_overview", width="double", section="Method",
            caption=("Pipeline of the final method (Fused 10 scans, wheel+IMU). The last 10 LiDAR scans (1 s) are "

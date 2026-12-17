@@ -40,21 +40,21 @@
   "width_in": 7.16
  },
  "cf_depth_accuracy_bars": {
-  "caption": "Depth error against held-out LiDAR rings on straight segments (development and test halves of 01_13B), 95% CIs from a frame-block bootstrap; linear interpolation is a hatched reference. Held-out LiDAR is not ground truth.",
-  "height_in": 2.6,
+  "caption": "CitrusFarm depth against held-out LiDAR rings for Stereo (ZED), Sparse LiDAR (10 scans) and the final method (Fused 10 scans, wheel+IMU), both sequences: coverage, median relative error, mean absolute error and bias on all held-out points, on points more than 2 px from the input LiDAR and near ORB keypoints. Whiskers: 95% block-bootstrap intervals (10 s blocks). Sparse LiDAR has no depth more than 2 px from LiDAR (n/a). Held-out LiDAR is a reference, not ground truth.",
+  "height_in": 5.2,
   "notes": "",
   "section": "Experiments / CitrusFarm depth (held-out rings)",
-  "source": "scripts/sunum (06_B1_depth_accuracy_bars): results/faz1, faz1_ozet.py",
+  "source": "results/cf_final_derinlik/ozet.json (scripts/pg_harness/final_h8.sh + final_h8_ozet.py; 10 scans, wheel+IMU EKF, deskew, visibility check, masked PG; every 4th ring held out; whole recordings, one frame per second)",
   "status": "final",
   "width": "double",
   "width_in": 7.16
  },
  "cf_depth_panels": {
-  "caption": "Four representative CitrusFarm frames (straight row, U-turn, close range with many depth edges, far range; timestamps in the panel labels): RGB, Stereo (ZED) depth, Sparse LiDAR projection (1 scan, pixels dilated 3x3 for visibility), Baseline PG (leaky) and Fused 1 scan, on one log color scale (1-25 m, white = no depth). No ground truth exists on CitrusFarm.",
+  "caption": "Four CitrusFarm frames of 01_13B (straight row, U-turn, close range with many depth edges, far range; time from the start of the recording in the row label): RGB, Stereo (ZED), Sparse LiDAR with 1 and with 10 scans (wheel+IMU EKF poses, deskew, visibility check; pixels dilated 3x3 for visibility) and the final method's fused depth from the 10-scan input, on one log color scale (1-25 m, white = no depth). No ground truth exists on CitrusFarm.",
   "height_in": 3.55,
   "notes": "",
   "section": "Experiments / qualitative depth (CitrusFarm)",
-  "source": "scripts/sunum (01_A1_depth_panels)",
+  "source": "results/cf_final_derinlik/kareler/01_<t>.npz (scripts/pg_harness/final_kareler.py)",
   "status": "final",
   "width": "double",
   "width_in": 7.16
@@ -400,7 +400,7 @@
   "width_in": 7.16
  },
  "tg_depth_panels": {
-  "caption": "TartanGround frames (trajectory and frame in the row label): RGB, ground-truth depth, Stereo (SGBM), Sparse LiDAR (r16, 1 scan, pixels dilated 3x3 for visibility), Fused 1 scan and Fused 10 scans (GT poses, visibility check); second row of each frame: relative error against ground truth (GT <= 40 m; median over the pixels with depth in the corner). White: no depth or GT > 40 m.",
+  "caption": "TartanGround frames (trajectory and frame in the row label): RGB, ground-truth depth, Stereo (SGBM), Sparse LiDAR (r16, 10 scans accumulated with GT poses and the visibility check, pixels dilated 3x3 for visibility) and Fused 10 scans from that input; second row of each frame: relative error against ground truth (GT <= 40 m; median over the pixels with depth in the corner). White: no depth or GT > 40 m.",
   "height_in": 7.05,
   "notes": "",
   "section": "Experiments / qualitative depth (TartanGround)",
@@ -410,7 +410,7 @@
   "width_in": 7.16
  },
  "tg_reach": {
-  "caption": "TartanGround: error by distance to the nearest LiDAR pixel on pixels where GT and SGBM are both valid (r16). (a, b) 1 scan; (c) 10 scans accumulated with GT poses and the visibility check (distance to the accumulated LiDAR pixels). Nearest-LiDAR fill has the lower median error only within 2 px. Within 5 px the fused depth has a higher median relative error than SGBM (a, c) but a lower mean absolute error within 3 px (b); beyond 10 px it converges to SGBM.",
+  "caption": "TartanGround: error by distance to the nearest accumulated LiDAR pixel (r16, 10 scans accumulated with GT poses and the visibility check) on pixels where GT and SGBM are both valid. Sparse LiDAR has depth only on its own pixels; its marker gives its error over all of its pixels with GT.",
   "height_in": 2.6,
   "notes": "",
   "section": "Experiments / LiDAR reach",
