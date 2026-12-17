@@ -1,0 +1,67 @@
+diff --git a/src/visual_odometry/visual_estimator/initial/initial_alignment.h b/src/visual_odometry/visual_estimator/initial/initial_alignment.h
+index 8e57aa7..68f9669 100644
+--- a/src/visual_odometry/visual_estimator/initial/initial_alignment.h
++++ b/src/visual_odometry/visual_estimator/initial/initial_alignment.h
+@@ -82,7 +82,7 @@ public:
+     odometryRegister(ros::NodeHandle n_in):
+     n(n_in)
+     {
+-        q_lidar_to_cam = tf::Quaternion(0, 1, 0, 0); // rotate orientation // mark: camera - lidar
++        q_lidar_to_cam = tf::Quaternion(Q_LIDAR_BODY.x(), Q_LIDAR_BODY.y(), Q_LIDAR_BODY.z(), Q_LIDAR_BODY.w()); // lvio: parametre (orijinal (0, 1, 0, 0)) // mark: camera - lidar
+         q_lidar_to_cam_eigen = Eigen::Quaterniond(0, 0, 0, 1); // rotate position by pi, (w, x, y, z) // mark: camera - lidar
+         // pub_latest_odometry = n.advertise<nav_msgs::Odometry>("odometry/test", 1000);
+     }
+diff --git a/src/visual_odometry/visual_estimator/parameters.cpp b/src/visual_odometry/visual_estimator/parameters.cpp
+index c5c7144..85eeb1d 100644
+--- a/src/visual_odometry/visual_estimator/parameters.cpp
++++ b/src/visual_odometry/visual_estimator/parameters.cpp
+@@ -8,6 +8,7 @@ double ACC_N, ACC_W;
+ double GYR_N, GYR_W;
+ 
+ std::vector<Eigen::Matrix3d> RIC;
++Eigen::Quaterniond Q_LIDAR_BODY(0.0, 0.0, 1.0, 0.0);  // (w, x, y, z): orijinal tf::Quaternion(0, 1, 0, 0)
+ std::vector<Eigen::Vector3d> TIC;
+ 
+ Eigen::Vector3d G{0.0, 0.0, 9.8};
+@@ -117,6 +118,15 @@ void readParameters(ros::NodeHandle &n)
+         TR = 0;
+     }
+     
++    // lvio: LiDAR -> VINS gövdesi dönüşü (orijinal kodda sabit kuaterniyon)
++    {
++        cv::FileNode qn = fsSettings["lidar_to_imu_q"];
++        if (!qn.empty() && qn.size() == 4)
++        {
++            Q_LIDAR_BODY = Eigen::Quaterniond((double)qn[3], (double)qn[0], (double)qn[1], (double)qn[2]).normalized();
++            ROS_INFO_STREAM("lidar_to_imu_q (x y z w): " << Q_LIDAR_BODY.coeffs().transpose());
++        }
++    }
+     fsSettings.release();
+     usleep(100);
+ }
+diff --git a/src/visual_odometry/visual_estimator/parameters.h b/src/visual_odometry/visual_estimator/parameters.h
+index d922ebb..40ad854 100644
+--- a/src/visual_odometry/visual_estimator/parameters.h
++++ b/src/visual_odometry/visual_estimator/parameters.h
+@@ -69,6 +69,8 @@ extern double ACC_N, ACC_W;
+ extern double GYR_N, GYR_W;
+ 
+ extern std::vector<Eigen::Matrix3d> RIC;
++// lvio: LiDAR -> VINS gövdesi (IMU) dönüşü; params_camera.yaml lidar_to_imu_q [x, y, z, w]. Yoksa orijinal (0, 1, 0, 0).
++extern Eigen::Quaterniond Q_LIDAR_BODY;
+ extern std::vector<Eigen::Vector3d> TIC;
+ extern Eigen::Vector3d G;
+ 
+diff --git a/src/visual_odometry/visual_estimator/utility/visualization.cpp b/src/visual_odometry/visual_estimator/utility/visualization.cpp
+index f6c31cd..e8f3c41 100644
+--- a/src/visual_odometry/visual_estimator/utility/visualization.cpp
++++ b/src/visual_odometry/visual_estimator/utility/visualization.cpp
+@@ -82,7 +82,7 @@ void pubLatestOdometry(const Eigen::Vector3d &P, const Eigen::Quaterniond &Q, co
+     odometry.pose.covariance[0] = double(failureId); // notify lidar odometry failure
+ 
+     tf::Quaternion q_odom_cam(Q.x(), Q.y(), Q.z(), Q.w());
+-    tf::Quaternion q_cam_to_lidar(0, 1, 0, 0); // mark: camera - lidar
++    tf::Quaternion q_cam_to_lidar = tf::Quaternion(Q_LIDAR_BODY.x(), Q_LIDAR_BODY.y(), Q_LIDAR_BODY.z(), Q_LIDAR_BODY.w()).inverse(); // lvio: parametre (orijinal (0, 1, 0, 0), kendi tersi) // mark: camera - lidar
+     tf::Quaternion q_odom_ros = q_odom_cam * q_cam_to_lidar;
+     tf::quaternionTFToMsg(q_odom_ros, odometry.pose.pose.orientation);
+     pub_latest_odometry_ros.publish(odometry);

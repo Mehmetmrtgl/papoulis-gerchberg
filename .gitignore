@@ -12,3 +12,4 @@ __pycache__/
 # makale şekilleri: görüntüler make_all.py ile yeniden üretilir, depoya girmez
 paper/figures/*.pdf
 paper/figures/*.png
+/lvio_ws/

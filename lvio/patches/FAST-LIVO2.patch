@@ -1,0 +1,37 @@
+diff --git a/include/preprocess.h b/include/preprocess.h
+index bf74f60..b320e4a 100755
+--- a/include/preprocess.h
++++ b/include/preprocess.h
+@@ -167,6 +167,7 @@ public:
+   
+   double blind, blind_sqr;
+   bool feature_enabled, given_offset_time;
++  bool zero_time_given = false;  // lvio: zamanı 0 olan bulutu (deskew edilmiş) olduğu gibi al, azimuttan zaman uydurma
+   ros::Publisher pub_full, pub_surf, pub_corn;
+ 
+ private:
+diff --git a/src/LIVMapper.cpp b/src/LIVMapper.cpp
+index 15af354..e6fa291 100755
+--- a/src/LIVMapper.cpp
++++ b/src/LIVMapper.cpp
+@@ -92,6 +92,7 @@ void LIVMapper::readParameters(ros::NodeHandle &nh)
+   nh.param<int>("preprocess/scan_line", p_pre->N_SCANS, 6);
+   nh.param<int>("preprocess/point_filter_num", p_pre->point_filter_num, 3);
+   nh.param<bool>("preprocess/feature_extract_enabled", p_pre->feature_enabled, false);
++  nh.param<bool>("preprocess/zero_time_given", p_pre->zero_time_given, false);  // lvio
+ 
+   nh.param<int>("pcd_save/interval", pcd_save_interval, -1);
+   nh.param<bool>("pcd_save/pcd_save_en", pcd_save_en, false);
+diff --git a/src/preprocess.cpp b/src/preprocess.cpp
+index afe3414..d625169 100755
+--- a/src/preprocess.cpp
++++ b/src/preprocess.cpp
+@@ -361,7 +361,7 @@ void Preprocess::velodyne_handler(const sensor_msgs::PointCloud2::ConstPtr &msg)
+   float yaw_last[MAX_LINE_NUM] = {0.0};  // yaw of last scan point
+   float time_last[MAX_LINE_NUM] = {0.0}; // last offset time
+ 
+-  if (pl_orig.points[plsize - 1].time > 0) { given_offset_time = true; }
++  if (pl_orig.points[plsize - 1].time > 0 || zero_time_given) { given_offset_time = true; }  // lvio: zero_time_given
+   else
+   {
+     given_offset_time = false;
