@@ -86,19 +86,36 @@ def accuracy_bars():
                     "over trajectories; whiskers: range of the per-trajectory values. Sparse LiDAR is exact where it "
                     "exists (noise-free simulation) but covers 2.8% of the pixels."),
            source=TG_SRC, status="final")
-    rows_tex = []
-    last = None
-    for name, m, cov, med, mae, bias in table:
-        if last is not None and name != last:
-            rows_tex.append("---")
-        rows_tex.append([name if name != last else "", m, f"{cov:.1f}", f"{med:.2f}", f"{mae:.3f}", f"{bias:+.3f}"])
-        last = name
+    # tg_depth_accuracy.tex is written by accuracy_table() (Stereo, Sparse LiDAR 10 scans, Fused reference poses)
+
+
+def accuracy_table():
+    """Table: Stereo (SGBM), Sparse LiDAR (10 scans) and Fused (reference poses, 10 scans), same 10-scan input
+    (GT poses + visibility check), against GT depth."""
+    T, kenar = data.tg_sums()
+    orb_den = T["orb_ref|-|-|-|-"][1]
+    arms = {"tum": [("Stereo (SGBM)", "sgbm|-|-|tum|0-40"), ("Sparse LiDAR (10 scans)", _key("lidar", "r16", "birikim_gor", "tum")),
+                    ("Fused (reference poses, 10 scans)", _key("pg", "r16", "birikim_gor", "tum"))],
+            "lidarsiz": [("Stereo (SGBM)", _key("sgbm", "r16", "birikim_gor", "lidarsiz")),
+                         ("Fused (reference poses, 10 scans)", _key("pg", "r16", "birikim_gor", "lidarsiz"))],
+            "orb": [("Stereo (SGBM)", "sgbm|-|-|orb|0-40"), ("Sparse LiDAR (10 scans)", _key("lidar", "r16", "birikim_gor", "orb")),
+                    ("Fused (reference poses, 10 scans)", _key("pg", "r16", "birikim_gor", "orb"))]}
+    rows = []
+    for kume, name in SETS:
+        if rows:
+            rows.append("---")
+        for j, (lab, k) in enumerate(arms[kume]):
+            st = _stat(T, k, kenar, orb_den)
+            rows.append([name if j == 0 else "", lab, f"{st['cov']:.1f}", f"{st['med']:.2f}", f"{st['mae']:.3f}",
+                         f"{st['bias']:+.3f}".replace("-", "$-$")])
     S.latex_table("tg_depth_accuracy", ["Pixel set", "Method", "Cov. (\\%)", "Med. rel. (\\%)", "Mean $|e|$ (m)",
-                                        "Bias (m)"], rows_tex,
+                                        "Bias (m)"], rows,
                   "TartanGround depth accuracy against ground truth (r16, GT $\\le$ 40 m, 6 trajectories).",
                   "tab:tg_depth", colspec="llrrrr",
-                  notes="Fused (reference poses) = 10 scans accumulated with ground-truth poses and the visibility "
-                        "check. Noise-free simulated LiDAR.")
+                  notes="Sparse LiDAR and Fused use the same input: the last 10 scans accumulated with ground-truth poses "
+                        "and the visibility check (noise-free simulated LiDAR). Pixels without LiDAR: pixels without an "
+                        "accumulated LiDAR return; Sparse LiDAR has no depth there. ORB keypoints: coverage relative to "
+                        "keypoints selected on GT depth.")
 
 
 def reach():
@@ -380,6 +397,7 @@ def qualitative():
 
 def make():
     accuracy_bars()
+    accuracy_table()
     reach()
     resolution()
     bias_decomposition()
