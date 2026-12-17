@@ -17,7 +17,7 @@ for i in $(seq 1 50); do rosparam list > /dev/null 2>&1 && break; sleep 0.2; don
 if [ "$ALG" = lvisam ]; then
   roslaunch /lvio/lvio/config/lvi_sam.launch lidar_yaml:=$RD/cfg/params_lidar.yaml camera_yaml:=$RD/cfg/params_camera.yaml \
     > "$RD/launch.log" 2>&1 &
-  CIKTI="/lvi_sam/lidar/mapping/odometry /lvi_sam/vins/odometry/odometry"
+  CIKTI="/lvi_sam/lidar/mapping/odometry /lvi_sam/vins/odometry/odometry ${EK_KAYIT:-}"
   ADLAR="lvi_sam_"
 else
   rm -f /lvio/lvio_ws/src/FAST-LIVO2/Log/result/$AD.txt

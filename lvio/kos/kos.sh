@@ -15,7 +15,7 @@ rm -rf "$RD"; mkdir -p "$RD/cfg"
 python3 "$KOK/lvio/kos/yapilandir.py" "$ALG" "$KOL" "$RD/cfg" --ad "$AD" || exit 1
 echo "$ALG $KOL $D $BD" > "$RD/kol.txt"
 echo "$(date '+%F %T') başladı: $AD ($ALG $KOL $D)"
-docker exec lvio_noetic bash /lvio/lvio/kos/ic_kos.sh "$ALG" "$AD" "/lvio/results/lvio/runs/$AD" "$BD"
+docker exec -e EK_KAYIT="${EK_KAYIT:-}" lvio_noetic bash /lvio/lvio/kos/ic_kos.sh "$ALG" "$AD" "/lvio/results/lvio/runs/$AD" "$BD"
 docker exec lvio_noetic bash -lc "source /opt/ros/noetic/setup.bash; python3 /lvio/lvio/kos/tum_yaz.py /lvio/results/lvio/runs/$AD" \
   || echo "  $AD: yörünge yazılamadı"
 docker exec lvio_noetic chown -R 1002:1002 "/lvio/results/lvio/runs/$AD"

@@ -66,10 +66,17 @@ index f6c31cd..e8f3c41 100644
      tf::quaternionTFToMsg(q_odom_ros, odometry.pose.pose.orientation);
      pub_latest_odometry_ros.publish(odometry);
 diff --git a/src/visual_odometry/visual_feature/feature_tracker_node.cpp b/src/visual_odometry/visual_feature/feature_tracker_node.cpp
-index 0ecd61c..18689eb 100644
+index 0ecd61c..ecc93db 100644
 --- a/src/visual_odometry/visual_feature/feature_tracker_node.cpp
 +++ b/src/visual_odometry/visual_feature/feature_tracker_node.cpp
-@@ -16,6 +16,55 @@ deque<double> timeQueue;
+@@ -1,4 +1,6 @@
+ #include "feature_tracker.h"
++#include <thread>
++#include <chrono>
+ 
+ #define SHOW_UNDISTORTION 0
+ 
+@@ -16,6 +18,64 @@ deque<double> timeQueue;
  // global depth register for obtaining depth of a feature
  DepthRegister *depthRegister;
  
@@ -85,7 +92,7 @@ index 0ecd61c..18689eb 100644
 +        depthQueue.pop_front();
 +}
 +
-+// lvio: özniteliğin derinliği, görüntü damgasıyla eşleşen (<= 5 ms; yoksa en yakın <= 50 ms) derinlik görüntüsünde
++// lvio: özniteliğin derinliği, görüntü damgasıyla eşleşen (<= 5 ms, en çok 100 ms beklenir; yoksa en yakın <= 50 ms) derinlik görüntüsünde
 +// özniteliğin pikselinden (en yakın piksel). Dönen değer optik eksen boyunca derinlik (VINS'in beklediği; orijinal
 +// get_depth'in döndürdüğüyle aynı nicelik). Orijinaldeki kabul kuralı korunur: yalnız 3 m'den uzak derinlikler; yoksa -1.
 +sensor_msgs::ChannelFloat32 depth_from_image(const ros::Time &stamp, const vector<float> &us, const vector<float> &vs)
@@ -93,15 +100,24 @@ index 0ecd61c..18689eb 100644
 +    sensor_msgs::ChannelFloat32 out;
 +    out.name = "depth";
 +    out.values.resize(us.size(), -1);
++    // Derinlik görüntüsü aynı damgalı kameradan birkaç ms sonra gelir: aynı damgalıyı (<= 5 ms) en çok 100 ms bekle
++    // (derinlik geri çağrısı MultiThreadedSpinner'ın öteki iş parçacığında); gelmezse en yakın (<= 50 ms).
 +    sensor_msgs::ImageConstPtr d;
++    for (int bekle = 0; bekle <= 50; ++bekle)
 +    {
-+        std::lock_guard<std::mutex> lock(mtx_depth);
-+        double best = 0.05;
-+        for (auto &m : depthQueue)
 +        {
-+            double dt = fabs(m->header.stamp.toSec() - stamp.toSec());
-+            if (dt <= best) { best = dt; d = m; }
++            std::lock_guard<std::mutex> lock(mtx_depth);
++            double best = 0.05;
++            for (auto &m : depthQueue)
++            {
++                double dt = fabs(m->header.stamp.toSec() - stamp.toSec());
++                if (dt <= best) { best = dt; d = m; }
++            }
++            if (d && best <= 0.005)
++                break;
 +        }
++        if (bekle < 50)
++            std::this_thread::sleep_for(std::chrono::milliseconds(2));
 +    }
 +    if (!d)
 +        return out;
@@ -125,7 +141,7 @@ index 0ecd61c..18689eb 100644
  // feature publisher for VINS estimator
  ros::Publisher pub_feature;
  ros::Publisher pub_match;
-@@ -173,7 +222,9 @@ void img_callback(const sensor_msgs::ImageConstPtr &img_msg)
+@@ -173,7 +233,9 @@ void img_callback(const sensor_msgs::ImageConstPtr &img_msg)
          *depth_cloud_temp = *depthCloud;
          mtx_lidar.unlock();
  
@@ -136,7 +152,7 @@ index 0ecd61c..18689eb 100644
          feature_points->channels.push_back(depth_of_points);
          
          // skip the first image; since no optical speed on frist image
-@@ -349,6 +400,12 @@ int main(int argc, char **argv)
+@@ -349,6 +411,12 @@ int main(int argc, char **argv)
      ros::Subscriber sub_lidar = n.subscribe(POINT_CLOUD_TOPIC, 5,    lidar_callback);
      if (!USE_LIDAR)
          sub_lidar.shutdown();
