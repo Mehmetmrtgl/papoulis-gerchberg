@@ -190,7 +190,7 @@
   "width_in": 7.16
  },
  "leak_bias_vs_path_ratio": {
-  "caption": "Signed depth bias at ORB keypoints for each hole-initialization setting (thesis initialization, LiDAR initialization, masked filter) next to the path-length ratio of the matching odometry runs: a positive keypoint bias lengthens the path.",
+  "caption": "Signed depth bias at ORB keypoints for each hole-initialization setting (inpainting initialization, LiDAR initialization, masked filter) next to the path-length ratio of the matching odometry runs: a positive keypoint bias lengthens the path.",
   "height_in": 2.5,
   "notes": "",
   "section": "Leakage mechanism",
@@ -240,7 +240,7 @@
   "width_in": 7.16
  },
  "leak_vs_hole_distance": {
-  "caption": "|PG - ZED|/ZED on ZED-valid published pixels by distance to the nearest hole (a) and to the nearest LiDAR pixel (b), for the thesis initialization, the masked filter and ZED initialization.",
+  "caption": "|PG - ZED|/ZED on ZED-valid published pixels by distance to the nearest hole (a) and to the nearest LiDAR pixel (b), for the baseline (LiDAR initialization), the masked filter and ZED initialization.",
   "height_in": 2.7,
   "notes": "",
   "section": "Leakage mechanism",

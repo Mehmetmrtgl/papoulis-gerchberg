@@ -41,6 +41,8 @@ RENAME = [
     ("PG default", "Baseline PG (leaky)"), ("PG final", "Fused 1 scan"),
     ("LU = 10", "10 scans"), ("LU=10", "10 scans"), ("LU = 1", "1 scan"), ("LU=1", "1 scan"),
     ("PG arm", "Baseline PG (leaky)"), ("ZED arm", "Stereo (ZED)"),
+    ("Thesis init\n(inpaint)", "Inpaint init"), ("Thesis init", "Inpaint init"),
+    ("none\n(thesis)", "none"), ("none (thesis)", "none"),
 ]
 EXACT = {"ZED": "Stereo (ZED)", "ZED depth": "Stereo (ZED)", "pg": "Baseline PG (leaky)", "ZED = 0": "Stereo (ZED) = 0"}
 
@@ -216,7 +218,7 @@ PORT = {
                  "cap. All methods use the same input and points per panel; the share of points per bin is under each "
                  "label.")),
     "09_B4_keypoint_bias_path_ratio": dict(name="leak_bias_vs_path_ratio", section=LEAK,
-        caption=("Signed depth bias at ORB keypoints for each hole-initialization setting (thesis initialization, LiDAR "
+        caption=("Signed depth bias at ORB keypoints for each hole-initialization setting (inpainting initialization, LiDAR "
                  "initialization, masked filter) next to the path-length ratio of the matching odometry runs: a "
                  "positive keypoint bias lengthens the path.")),
     "10_B5_error_maps": dict(name="cf_error_maps", section=DEP,
@@ -227,7 +229,7 @@ PORT = {
                  "re-imposition of ZED, rejected guided filter, iteration count), 95% CIs.")),
     "12_C1_leakage_vs_distance": dict(name="leak_vs_hole_distance", section=LEAK,
         caption=("|PG - ZED|/ZED on ZED-valid published pixels by distance to the nearest hole (a) and to the nearest "
-                 "LiDAR pixel (b), for the thesis initialization, the masked filter and ZED initialization.")),
+                 "LiDAR pixel (b), for the baseline (LiDAR initialization), the masked filter and ZED initialization.")),
     "13_C2_keypoint_hole_distance": dict(name="leak_keypoint_hole_histogram", section=LEAK,
         caption=("Distance of ORB keypoints of the Baseline PG (leaky) arm to the nearest ZED-invalid pixel, against "
                  "all published ZED-valid pixels.")),
