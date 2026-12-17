@@ -179,16 +179,6 @@
   "width": "double",
   "width_in": 7.16
  },
- "kitti_resolution": {
-  "caption": "KITTI resolution study: depth error with the 64-ring LiDAR subsampled to 32, 16, 8 and 4 rings (every k-th ring).",
-  "height_in": null,
-  "notes": "KITTI still downloading; skeleton only (scripts/paper_figures/fig_kitti.py)",
-  "section": "Experiments / resolution study",
-  "source": "results/kitti/depth/*_r{64,32,16,8,4}.npz",
-  "status": "waiting for data",
-  "width": "single",
-  "width_in": 3.5
- },
  "kitti_trajectories": {
   "caption": "KITTI trajectories (top view) of one representative run per sequence (horizontal APE of the final arm closest to its mean over 10 runs), each aligned to the GT poses with an SE(3) fit on its valid poses.",
   "height_in": 3.2,
