@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""KITTI zenginleştirilmiş 16 kanal deneyi: LiDAR bag'leri, derinlik doğrulaması ve örnek kareler.
+Tek seferlik container'da (pg_ros2 imajı, GPU; ROS 2 humble kaynaklı; bkz. zbag_hepsi.sh):
+  zbag.py <05|07|09> [--kare_sayisi N] [--ornek <kare>]
+  -> results/lvio/kitti_zengin/bag/<D>/{pg64.bag, z16x10.bag, kayit.json, dogrulama.npz, ornek_<kare>.npz}
+     ve kpg64/, kz16x10/ klasörleri (imu.bag, kamera.bag: K3'ün bag'lerine bağ; temel.bag: kolun LiDAR bag'i).
+Ortak (K3 ile aynı): ham, hareket düzeltmesiz taramalar; halka k_ortak.halkalar (0 = en üst); nokta zamanı
+k_ortak.nokta_zamani; 16 kanal = r % 4 == 0. Deskew: her nokta kendi zamanındaki EKF pozuyla dünyaya (1 ms kutular), sonra
+kamera tetik zamanındaki (velodyne timestamps.txt) velo çerçevesine (k_derinlik.py'deki yerel_al ile aynı; EKF
+{CIKTI}/ekf/<D>.tum, T_ek = T_imu_velo). GT poz kullanılmıyor.
+pg64: bulut = gerçek 16 kanal noktaları (ham konum, ham zaman, intensity korunur) + sanal noktalar. Sanal nokta: gerçek
+  64 kanal taramasının r % 4 != 0 halkalarındaki her nokta deskew'le tetik zamanına, cam2'ye düşürülür (pg.py'deki gibi
+  yuvarlama); görüntü dışı atılır. Pikselde mevcut pg_16_1 derinliği (k_derinlik.py --bag, /kitti/bag/<D>, damga = tetik)
+  varsa: yön = deskew'li noktanın yönü d, uzaklık s = (Z − t_z) / (R d)_z (kamera z'si Z olan ışın noktası; R, t =
+  T_cam2_velo); yoksa atılır. Gerçek uzaklık yalnız doğrulamada kullanılır. Sanal noktanın konumu tetik zamanındaki
+  çerçevede, time = tetik − başlık, intensity 0. Halka: gerçek halka (Velodyne kuralı 63 − r, 0 = en alt; K3 64 bag'iyle
+  aynı). Başlık = tarama başı, noktalar zamana göre sıralı, bag zamanı = tarama sonu (K3 ile aynı).
+z16x10: son 10 taramanın (baştaki karelerde eldekiler) 16 kanal noktaları, deskew'le en yeni taramanın tetik zamanındaki
+  çerçevesine; görünürlük denetimi pg.visible_mask (tau 0.2, başvuru en yeni taramanın 16 halkası, 2008 açı bölmesi;
+  k_derinlik.py ile aynı) 360° bulutun bütününe (k_derinlik.py'de yalnız kamera kapısındaki noktalara). En yeni tarama önde (LVI-SAM menzil görüntüsünde hücre başına ilk nokta
+  kalıyor; CitrusFarm A1 ile aynı). Halka: K3 16 bag'indeki gibi alttan 0..15. Başlık = tetik zamanı, time = 0 (CitrusFarm
+  A1 kuralı; FAST-LIVO2'de zero_time_given), intensity korunur, bag zamanı = tarama sonu.
+Doğrulama (pg64): sanal noktanın uzaklığı s ile aynı ışındaki gerçek (deskew'li) uzaklık g; e = s − g. Kutular g'ye göre.
+  Doldurma oranı: gizlenen halkaların kamera görüntüsüne düşen noktalarından sanal nokta olanların payı."""
+import argparse
+import json
+import os
+import sys
+import time
+
+sys.path.insert(0, "/home/mehmet/papoulis-gerchberg/scripts/pg_harness")
+sys.path.insert(0, "/home/mehmet/papoulis-gerchberg/scripts/kitti")
+import pg_harness as h  # noqa: E402  (HARNESS_GPU=1: cupy)
+import k_ortak as ko  # noqa: E402
+import numpy as np  # noqa: E402
+import rosbag2_py  # noqa: E402
+from rclpy.serialization import deserialize_message  # noqa: E402
+from sensor_msgs.msg import Image  # noqa: E402
+
+KOK = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(KOK, "lvio", "onhesap"))
+import ortak as o  # noqa: E402  (rosbags, ROS1 bag yazımı)
+
+BAZ = 1317340800.0                         # kbag.py ile aynı (2011-09-30 00:00:00 UTC)
+VIS_TAU, AZ_BINS, N_BIRIKIM = 0.2, 2008, 10
+KUTU = [("0-10", 0, 10), ("10-20", 10, 20), ("20-40", 20, 40), ("40+", 40, 1e9), ("tum", 0, 1e9)]
+KENAR = np.logspace(-5, 1, 601)            # |e|/g histogramı (ortanca için)
+xp = h.xp
+
+
+class Dogrulama:
+    def __init__(self):
+        self.v = {k[0]: np.zeros(5 + len(KENAR) + 1) for k in KUTU}   # n, Σ|e|, Σe, n(|e|>1), Σ|e|/g, hist
+
+    def ekle(self, s, g):
+        e = s - g
+        for ad, lo, hi in KUTU:
+            m = (g >= lo) & (g < hi)
+            if not m.any():
+                continue
+            v = self.v[ad]
+            em, gm = e[m], g[m]
+            v[0] += m.sum()
+            v[1] += np.abs(em).sum()
+            v[2] += em.sum()
+            v[3] += (np.abs(em) > 1.0).sum()
+            v[4] += (np.abs(em) / gm).sum()
+            v[5:] += np.bincount(np.searchsorted(KENAR, np.abs(em) / gm), minlength=len(KENAR) + 1)
+
+    def ozet(self):
+        out = {}
+        for ad, v in self.v.items():
+            n = v[0]
+            if n == 0:
+                out[ad] = dict(n=0)
+                continue
+            c = np.cumsum(v[5:])
+            k = int(np.searchsorted(c, n / 2))
+            med = float(KENAR[min(k, len(KENAR) - 1)])
+            out[ad] = dict(n=int(n), ortanca_bagil=med, ortalama_abs_m=float(v[1] / n), isaretli_m=float(v[2] / n),
+                           pay_abs_gt_1m=float(v[3] / n), ortalama_bagil=float(v[4] / n))
+        return out
+
+
+def pg_okuyucu(dz):
+    r = rosbag2_py.SequentialReader()
+    r.open(rosbag2_py.StorageOptions(uri=f"{ko.CIKTI}/bag/{dz}", storage_id="mcap"), rosbag2_py.ConverterOptions("cdr", "cdr"))
+    r.set_filter(rosbag2_py.StorageFilter(topics=["/kitti/derinlik/pg_16_1"]))
+    while r.has_next():
+        _, veri, _ = r.read_next()
+        m = deserialize_message(veri, Image)
+        assert m.encoding == "32FC1"
+        yield m.header.stamp.sec + 1e-9 * m.header.stamp.nanosec, np.asarray(m.data, np.uint8).view(np.float32).reshape(m.height, m.width)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("dizi")
+    ap.add_argument("--kare_sayisi", type=int, default=0)
+    ap.add_argument("--ornek", default="")
+    a = ap.parse_args()
+    assert h.GPU, "HARNESS_GPU=1 gerekli"
+    dz = a.dizi
+    D = ko.Dizi(dz)
+    kal = D.kal
+    H, W, K = kal["H"], kal["W"], kal["K"]
+    Tc = kal["T_cam2_velo"]
+    Rc, tc = Tc[:3, :3], Tc[:3, 3]
+    ekf = ko.PozTablosu.tum(f"{ko.CIKTI}/ekf/{dz}.tum", T_ek=np.linalg.inv(kal["T_velo_imu"]))
+    cik = f"{KOK}/results/lvio/kitti_zengin/bag/{dz}"
+    os.makedirs(cik, exist_ok=True)
+    k3 = f"../../../../kitti_kanal/bag/{dz}"
+    for kol in ("pg64", "z16x10"):
+        os.makedirs(f"{cik}/k{kol}", exist_ok=True)
+        for ad, hedef in (("imu.bag", f"{k3}/imu.bag"), ("kamera.bag", f"{k3}/kamera.bag"), ("temel.bag", f"../{kol}.bag")):
+            if not os.path.lexists(f"{cik}/k{kol}/{ad}"):
+                os.symlink(hedef, f"{cik}/k{kol}/{ad}")
+    ornek = {int(x) for x in a.ornek.split(",") if x}
+    n = D.n if not a.kare_sayisi else min(D.n, a.kare_sayisi)
+    for ad in ("pg64", "z16x10"):
+        if os.path.exists(f"{cik}/{ad}.bag"):
+            os.remove(f"{cik}/{ad}.bag")
+    bag_pg, bag_ac = o.Bag1(f"{cik}/pg64.bag"), o.Bag1(f"{cik}/z16x10.bag")
+    sec16 = np.flatnonzero(np.arange(64) % 4 == 0)                 # 0 = en üst
+    yeni16 = np.zeros(64, np.uint16)
+    yeni16[sec16] = 15 - np.arange(16)                             # alttan 0..15 (kbag.lidar_yaz ile aynı)
+    dog = Dogrulama()
+    say = dict(pg_nokta=[], pg_sanal=[], gizli_kamera=[], gizli_dolu=[], gizli_pg_yok=[], gizli_s_negatif=[],
+               ac_nokta=[], ac_gor_atilan=[], ac_yeni_atilan=[], ac_tarama=[], pg_damga_fark_ms=[])
+    gecmis = []                                                    # (kare, dünya noktaları, yeni halka, intensity)
+    pg_it = pg_okuyucu(dz)
+    t0 = time.time()
+    for i in range(n):
+        p4 = np.fromfile(f"{D.kok}/velodyne_points/data/{D.bas + i:010d}.bin", np.float32).reshape(-1, 4)
+        p = p4[:, :3].astype(np.float64)
+        r = ko.halkalar(p)
+        assert r is not None, f"halka denetimi: kare {i}"
+        tn = ko.nokta_zamani(p, D.t_bas[i], D.t_son[i])
+        tk = D.t_tetik[i]
+        dw = ko.dunyaya(p, tn, ekf)
+        L = ko.sensore(dw, ekf, tk)                                # tetik zamanındaki velo çerçevesi
+        m16 = r % 4 == 0
+        # --- PG görüntüsü (damga = tetik)
+        ts, PG = next(pg_it)
+        while ts < tk - 1e-4:
+            ts, PG = next(pg_it)
+        assert abs(ts - tk) < 1e-4, f"kare {i}: pg damgası {ts} ≠ tetik {tk}"
+        say["pg_damga_fark_ms"].append(1e3 * (ts - tk))
+        # --- pg64: gizlenen halkalar
+        gi = np.flatnonzero(~m16)
+        Lg = L[gi]
+        Pc = Lg @ Rc.T + tc
+        with np.errstate(divide="ignore", invalid="ignore"):
+            u = np.round(Pc[:, 0] * K[0, 0] / Pc[:, 2] + K[0, 2])
+            v = np.round(Pc[:, 1] * K[1, 1] / Pc[:, 2] + K[1, 2])
+        ic = (Pc[:, 2] > 0) & (u >= 0) & (u < W) & (v >= 0) & (v < H)
+        gi, Lg, u, v = gi[ic], Lg[ic], u[ic].astype(int), v[ic].astype(int)
+        Z = PG[v, u].astype(np.float64)
+        var = np.isfinite(Z) & (Z > 0)
+        g = np.linalg.norm(Lg, axis=1)
+        d = Lg / g[:, None]
+        dz_ = d @ Rc[2]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            s = (Z - tc[2]) / dz_
+        iyi = var & np.isfinite(s) & (s > 0)
+        say["gizli_kamera"].append(int(len(gi)))
+        say["gizli_pg_yok"].append(int((~var).sum()))
+        say["gizli_s_negatif"].append(int((var & ~iyi).sum()))
+        say["gizli_dolu"].append(int(iyi.sum()))
+        dog.ekle(s[iyi], g[iyi])
+        Xs = d[iyi] * s[iyi][:, None]
+        hs = (63 - r[gi[iyi]]).astype(np.uint16)
+        # gerçek 16 kanal: ham konum, ham zaman
+        i16 = np.flatnonzero(m16)
+        xyz = np.concatenate([p[i16], Xs]).astype(np.float32)
+        inten = np.concatenate([p4[i16, 3], np.zeros(len(Xs), np.float32)])
+        ring = np.concatenate([(63 - r[i16]).astype(np.uint16), hs])
+        tt = np.concatenate([tn[i16] - D.t_bas[i], np.full(len(Xs), tk - D.t_bas[i])])
+        so = np.argsort(tt, kind="stable")
+        bag_pg.yaz("/points_raw", o.bulut_msg(D.t_bas[i] + BAZ, "velodyne", xyz[so], inten[so], ring[so], tt[so], i),
+                   int(round((D.t_son[i] + BAZ) * 1e9)))
+        say["pg_nokta"].append(int(len(xyz)))
+        say["pg_sanal"].append(int(len(Xs)))
+        # --- z16x10
+        gecmis.append((i, dw[i16], yeni16[r[i16]], p4[i16, 3]))
+        gecmis = [x for x in gecmis if x[0] > i - N_BIRIKIM]
+        parca = [ko.sensore(x[1], ekf, tk) for x in reversed(gecmis)]      # en yeni önde
+        pts = np.concatenate(parca)
+        hr = np.concatenate([x[2] for x in reversed(gecmis)])
+        it_ = np.concatenate([x[3] for x in reversed(gecmis)])
+        ref, ref_r = parca[0], gecmis[-1][2]
+        gor = h.np_(h.pgm.visible_mask(xp.asarray(pts.astype(np.float32)), xp.asarray(ref.astype(np.float32)),
+                                       xp.asarray(ref_r.astype(np.int32)), VIS_TAU, az_bins=AZ_BINS))
+        say["ac_yeni_atilan"].append(int((~gor[:len(ref)]).sum()))  # en yeni taramadan atılan (pg.py'ye göre 0 olmalı)
+        pts, hr, it_ = pts[gor], hr[gor], it_[gor]
+        bag_ac.yaz("/points_raw", o.bulut_msg(tk + BAZ, "velodyne", pts.astype(np.float32), it_, hr.astype(np.uint16),
+                                              np.zeros(len(pts), np.float32), i), int(round((D.t_son[i] + BAZ) * 1e9)))
+        say["ac_nokta"].append(int(len(pts)))
+        say["ac_gor_atilan"].append(int((~gor).sum()))
+        say["ac_tarama"].append(len(gecmis))
+        if i in ornek:
+            np.savez_compressed(f"{cik}/ornek_{i}.npz", gercek64=L.astype(np.float32), r64=r.astype(np.int16),
+                                gercek16=L[m16].astype(np.float32), pg_gercek16=L[i16].astype(np.float32),
+                                pg_sanal=Xs.astype(np.float32), z16x10=pts.astype(np.float32), Rc=Rc, tc=tc, K=K, H=H, W=W,
+                                goruntu=D.goruntu_yolu(i, "02"))
+        if i % 200 == 0:
+            print(f"  {i}/{n} {time.time() - t0:.0f} s: pg64 {len(xyz)} (sanal {len(Xs)}), z16x10 {len(pts)}", flush=True)
+    bag_pg.kapat()
+    bag_ac.kapat()
+    gk, gd = np.sum(say["gizli_kamera"]), np.sum(say["gizli_dolu"])
+    kayit = dict(dizi=dz, kare=n, sure_s=round(time.time() - t0, 1),
+                 pg64=dict(nokta_medyan=int(np.median(say["pg_nokta"])), sanal_medyan=int(np.median(say["pg_sanal"])),
+                           gizli_kamera_toplam=int(gk), dolu_toplam=int(gd), doldurma_orani=float(gd / max(gk, 1)),
+                           pg_yok_orani=float(np.sum(say["gizli_pg_yok"]) / max(gk, 1)),
+                           s_negatif_orani=float(np.sum(say["gizli_s_negatif"]) / max(gk, 1)),
+                           pg_damga_fark_ms_enbuyuk=float(np.max(np.abs(say["pg_damga_fark_ms"])))),
+                 z16x10=dict(nokta_medyan=int(np.median(say["ac_nokta"])),
+                             gor_atilan_orani=float(np.sum(say["ac_gor_atilan"]) / max(np.sum(say["ac_nokta"]) + np.sum(say["ac_gor_atilan"]), 1)),
+                             yeni_tarama_atilan_toplam=int(np.sum(say["ac_yeni_atilan"])),
+                             tam_10_tarama_ilk_kare=int(next((k for k, x in enumerate(say["ac_tarama"]) if x == N_BIRIKIM), -1))),
+                 dogrulama=dog.ozet())
+    np.savez_compressed(f"{cik}/dogrulama.npz", kenar=KENAR, kutu=np.array([k[0] for k in KUTU]),
+                        deger=np.array([dog.v[k[0]] for k in KUTU]), **{k: np.array(v) for k, v in say.items()})
+    json.dump(kayit, open(f"{cik}/kayit.json", "w"), indent=1, ensure_ascii=False)
+    print("bitti " + json.dumps(kayit, ensure_ascii=False), flush=True)
+
+
+if __name__ == "__main__":
+    main()

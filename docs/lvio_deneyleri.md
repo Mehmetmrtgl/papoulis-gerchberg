@@ -167,3 +167,8 @@ Diskte yalnız `*_sync` ham sürüşler var (OXTS 10 Hz). 100 Hz OXTS içeren `*
 ## 7. Sonuçlar
 
 (Faz 1 ve Faz 2 tabloları aşağıya eklenecek.)
+
+**Durum (2026-12-18 14:26): seri durduruldu** (öncelikli iş: KITTI zengin deneyi, `docs/lvio_kitti_zengin.md`).
+- Faz 1 (`asama.sh f1 "04 01" "A0 V2" 3`): 24 koşudan 21'i bitti; 04'ün 12 koşusu ve 01'in 9 koşusu (`f1_*_01_1`, `f1_*_01_2`, `f1_lv_A0_01_3`). Başarısız 0, ıraksayan 0.
+- Kalan 3 koşu: `f1_lv_V2_01_3`, `f1_fl_A0_01_3`, `f1_fl_V2_01_3`. Sürdürmek için: `asama.sh f1 "01" "A0 V2" 3 3` (var olan koşular atlanır).
+- Faz 2 başlatılmadı.
