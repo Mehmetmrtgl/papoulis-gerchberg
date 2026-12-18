@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # KITTI zengin deneyi, tek koşu (ana makinede). Kullanım: zkos.sh <lvisam|fastlivo2> <pg64|z16x10> <05|07|09> <ad>
-# Yapılandırma kyapilandir.py (K3 ile aynı): pg64 -> N_SCAN / scan_line 64; z16x10 -> 16 ve FAST-LIVO2 zero_time_given.
+# Yapılandırma kyapilandir.py (K3 ile aynı): pg64* -> N_SCAN / scan_line 64; z16x10* -> 16 ve FAST-LIVO2 zero_time_given.
 # IMU ve kamera bag'leri K3'ünküler (bag/<D>/k<kol>/ bağları). Çıktı results/lvio/kitti_zengin/runs/<ad>/.
 set -u
 KOK=/home/mehmet/papoulis-gerchberg-lvio
 ALG=$1; KOL=$2; D=$3; AD=$4
-case $KOL in pg64) N=64; EK="";; z16x10) N=16; EK="--sifir_zaman";; *) echo "bilinmeyen kol $KOL"; exit 1;; esac
+case $KOL in pg64|pg64m20) N=64; EK="";; z16x10|z16x10vox|z16x10oz|z16x10ozvox) N=16; EK="--sifir_zaman";; *) echo "bilinmeyen kol $KOL"; exit 1;; esac
 BD=/lvio/results/lvio/kitti_zengin/bag/$D/k$KOL
 RD=$KOK/results/lvio/kitti_zengin/runs/$AD
 if pgrep -af "son_kos|izgara_kos|citrusfarm_run|kitti_kos|k_odom_kos|faz1.py" | grep -v pgrep > /dev/null \

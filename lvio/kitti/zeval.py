@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """KITTI zengin deneyi değerlendirmesi: keval.py'nin aynısı (ölçüler, başarısızlık ve ıraksama kuralları), koşular
-results/lvio/kitti_zengin/runs/ altında. olcu.json'a kol adı (pg64 / z16x10) eklenir.
+results/lvio/kitti_zengin/runs/ altında. olcu.json'a kol adı (pg64 / z16x10 / ...) eklenir; bellek_asimi.json varsa
+(bellek_bekci.sh) koşu "başarısız: bellek".
   zeval.py <koşu adı ...> | zeval.py --hepsi"""
 import glob
 import json
@@ -22,6 +23,10 @@ def main():
         rd = f"{keval.RUNS}/{ad}"
         o = json.load(open(f"{rd}/olcu.json"))
         o["kol"] = open(f"{rd}/kol.txt").read().split()[4]
+        if os.path.exists(f"{rd}/bellek_asimi.json"):          # bellek_bekci.sh düğümü durdurdu
+            o["bellek_asimi"] = json.load(open(f"{rd}/bellek_asimi.json"))
+            o["basarisiz"] = True
+            o["basarisiz_neden"] = "bellek"
         json.dump(o, open(f"{rd}/olcu.json", "w"), indent=1, default=float)
 
 
