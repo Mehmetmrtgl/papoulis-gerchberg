@@ -5,7 +5,7 @@ yalnız sensöre bağlı değerler değişir:
   - kamera: image_02 düzeltilmiş, P_rect_02 (D = 0), görüntü boyutu bag'den (kayit.json);
   - N_SCAN (LVI-SAM) / scan_line (FAST-LIVO2) = kanal sayısı. Kanal sayısına göre değişen başka ayar yok.
 Geri kalan her ayar CitrusFarm koşularıyla aynı (algoritmaların kendi örnekleri; döngü kapama kapalı; GPS yok).
-  kyapilandir.py <lvisam|fastlivo2> <64|48|32|24|16> <05|07|09> <çıktı klasörü> --ad <koşu adı>"""
+  kyapilandir.py <lvisam|fastlivo2> <64|48|32|24|16|24b|24c> <05|07|09> <çıktı klasörü> --ad <koşu adı>"""
 import argparse
 import json
 import os
@@ -28,7 +28,8 @@ def kalibrasyon(dz):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("alg", choices=["lvisam", "fastlivo2"])
-    ap.add_argument("kanal", type=int, choices=[64, 48, 32, 24, 16])
+    ap.add_argument("kanal", choices=["64", "48", "32", "24", "16", "24b", "24c"],
+                    help="24b / 24c: kaydırılmış 24 kanal maskeleri (kbag.EK_MASKE); N_SCAN / scan_line = 24")
     ap.add_argument("dizi", choices=list(ESLEME))
     ap.add_argument("cikti")
     ap.add_argument("--ad", default="kosu")
@@ -43,7 +44,7 @@ def main():
     Kc = np.array(k["K"])
     y.K = dict(fx=float(Kc[0, 0]), fy=float(Kc[1, 1]), cx=float(Kc[0, 2]), cy=float(Kc[1, 2]), w=int(k["W"]), h=int(k["H"]))
     kol = f"K{a.kanal}"
-    y.KOL[kol] = ("/points_raw", a.kanal, False, "", "kamera")
+    y.KOL[kol] = ("/points_raw", int(a.kanal.rstrip("bc")), False, "", "kamera")
     (y.lvisam(kol, a.cikti, D) if a.alg == "lvisam" else y.fastlivo2(kol, a.cikti, D, a.ad))
     open(f"{a.cikti}/konular.txt", "w").write("/imu_raw /camera/image_raw /camera/camera_info /points_raw\nkamera\n")
 

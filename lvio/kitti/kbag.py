@@ -3,6 +3,7 @@
 cv2, /opt/arac'taki rosbags 0.11.2; bkz. kbag_hepsi.sh):
   kbag.py <05|07|09>  ->  results/lvio/kitti_kanal/bag/<D>/{imu.bag, kamera.bag, lidar_64.bag, lidar_48.bag, lidar_32.bag,
                           lidar_24.bag, lidar_16.bag, kayit.json}
+  kbag.py <D> --maske 24b,24c  ->  yalnız kaydırılmış 24 kanal maskelerinin LiDAR bag'leri (EK_MASKE), kayit.json'a eklenir
 Veri (k_ortak, ana depo, salt okunur içe aktarma):
   - LiDAR: sync sürüşünün ham, hareket düzeltmesiz taramaları. Halka no k_ortak.halkalar (tarama sırası + kaçıklıkla
     düzeltilmiş yükselme denetimi; 0 = en üst). Nokta zamanı k_ortak.nokta_zamani (saat yönü, arkada başlar,
@@ -42,6 +43,11 @@ MASKE = {
     32: lambda r: r % 2 == 0,
     24: lambda r: np.isin(r % 8, [0, 3, 5]),
     16: lambda r: r % 4 == 0,
+}
+# Kaydırılmış 24 kanal maskeleri (yalnız --maske ile; varsayılan çalıştırma bunları yazmaz)
+EK_MASKE = {
+    "24b": lambda r: np.isin(r % 8, [1, 4, 6]),
+    "24c": lambda r: np.isin(r % 8, [2, 5, 7]),
 }
 
 
@@ -107,6 +113,41 @@ def jiro_yonelim(t, X):
     return np.array(out)
 
 
+def lidar_yaz(d, cik, maskeler, t0, sure=None):
+    """Maske başına bir LiDAR bag'i (lidar_<ad>.bag). Dönüş: ad -> {nokta_medyan, halka}."""
+    bags = {}
+    for N in maskeler:
+        yol = f"{cik}/lidar_{N}.bag"
+        if os.path.exists(yol):
+            os.remove(yol)
+        bags[N] = o.Bag1(yol)
+    say = {N: [] for N in maskeler}
+    for i in range(d.n):
+        p4 = np.fromfile(f"{d.kok}/velodyne_points/data/{d.bas + i:010d}.bin", np.float32).reshape(-1, 4)
+        p = p4[:, :3].astype(np.float64)
+        r = ko.halkalar(p)
+        assert r is not None, f"halka denetimi: kare {i}"
+        tn = ko.nokta_zamani(p, d.t_bas[i], d.t_son[i]) - d.t_bas[i]
+        sira = np.argsort(tn, kind="stable")
+        p4, r, tn = p4[sira], r[sira], tn[sira]
+        if sure is not None:
+            sure.append(d.t_son[i] - d.t_bas[i])
+        s = d.t_bas[i] + BAZ
+        for N, f in maskeler.items():
+            secilen = np.flatnonzero(f(np.arange(64)))          # 0 = en üst
+            m = np.isin(r, secilen)
+            yeni = {int(h): int(len(secilen) - 1 - k) for k, h in enumerate(secilen)}   # alttan 0..N−1
+            rr = np.vectorize(yeni.get, otypes=[np.uint16])(r[m]) if m.any() else np.zeros(0, np.uint16)
+            msg = o.bulut_msg(s, "velodyne", p4[m, :3], p4[m, 3], rr, tn[m], i)
+            bags[N].yaz("/points_raw", msg, int(round((d.t_son[i] + BAZ) * 1e9)))
+            say[N].append(int(m.sum()))
+        if i % 500 == 0:
+            print(f"  lidar {i}/{d.n} {time.time() - t0:.0f} s", flush=True)
+    for b in bags.values():
+        b.kapat()
+    return {str(N): dict(nokta_medyan=int(np.median(v)), halka=int(maskeler[N](np.arange(64)).sum())) for N, v in say.items()}
+
+
 def main():
     dz = sys.argv[1]
     cik = f"{KOK}/results/lvio/kitti_kanal/bag/{dz}"
@@ -114,6 +155,19 @@ def main():
     d = ko.Dizi(dz)
     kayit = dict(dizi=dz, surus=d.surus, kare=d.n, baz=BAZ)
     t0 = time.time()
+    if "--maske" in sys.argv:
+        # yalnız istenen ek maskelerin LiDAR bag'leri (IMU, kamera ve var olan maskeler değişmez); kayit.json'a eklenir
+        adlar = sys.argv[sys.argv.index("--maske") + 1].split(",")
+        k_eski = json.load(open(f"{cik}/kayit.json"))
+        k_eski["lidar"].update(lidar_yaz(d, cik, {a: EK_MASKE[a] for a in adlar}, t0))
+        for a in adlar:                  # kkos.sh'in okuduğu klasör: k<ad>/{imu,kamera,temel}.bag (k24 ile aynı düzen)
+            os.makedirs(f"{cik}/k{a}", exist_ok=True)
+            for ad, hedef in (("imu.bag", "../imu.bag"), ("kamera.bag", "../kamera.bag"), ("temel.bag", f"../lidar_{a}.bag")):
+                if not os.path.lexists(f"{cik}/k{a}/{ad}"):
+                    os.symlink(hedef, f"{cik}/k{a}/{ad}")
+        json.dump(k_eski, open(f"{cik}/kayit.json", "w"), indent=1, ensure_ascii=False)
+        print(f"bitti {time.time() - t0:.0f} s: {json.dumps({a: k_eski['lidar'][a] for a in adlar})}", flush=True)
+        return
 
     # --- IMU
     te, X = ext_oku(dz)
@@ -170,37 +224,8 @@ def main():
     print(f"kamera bitti {time.time() - t0:.0f} s", flush=True)
 
     # --- LiDAR, maske başına
-    bags = {}
-    for N in MASKE:
-        yol = f"{cik}/lidar_{N}.bag"
-        if os.path.exists(yol):
-            os.remove(yol)
-        bags[N] = o.Bag1(yol)
-    say = {N: [] for N in MASKE}
     sure = []
-    for i in range(d.n):
-        p4 = np.fromfile(f"{d.kok}/velodyne_points/data/{d.bas + i:010d}.bin", np.float32).reshape(-1, 4)
-        p = p4[:, :3].astype(np.float64)
-        r = ko.halkalar(p)
-        assert r is not None, f"halka denetimi: kare {i}"
-        tn = ko.nokta_zamani(p, d.t_bas[i], d.t_son[i]) - d.t_bas[i]
-        sira = np.argsort(tn, kind="stable")
-        p4, r, tn = p4[sira], r[sira], tn[sira]
-        sure.append(d.t_son[i] - d.t_bas[i])
-        s = d.t_bas[i] + BAZ
-        for N, f in MASKE.items():
-            secilen = np.flatnonzero(f(np.arange(64)))          # 0 = en üst
-            m = np.isin(r, secilen)
-            yeni = {int(h): int(len(secilen) - 1 - k) for k, h in enumerate(secilen)}   # alttan 0..N−1
-            rr = np.vectorize(yeni.get, otypes=[np.uint16])(r[m]) if m.any() else np.zeros(0, np.uint16)
-            msg = o.bulut_msg(s, "velodyne", p4[m, :3], p4[m, 3], rr, tn[m], i)
-            bags[N].yaz("/points_raw", msg, int(round((d.t_son[i] + BAZ) * 1e9)))
-            say[N].append(int(m.sum()))
-        if i % 500 == 0:
-            print(f"  lidar {i}/{d.n} {time.time() - t0:.0f} s", flush=True)
-    for b in bags.values():
-        b.kapat()
-    kayit["lidar"] = {str(N): dict(nokta_medyan=int(np.median(v)), halka=int(MASKE[N](np.arange(64)).sum())) for N, v in say.items()}
+    kayit["lidar"] = lidar_yaz(d, cik, MASKE, t0, sure)
     kayit["tarama_suresi_ms_medyan"] = float(1e3 * np.median(sure))
     kayit["sure_s"] = round(time.time() - t0, 1)
     json.dump(kayit, open(f"{cik}/kayit.json", "w"), indent=1, ensure_ascii=False)

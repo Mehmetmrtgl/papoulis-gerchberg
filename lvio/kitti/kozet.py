@@ -30,6 +30,8 @@ def yukle():
     O = {}
     for f in glob.glob(f"{RUNS}/kk_*/olcu.json"):
         o = json.load(open(f))
+        if "maske" in o:                  # kaydırılmış maskeler ayrı tabloda (kek.py)
+            continue
         k = int(o["ad"].rsplit("_", 1)[1])
         O.setdefault((o["alg"], o["kanal"], o["dizi"]), {})[k] = o
     return O

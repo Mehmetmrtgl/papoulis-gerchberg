@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# KITTI kanal deneyi, tek koşu (ana makinede). Kullanım: kkos.sh <lvisam|fastlivo2> <64|48|32|24|16> <05|07|09> <ad>
+# KITTI kanal deneyi, tek koşu (ana makinede). Kullanım: kkos.sh <lvisam|fastlivo2> <64|48|32|24|16|24b|24c> <05|07|09> <ad>
+# 24b / 24c: kaydırılmış 24 kanal maskeleri (bag/<D>/k24b, k24c)
 # Çıktı results/lvio/kitti_kanal/runs/<ad>/ (CitrusFarm koşularıyla aynı düzen; ic_kos.sh ve tum_yaz.py ortak).
 set -u
 KOK=/home/mehmet/papoulis-gerchberg-lvio

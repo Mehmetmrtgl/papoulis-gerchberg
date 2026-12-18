@@ -83,7 +83,9 @@ def degerlendir(ad):
     t = D.t_tetik
     gt_tum = np.c_[t, G[:, :3, 3]]
     Tr = D.kal["T_cam0_velo"]
-    out = dict(ad=ad, alg=alg, kanal=int(kol[1:]), dizi=dz)
+    out = dict(ad=ad, alg=alg, kanal=int(kol[1:].rstrip("bc")), dizi=dz)
+    if not kol[1:].isdigit():
+        out["maske"] = kol[1:]          # kaydırılmış maske (24b / 24c)
     z = json.load(open(f"{rd}/zaman.json")) if os.path.exists(f"{rd}/zaman.json") else {}
     out["zaman"] = z
     e = np.loadtxt(f"{rd}/tum.txt").reshape(-1, 8) if os.path.exists(f"{rd}/tum.txt") and os.path.getsize(f"{rd}/tum.txt") else np.zeros((0, 8))
