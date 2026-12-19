@@ -27,6 +27,9 @@ def main():
             o["bellek_asimi"] = json.load(open(f"{rd}/bellek_asimi.json"))
             o["basarisiz"] = True
             o["basarisiz_neden"] = "bellek"
+        if os.path.exists(f"{rd}/basarisiz_neden.txt"):     # elle yazılan neden (ör. düğümler başlamadı)
+            o["basarisiz"] = True
+            o["basarisiz_neden"] = open(f"{rd}/basarisiz_neden.txt").read().strip()
         json.dump(o, open(f"{rd}/olcu.json", "w"), indent=1, default=float)
 
 

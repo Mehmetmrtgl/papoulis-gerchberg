@@ -2,7 +2,7 @@
 """KITTI zengin deneyi, Aşama 1 kontrollerinin özeti (ana makinede): zozet_k.py [--md çıktı.md] [--json çıktı.json]
 Satırlar (algoritma; gerçek 64 / 32 / 16 = K3; Aşama 1 kolları; kontrol kolları), sütunlar diziler. Hücre: yatay APE
 ortalama [en az, en çok] (m) / t_err ortalaması (%), ıraksayan, başarısız (koşu sayısı), tarama başına CPU (ms, düğümlerin
-toplam CPU süresi / tarama, ortalama). Ortalama kuralı zozet.py ile aynı. Testler zozet.eslesmemis_p (aynı algoritma
+toplam CPU süresi / tarama, ortalama; düğümü koşu sonunda ölü olan koşularda cpu.txt boş, 0 olanlar ortalamaya girmez). Ortalama kuralı zozet.py ile aynı. Testler zozet.eslesmemis_p (aynı algoritma
 içinde): her kontrol kolu K3 gerçek 64 / 32 / 16'ya ve Aşama 1'deki karşılık gelen kola karşı; FAST-LIVO2 z16x10ozvox
 ayrıca z16x10vox'a karşı. Bellek: bellek_<günlük>.log'dan koşu başına en yüksek RSS toplamı."""
 import argparse
@@ -48,7 +48,7 @@ def bellek(gunluk):
 def hucre(R):
     if not R:
         return "–"
-    a, t, c = zo.degerler(R, "ape_yatay"), zo.degerler(R, "kitti_t_yuzde"), zo.degerler(R, "cpu_ms_tarama")
+    a, t, c = zo.degerler(R, "ape_yatay"), zo.degerler(R, "kitti_t_yuzde"), [x for x in zo.degerler(R, "cpu_ms_tarama") if x > 0]
     ir = sum(bool(o.get("iraksadi")) for o in R.values())
     bs = sum(bool(o.get("basarisiz")) for o in R.values())
     bb = sum(o.get("basarisiz_neden") == "bellek" for o in R.values())
