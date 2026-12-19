@@ -29,6 +29,19 @@ Varyantlar (Aşama 1 kontrolleri; --varyant AD --tur pg64|z16x10, yalnız o bulu
     ilk nokta kalır: bulut en yeni tarama önde sıralı olduğundan en yeni taramadan nokta varsa o; noktanın konumu, halkası,
     intensity'si değişmez; sıra korunur.
   --voxel_tara V1,V2,.. --adim K (z16x10): bag yazmadan her K. karede voxel boyutu başına nokta sayısı -> voxel_tara_<AD>.json.
+FAST-LIVO2 teşhis varyantları (varsayılan kapalı):
+  --sanal_uzaklik gercek|sapma|gurultu (pg64): sanal noktaların seçimi (doldurulan noktalar, yön, halka, zaman) pg64 ile
+    aynı, uzaklık: gercek = aynı ışındaki gerçek (deskew'li) 64 kanal uzaklığı g; sapma = g + PG'nin kutu ortalama sapması
+    (--sapma_kutu, kutu g'ye göre); gurultu = g + PG'nin kutudaki merkezlenmiş hatasının (e − kutu sapması) aynı karede aynı
+    kutudaki noktalar arasında rastgele permütasyonu (tohum --tohum + kare).
+  --kenar O (pg64): PG görüntüsünde 4 komşudan (geçerli derinliği olan) biriyle bağıl farkı |Z_k − Z| / Z > O olan pikselden
+    gelen sanal nokta atılır.
+  --sanal_isaret (pg64): sanal noktaların intensity'si −1000 (FAST-LIVO2 teşhis yamasında "işaretli").
+  --eski_isaret (z16x10): en yeni tarama dışındaki noktaların intensity'si I − 1000 ("işaretli").
+  --poz gt (z16x10): birikimde GT pozları (yalnız teşhis; D.gt(), tetik zamanlarında, velo).
+  --tekrar_say (z16x10): her ham noktanın kaç birikimli bulutta yer aldığı (bag'e yazılan bulut; ayrıca FAST-LIVO2'nin
+    point_filter_num = 3 indis seyreltmesinin benzetimiyle), tam 10 pencereden geçmiş taramalar için histogram.
+  Varyantlarda doğrulama (s − g) varyantın kendi sanal noktalarıyla hesaplanıp kayit_<ad>.json'a yazılır.
 Doğrulama (pg64): sanal noktanın uzaklığı s ile aynı ışındaki gerçek (deskew'li) uzaklık g; e = s − g. Kutular g'ye göre.
   Doldurma oranı: gizlenen halkaların kamera görüntüsüne düşen noktalarından sanal nokta olanların payı."""
 import argparse
@@ -115,6 +128,13 @@ def main():
     ap.add_argument("--voxel", type=float, default=0.0)
     ap.add_argument("--voxel_tara", default="")
     ap.add_argument("--adim", type=int, default=1)
+    ap.add_argument("--sanal_uzaklik", default="pg")
+    ap.add_argument("--sapma_kutu", default="0.6706,0.2873,-0.1089,-0.5842")
+    ap.add_argument("--tohum", type=int, default=0)
+    ap.add_argument("--kenar", type=float, default=0.0)
+    ap.add_argument("--sanal_isaret", action="store_true")
+    ap.add_argument("--eski_isaret", action="store_true")
+    ap.add_argument("--tekrar_say", action="store_true")
     a = ap.parse_args()
     var = a.varyant
     assert not var or a.tur in ("pg64", "z16x10")
@@ -131,7 +151,9 @@ def main():
     Rc, tc = Tc[:3, :3], Tc[:3, 3]
     ekf = ko.PozTablosu.tum(f"{ko.CIKTI}/ekf/{dz}.tum", T_ek=np.linalg.inv(kal["T_velo_imu"]))
     poz_ac = ekf
-    if a.poz:
+    if a.poz == "gt":
+        poz_ac = ko.PozTablosu.matrislerden(D.t_tetik, D.gt())
+    elif a.poz:
         d_ = np.loadtxt(a.poz).reshape(-1, 8)
         d_ = d_[np.argsort(d_[:, 0], kind="stable")]
         poz_ac = ko.PozTablosu(d_[:, 0] - BAZ, d_[:, 1:4], d_[:, 4:8],
@@ -164,8 +186,10 @@ def main():
     dog = Dogrulama()
     say = dict(pg_nokta=[], pg_sanal=[], gizli_kamera=[], gizli_dolu=[], gizli_pg_yok=[], gizli_s_negatif=[],
                ac_nokta=[], ac_gor_atilan=[], ac_yeni_atilan=[], ac_tarama=[], pg_damga_fark_ms=[], pg_sanal_uzak_atilan=[],
-               ac_voxel_oncesi=[])
-    gecmis = []                                                    # (kare, dünya noktaları, yeni halka, intensity)
+               ac_voxel_oncesi=[], pg_kenar_atilan=[])
+    gecmis = []                                                    # (kare, dünya noktaları, yeni halka, intensity, kimlik)
+    sapma = np.array([float(x) for x in a.sapma_kutu.split(",")])
+    tekrar = {}                                                    # kare -> (bulut sayısı, seyreltme benzetimiyle sayı)
     pg_it = pg_okuyucu(dz) if yap_pg else None
     def pg_kare(i, p, p4, r, tn, tk, L, m16, i16):
         # --- PG görüntüsü (damga = tetik)
@@ -195,8 +219,36 @@ def main():
         say["gizli_pg_yok"].append(int((~var_).sum()))
         say["gizli_s_negatif"].append(int((var_ & ~iyi).sum()))
         say["gizli_dolu"].append(int(iyi.sum()))
-        if not var:
-            dog.ekle(s[iyi], g[iyi])
+        if a.kenar > 0:
+            Zk = np.where(np.isfinite(PG) & (PG > 0), PG, np.nan).astype(np.float64)
+            kenar = np.zeros(Zk.shape, bool)
+            with np.errstate(invalid="ignore"):
+                for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                    K_ = np.full(Zk.shape, np.nan)
+                    K_[max(dy, 0):Zk.shape[0] + min(dy, 0), max(dx, 0):Zk.shape[1] + min(dx, 0)] = \
+                        Zk[max(-dy, 0):Zk.shape[0] + min(-dy, 0), max(-dx, 0):Zk.shape[1] + min(-dx, 0)]
+                    kenar |= np.abs(K_ - Zk) / Zk > a.kenar
+            kn = kenar[v, u] & iyi
+            say["pg_kenar_atilan"].append(int(kn.sum()))
+            iyi &= ~kn
+        if a.sanal_uzaklik != "pg":
+            kb = np.searchsorted([10.0, 20.0, 40.0], g, side="right")
+            if a.sanal_uzaklik == "gercek":
+                s = g.copy()
+            elif a.sanal_uzaklik == "sapma":
+                s = g + sapma[kb]
+            elif a.sanal_uzaklik == "gurultu":
+                ec = (s - g) - sapma[kb]
+                rng = np.random.default_rng(a.tohum * 100000 + i)
+                s2 = g.copy()
+                for b in range(4):
+                    m_ = np.flatnonzero(iyi & (kb == b))
+                    s2[m_] = g[m_] + ec[rng.permutation(m_)]
+                s = s2
+            else:
+                raise SystemExit("bilinmeyen --sanal_uzaklik")
+            iyi &= s > 0
+        dog.ekle(s[iyi], g[iyi])
         if a.sanal_enfazla > 0:
             uz = iyi & (s > a.sanal_enfazla)
             say["pg_sanal_uzak_atilan"].append(int(uz.sum()))
@@ -205,7 +257,7 @@ def main():
         hs = (63 - r[gi[iyi]]).astype(np.uint16)
         # gerçek 16 kanal: ham konum, ham zaman
         xyz = np.concatenate([p[i16], Xs]).astype(np.float32)
-        inten = np.concatenate([p4[i16, 3], np.zeros(len(Xs), np.float32)])
+        inten = np.concatenate([p4[i16, 3], np.full(len(Xs), -1000.0 if a.sanal_isaret else 0.0, np.float32)])
         ring = np.concatenate([(63 - r[i16]).astype(np.uint16), hs])
         tt = np.concatenate([tn[i16] - D.t_bas[i], np.full(len(Xs), tk - D.t_bas[i])])
         so = np.argsort(tt, kind="stable")
@@ -217,17 +269,19 @@ def main():
 
     def ac_kare(i, p, p4, r, tn, tk, i16, ornekle=False):
         # --- z16x10
-        gecmis.append((i, ko.dunyaya(p[i16], tn[i16], poz_ac), yeni16[r[i16]], p4[i16, 3]))
+        gecmis.append((i, ko.dunyaya(p[i16], tn[i16], poz_ac), yeni16[r[i16]], p4[i16, 3],
+                       np.c_[np.full(len(i16), i), np.arange(len(i16))]))
         gecmis[:] = [x for x in gecmis if x[0] > i - N_BIRIKIM]
         parca = [ko.sensore(x[1], poz_ac, tk) for x in reversed(gecmis)]   # en yeni önde
         pts = np.concatenate(parca)
         hr = np.concatenate([x[2] for x in reversed(gecmis)])
-        it_ = np.concatenate([x[3] for x in reversed(gecmis)])
+        it_ = np.concatenate([x[3] - (1000.0 if (a.eski_isaret and x is not gecmis[-1]) else 0.0) for x in reversed(gecmis)])
+        kim = np.concatenate([x[4] for x in reversed(gecmis)])
         ref, ref_r = parca[0], gecmis[-1][2]
         gor = h.np_(h.pgm.visible_mask(xp.asarray(pts.astype(np.float32)), xp.asarray(ref.astype(np.float32)),
                                        xp.asarray(ref_r.astype(np.int32)), VIS_TAU, az_bins=AZ_BINS))
         say["ac_yeni_atilan"].append(int((~gor[:len(ref)]).sum()))  # en yeni taramadan atılan (pg.py'ye göre 0 olmalı)
-        pts, hr, it_ = pts[gor], hr[gor], it_[gor]
+        pts, hr, it_, kim = pts[gor], hr[gor], it_[gor], kim[gor]
         say["ac_voxel_oncesi"].append(int(len(pts)))
         say["ac_gor_atilan"].append(int((~gor).sum()))
         say["ac_tarama"].append(len(gecmis))
@@ -239,7 +293,16 @@ def main():
             return pts
         if a.voxel > 0:
             k_ = voxel_sec(pts, a.voxel)
-            pts, hr, it_ = pts[k_], hr[k_], it_[k_]
+            pts, hr, it_, kim = pts[k_], hr[k_], it_[k_], kim[k_]
+        if a.tekrar_say:
+            for kare in np.unique(kim[:, 0]):
+                m_ = kim[:, 0] == kare
+                if kare not in tekrar:
+                    nk = int((r % 4 == 0).sum()) if kare == i else len(gecmis[[x[0] for x in gecmis].index(kare)][4])
+                    tekrar[kare] = (np.zeros(nk, np.int16), np.zeros(nk, np.int16))
+                tekrar[kare][0][kim[m_, 1]] += 1
+                sec3 = m_ & (np.arange(len(kim)) % 3 == 0)
+                tekrar[kare][1][kim[sec3, 1]] += 1
         bag_ac.yaz("/points_raw", o.bulut_msg(tk + BAZ, "velodyne", pts.astype(np.float32), it_, hr.astype(np.uint16),
                                               np.zeros(len(pts), np.float32), i), int(round((D.t_son[i] + BAZ) * 1e9)))
         say["ac_nokta"].append(int(len(pts)))
@@ -304,6 +367,17 @@ def main():
                                yeni_tarama_atilan_toplam=int(np.sum(say["ac_yeni_atilan"])),
                                tam_10_tarama_ilk_kare=int(next((k for k, x in enumerate(say["ac_tarama"]) if x == N_BIRIKIM), -1)),
                                poz=a.poz or "ekf", poz_cerceve=a.poz_cerceve if a.poz else "imu (EKF)", voxel_m=a.voxel)
+    if a.tekrar_say and tekrar:
+        tam = [k for k in tekrar if N_BIRIKIM - 1 <= k <= n - N_BIRIKIM]
+        h0 = np.bincount(np.concatenate([tekrar[k][0] for k in tam]), minlength=N_BIRIKIM + 1)
+        h1 = np.bincount(np.concatenate([tekrar[k][1] for k in tam]), minlength=N_BIRIKIM + 1)
+        kayit["tekrar"] = dict(tarama=len(tam), bulut_hist=h0.tolist(), seyreltme3_hist=h1.tolist(),
+                               bulut_ortalama=float((np.arange(len(h0)) * h0).sum() / h0.sum()),
+                               seyreltme3_ortalama=float((np.arange(len(h1)) * h1).sum() / h1.sum()))
+    if var and yap_pg:
+        kayit["dogrulama"] = dog.ozet()
+        if say["pg_kenar_atilan"]:
+            kayit["pg64"]["kenar_atilan_toplam"] = int(np.sum(say["pg_kenar_atilan"]))
     if var:
         kayit["varyant"] = var
         np.savez_compressed(f"{cik}/sayim_{var}.npz", **{k: np.array(v) for k, v in say.items() if v})

@@ -5,7 +5,8 @@ yalnız sensöre bağlı değerler değişir:
   - kamera: image_02 düzeltilmiş, P_rect_02 (D = 0), görüntü boyutu bag'den (kayit.json);
   - N_SCAN (LVI-SAM) / scan_line (FAST-LIVO2) = kanal sayısı. Kanal sayısına göre değişen başka ayar yok.
 Geri kalan her ayar CitrusFarm koşularıyla aynı (algoritmaların kendi örnekleri; döngü kapama kapalı; GPS yok).
-  kyapilandir.py <lvisam|fastlivo2> <64|48|32|24|16|24b|24c> <05|07|09> <çıktı klasörü> --ad <koşu adı> [--sifir_zaman]"""
+  kyapilandir.py <lvisam|fastlivo2> <64|48|32|24|16|24b|24c> <05|07|09> <çıktı klasörü> --ad <koşu adı> [--sifir_zaman]
+  [--gorsel_kapali] [--lvio_param ad=değer ...] (FAST-LIVO2 teşhis, varsayılan kapalı)"""
 import argparse
 import json
 import os
@@ -35,6 +36,10 @@ def main():
     ap.add_argument("--ad", default="kosu")
     ap.add_argument("--sifir_zaman", action="store_true",
                     help="FAST-LIVO2 zero_time_given: time = 0 bulut (zengin deneyi z16x10); varsayılan kapalı")
+    ap.add_argument("--gorsel_kapali", action="store_true",
+                    help="FAST-LIVO2 teşhis: img_en 0 (yalnız LiDAR-IMU); varsayılan kapalı")
+    ap.add_argument("--lvio_param", action="append", default=[],
+                    help="FAST-LIVO2 teşhis yaması parametresi, ad=değer (yaml'a lvio: bölümü); varsayılan yok")
     a = ap.parse_args()
     os.makedirs(a.cikti, exist_ok=True)
     k = kalibrasyon(a.dizi)
@@ -48,6 +53,16 @@ def main():
     kol = f"K{a.kanal}"
     y.KOL[kol] = ("/points_raw", int(a.kanal.rstrip("bc")), a.sifir_zaman, "", "kamera")
     (y.lvisam(kol, a.cikti, D) if a.alg == "lvisam" else y.fastlivo2(kol, a.cikti, D, a.ad))
+    if a.alg == "fastlivo2" and (a.gorsel_kapali or a.lvio_param):
+        yol = f"{a.cikti}/fastlivo2.yaml"
+        m = open(yol).read()
+        if a.gorsel_kapali:
+            assert m.count("  img_en: 1\n") == 1
+            m = m.replace("  img_en: 1\n", "  img_en: 0   # lvio teşhis: görsel güncelleme kapalı\n")
+        if a.lvio_param:
+            m += "lvio:   # lvio teşhis (FAST-LIVO2_teshis.patch)\n" + "".join(
+                f"  {x.split('=', 1)[0]}: {x.split('=', 1)[1]}\n" for x in a.lvio_param)
+        open(yol, "w").write(m)
     open(f"{a.cikti}/konular.txt", "w").write("/imu_raw /camera/image_raw /camera/camera_info /points_raw\nkamera\n")
 
 

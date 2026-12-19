@@ -1,0 +1,196 @@
+--- a/include/voxel_map.h
++++ b/include/voxel_map.h
+@@ -49,6 +49,10 @@
+   double sliding_thresh;
+   bool map_sliding_en;
+   int half_map_size;
++
++  // lvio teşhis (varsayılan kapalı): işaretli nokta = indirgenmiş bulutta intensity < -500
++  int lvio_isaret_mod_ = 0;                 // 0 kapalı; 1 işaretliler haritaya eklenmez; 2 işaretliler durum güncellemesinde kullanılmaz
++  std::vector<double> lvio_isaretli_dept_;  // boş değilse işaretlilerin dept_err'i uzaklık kutusuna göre (0-10, 10-20, 20-40, 40+ m)
+ } VoxelMapConfig;
+ 
+ typedef struct PointToPlane
+@@ -125,6 +129,7 @@
+ };
+ 
+ void calcBodyCov(Eigen::Vector3d &pb, const float range_inc, const float degree_inc, Eigen::Matrix3d &cov);
++inline bool lvio_isaretli(float intensity) { return intensity < -500.f; }  // lvio teşhis
+ 
+ class VoxelOctoTree
+ {
+@@ -215,6 +220,9 @@
+   std::vector<M3D> cross_mat_list_;
+   std::vector<M3D> body_cov_list_;
+   std::vector<pointWithVar> pv_list_;
++  std::vector<char> isaretli_;      // lvio teşhis: feats_down_body_ ile aynı sıra
++  long long lvio_eklenen_ = 0;      // lvio teşhis: UpdateVoxelMap'e verilen toplam nokta
++  void lvio_harita_istatistik(std::ostream &os, double t);
+   std::vector<PointToPlane> ptpl_list_;
+ 
+   VoxelMapManager(VoxelMapConfig &config_setting, std::unordered_map<VOXEL_LOCATION, VoxelOctoTree *> &voxel_map)
+--- a/include/LIVMapper.h
++++ b/include/LIVMapper.h
+@@ -172,6 +172,8 @@
+   int depth_hit = 0, depth_miss = 0, depth_step_ = 4;
+   double depth_max_ = 0.0, depth_dept_err_ = 0.05, depth_beam_err_ = 0.02;
+   void depth_cbk(const sensor_msgs::ImageConstPtr &msg);
++  int lvio_harita_adim_ = 0;          // lvio teşhis: N LIO güncellemesinde bir harita istatistiği (0 kapalı)
++  long long lvio_lio_sayac_ = 0;
+   ros::Publisher pubLaserCloudFullRes;
+   ros::Publisher pubNormal;
+   ros::Publisher pubSubVisualMap;
+--- a/src/voxel_map.cpp
++++ b/src/voxel_map.cpp
+@@ -11,6 +11,7 @@
+ */
+ 
+ #include "voxel_map.h"
++#include <iomanip>  // lvio teşhis
+ 
+ void calcBodyCov(Eigen::Vector3d &pb, const float range_inc, const float degree_inc, Eigen::Matrix3d &cov)
+ {
+@@ -47,6 +48,8 @@
+   nh.param<int>("lio/max_points_num", voxel_config.max_points_num_, 50);
+   nh.param<int>("lio/max_iterations", voxel_config.max_iterations_, 5);
+ 
++  nh.param<int>("lvio/isaret_mod", voxel_config.lvio_isaret_mod_, 0);  // lvio teşhis
++  nh.param<vector<double>>("lvio/isaretli_dept_err", voxel_config.lvio_isaretli_dept_, vector<double>{});  // lvio teşhis
+   nh.param<bool>("local_map/map_sliding_en", voxel_config.map_sliding_en, false);
+   nh.param<int>("local_map/half_map_size", voxel_config.half_map_size, 100);
+   nh.param<double>("local_map/sliding_thresh", voxel_config.sliding_thresh, 8);
+@@ -346,12 +349,24 @@
+   // ekf_time = 0.0;
+   // double t0 = omp_get_wtime();
+ 
++  isaretli_.assign(feats_down_body_->size(), 0);  // lvio teşhis
+   for (size_t i = 0; i < feats_down_body_->size(); i++)
+   {
+     V3D point_this(feats_down_body_->points[i].x, feats_down_body_->points[i].y, feats_down_body_->points[i].z);
+     if (point_this[2] == 0) { point_this[2] = 0.001; }
+     M3D var;
+-    calcBodyCov(point_this, config_setting_.dept_err_, config_setting_.beam_err_, var);
++    double dept = config_setting_.dept_err_;
++    if (lvio_isaretli(feats_down_body_->points[i].intensity))  // lvio teşhis
++    {
++      isaretli_[i] = 1;
++      const std::vector<double> &kd = config_setting_.lvio_isaretli_dept_;
++      if (kd.size() == 4)
++      {
++        double r = point_this.norm();
++        dept = kd[r < 10 ? 0 : r < 20 ? 1 : r < 40 ? 2 : 3];
++      }
++    }
++    calcBodyCov(point_this, dept, config_setting_.beam_err_, var);
+     body_cov_list_.push_back(var);
+     point_this = extR_ * point_this + extT_;
+     M3D point_crossmat;
+@@ -541,6 +556,7 @@
+ 
+   for (size_t i = 0; i < feats_down_world_->size(); i++)
+   {
++    if (config_setting_.lvio_isaret_mod_ == 1 && lvio_isaretli(feats_down_body_->points[i].intensity)) continue;  // lvio teşhis
+     pointWithVar pv;
+     pv.point_w << feats_down_world_->points[i].x, feats_down_world_->points[i].y, feats_down_world_->points[i].z;
+     V3D point_this(feats_down_body_->points[i].x, feats_down_body_->points[i].y, feats_down_body_->points[i].z);
+@@ -608,6 +624,7 @@
+ 
+ void VoxelMapManager::UpdateVoxelMap(const std::vector<pointWithVar> &input_points)
+ {
++  lvio_eklenen_ += input_points.size();  // lvio teşhis
+   float voxel_size = config_setting_.max_voxel_size_;
+   float planer_threshold = config_setting_.planner_threshold_;
+   int max_layer = config_setting_.max_layer_;
+@@ -655,12 +672,14 @@
+     index[i] = i;
+     useful_ptpl[i] = false;
+   }
++  const bool lvio_atla = config_setting_.lvio_isaret_mod_ == 2 && isaretli_.size() == pv_list.size();  // lvio teşhis
+   #ifdef MP_EN
+     omp_set_num_threads(MP_PROC_NUM);
+     #pragma omp parallel for
+   #endif
+   for (int i = 0; i < index.size(); i++)
+   {
++    if (lvio_atla && isaretli_[i]) continue;  // lvio teşhis: işaretli nokta güncellemede yok
+     pointWithVar &pv = pv_list[i];
+     float loc_xyz[3];
+     for (int j = 0; j < 3; j++)
+@@ -968,4 +987,42 @@
+   }
+   std::cout<<RED<<"[DEBUG]: Delete "<<delete_voxel_cout<<" root voxels"<<RESET<<"\n";
+   // std::cout<<RED<<"[DEBUG]: Delete "<<delete_voxel_cout<<" voxels using "<<delete_time<<" s"<<RESET<<"\n";
+-}
+\ No newline at end of file
++}
++// lvio teşhis: harita istatistiği (bir satır): zaman, kök voxel, uç düğüm, saklanan nokta, düzlem, doymuş (update_enable_ false)
++// uç düğüm, eklenen toplam nokta, düzlemlerin min özdeğeri ve plane_var izinin %10/%50/%90 yüzdelikleri
++void VoxelMapManager::lvio_harita_istatistik(std::ostream &os, double t)
++{
++  long long n_uc = 0, n_nokta = 0, n_duzlem = 0, n_doymus = 0;
++  std::vector<float> ozd, iz;
++  std::vector<VoxelOctoTree *> yigin;
++  for (auto &kv : voxel_map_) yigin.push_back(kv.second);
++  while (!yigin.empty())
++  {
++    VoxelOctoTree *d = yigin.back();
++    yigin.pop_back();
++    if (d == nullptr) continue;
++    if (d->octo_state_ == 0)
++    {
++      n_uc++;
++      n_nokta += d->temp_points_.size();
++      if (!d->update_enable_) n_doymus++;
++      if (d->plane_ptr_ != nullptr && d->plane_ptr_->is_plane_)
++      {
++        n_duzlem++;
++        ozd.push_back(d->plane_ptr_->min_eigen_value_);
++        iz.push_back(d->plane_ptr_->plane_var_.trace());
++      }
++    }
++    else
++      for (int k = 0; k < 8; k++) yigin.push_back(d->leaves_[k]);
++  }
++  auto yuzde = [](std::vector<float> &v, double q) -> double {
++    if (v.empty()) return -1;
++    size_t k = std::min(v.size() - 1, (size_t)(q * v.size()));
++    std::nth_element(v.begin(), v.begin() + k, v.end());
++    return v[k];
++  };
++  os << std::fixed << std::setprecision(3) << t << " " << voxel_map_.size() << " " << n_uc << " " << n_nokta << " " << n_duzlem << " "
++     << n_doymus << " " << lvio_eklenen_ << std::setprecision(7) << " " << yuzde(ozd, 0.1) << " " << yuzde(ozd, 0.5) << " "
++     << yuzde(ozd, 0.9) << " " << yuzde(iz, 0.1) << " " << yuzde(iz, 0.5) << " " << yuzde(iz, 0.9) << std::endl;
++}
+--- a/src/LIVMapper.cpp
++++ b/src/LIVMapper.cpp
+@@ -66,6 +66,7 @@
+   nh.param<int>("vio/grid_size", grid_size, 5);
+   nh.param<std::string>("vio/depth_image_topic", depth_topic, "");  // lvio
+   nh.param<int>("vio/depth_step", depth_step_, 4);  // lvio
++  nh.param<int>("lvio/harita_istatistik_adim", lvio_harita_adim_, 0);  // lvio teşhis
+   nh.param<double>("vio/depth_max", depth_max_, 0.0);  // lvio: 0 = sınırsız
+   nh.param<double>("lio/dept_err", depth_dept_err_, 0.05);  // lvio: LiDAR noktalarıyla aynı kovaryans modeli (voxel_map ile aynı varsayılan)
+   nh.param<double>("lio/beam_err", depth_beam_err_, 0.02);  // lvio
+@@ -445,7 +446,21 @@
+           (-point_crossmat) * _state.cov.block<3, 3>(0, 0) * (-point_crossmat).transpose() + _state.cov.block<3, 3>(3, 3);
+     voxelmap_manager->pv_list_[i].var = var;
+   }
+-  voxelmap_manager->UpdateVoxelMap(voxelmap_manager->pv_list_);
++  if (voxelmap_manager->config_setting_.lvio_isaret_mod_ == 1 && voxelmap_manager->isaretli_.size() == voxelmap_manager->pv_list_.size())
++  {  // lvio teşhis: işaretli noktalar haritaya eklenmez
++    std::vector<pointWithVar> secili;
++    secili.reserve(voxelmap_manager->pv_list_.size());
++    for (size_t i = 0; i < voxelmap_manager->pv_list_.size(); i++)
++      if (!voxelmap_manager->isaretli_[i]) secili.push_back(voxelmap_manager->pv_list_[i]);
++    voxelmap_manager->UpdateVoxelMap(secili);
++  }
++  else
++    voxelmap_manager->UpdateVoxelMap(voxelmap_manager->pv_list_);
++  if (lvio_harita_adim_ > 0 && (++lvio_lio_sayac_ % lvio_harita_adim_) == 0)  // lvio teşhis: harita istatistiği
++  {
++    std::ofstream f(std::string(ROOT_DIR) + "Log/result/" + seq_name + "_harita.txt", std::ios::app);
++    voxelmap_manager->lvio_harita_istatistik(f, LidarMeasures.last_lio_update_time);
++  }
+   std::cout << "[ LIO ] Update Voxel Map" << std::endl;
+   _pv_list = voxelmap_manager->pv_list_;
+   
