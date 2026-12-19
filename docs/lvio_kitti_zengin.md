@@ -655,3 +655,52 @@ Bellek sınırı aşımları:
   Oynatma sürdü, poz yok. Koşu saklandı; `basarisiz_neden.txt` ile "başarısız: başlamadı" işaretlendi (`zeval.py` bu dosyayı
   okuyor). Yeniden koşulmadı.
 - `kz_fl_z16x10ozvox_05_1` hem ıraksadı (yatay APE 2432.75 m) hem bellek sınırını aştı.
+
+## 11. LVI-SAM döngü kapama ve 05'te 16x10_oz ıraksaması
+
+### 11.1 Döngü kapama
+
+- Bütün LVI-SAM koşularının yapılandırmasında döngü kapama kapalı: `params_lidar.yaml` `loopClosureEnableFlag: false`,
+  `params_camera.yaml` `loop_closure: 0`. Denetlenen: K3 `kk_lv_*` 150 koşu, `kz_lv_*` 27 koşu (177 / 177). Kaynak:
+  `lvio/kos/yapilandir.py` (CitrusFarm temel yapılandırması, satır 110 ve 184); `kyapilandir.py` bunu devralıyor.
+  `docs/lvio_deneyleri.md` §"Döngü kapama kapalı".
+- Launch dosyasında görsel döngü düğümü (`visual_loop`) yok; LiDAR döngüsü `loopClosureThread`'de bayrak false iken
+  çalışmıyor. LVI-SAM döngü olaylarını günlüğe yazmıyor; kayıtlı konular yalnız `/lvi_sam/lidar/mapping/odometry` ve
+  `/lvi_sam/vins/odometry/odometry`.
+
+| koşu grubu | koşu | döngü kapama | kapanan döngü |
+|---|---|---|---|
+| K3 gerçek 64, 05/07/09 | 30 | kapalı | 0 (yapılandırma) |
+| K3 gerçek 16, 05/07/09 | 30 | kapalı | 0 (yapılandırma) |
+| Aşama 1 pg64 | 9 | kapalı | 0 (yapılandırma) |
+| Aşama 1 16 + 10 tarama (OXTS) | 9 | kapalı | 0 (yapılandırma) |
+| Kontrol 16x10_oz (GPS'siz) | 9 | kapalı | 0 (yapılandırma) |
+
+- "Döngü kapama kapalı" koşuları yeni koşu gerektirmiyor: istenen yapılandırma var olan koşularınkiyle aynı. Koşulmadı.
+- GPS: hiçbir LVI-SAM bag'inde GPS konusu yok (`konular.txt`: `/imu_raw /camera/image_raw /camera/camera_info /points_raw`);
+  `params_lidar.yaml`'da GPS ayarı yok.
+
+### 11.2 05'te 16x10_oz ıraksaması
+
+`lvio/kitti/zirak05.py`; çıktı `results/lvio/kitti_zengin/irak05.json`, `sekil/irak05.png`.
+
+- Ayrışma zamanı: ilk 30 s'deki karelerle hizalanmış yatay hatanın Aşama 1 16+10 (OXTS) koşularının ortalamasından farkının
+  ilk kez E m'yi aştığı kare.
+- VINS / IMU olayları: `rosout.log` WARN/ERROR satırları; duvar saati → veri zamanı `cikti.bag` kayıt zamanı / başlık damgası
+  ara değeriyle.
+- K3 pozlarının hatası: birikimde kullanılan `kk_lv_16_05_1` pozlarının 9 karelik (birikim penceresi) göreli hareket hatası,
+  GT'ye göre. Dizi boyunca ortanca 0.067 m / 0.180°; OXTS EKF'nin 0.119 m / 0.214°.
+
+| koşu | yatay APE (m) | ayrışma > 1 m: zaman (s), kare | > 5 m: zaman (s) | o karede K3 pozunun yatay hatası (m) | o karede K3 9 karelik göreli hata (m / °) | VINS yeniden başlatma: zaman (s), ileti | IMU ön entegrasyon sıfırlama (s) |
+|---|---|---|---|---|---|---|---|
+| kz_lv_z16x10oz_05_1 | 21.53 | 33.46, 321 | 33.66 | 1.30 | 0.017 / 0.33 | 1: 36.81 "VINS big speed 30.07" | 36.06, 39.40 |
+| kz_lv_z16x10oz_05_2 | 30.85 | 34.29, 329 | 34.50 | 1.31 | 0.066 / 0.27 | 2: 39.41 "VINS big speed 30.17", 41.50 "VINS big IMU acc bias 2.63" | 37.94, 41.07 |
+| kz_lv_z16x10oz_05_3 | 25.20 | 32.10, 308 | 32.41 | 1.18 | 0.038 / 0.11 | 1: 36.40 "VINS big speed 30.00" | 34.40, 37.73 |
+
+- LiDAR odometri adımı (ardışık iki poz arası, ~0.2 s): dizi ortancası 1.76–1.77 m; 32–40 s arasında en büyük adımlar
+  5.5–7.0 m (koşu 1: 34.39 s 5.82 m; koşu 2: 36.48 s 7.00 m; koşu 3: 33.35 s 5.52 m).
+- Başlangıç hizalamalı hata ayrışmadan sonra 69–97 m'ye çıkıp dizi sonuna kadar o düzeyde kalıyor (şekil).
+- Kare 296–335'te bulut boyutu: 16x10_oz 286 327–305 745, OXTS'li 287 653–306 949; görünürlükle atılan 16x10_oz'da kare
+  başına 774–1 869 fazla.
+- K3 `kk_lv_16_05_1` pozları dizinin son 0.31 s'sini kapsamıyor; son karelerde doğrusal uzatma kullanıldı (şekilde son karedeki
+  370 m / 100°'lik göreli hata). Ayrışma bölgesinde uzatma yok.
