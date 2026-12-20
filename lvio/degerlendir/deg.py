@@ -50,7 +50,7 @@ def degerlendir(ad):
     rd = os.path.join(KOK, os.environ.get("LVIO_RUNS", "results/lvio/runs"), ad)   # arama: LVIO_RUNS=results/lvio/citrus_arama/runs
     alg, kol, dz = open(f"{rd}/kol.txt").read().split()[:3]
     kad = f"{alg}_{kol}"
-    kl = os.path.join(KOK, "results/lvio/deg", ad)
+    kl = os.path.join(KOK, os.environ.get("LVIO_DEG", "results/lvio/deg"), ad)   # arama: LVIO_DEG=results/lvio/citrus_arama/deg
     d = os.path.join(kl, "degerlendirme")
     os.makedirs(d, exist_ok=True)
     shutil.copy(f"{ANA}/son{dz}_1/degerlendirme/gps_fix_odometry.tum", f"{d}/gps_fix_odometry.tum")

@@ -31,3 +31,7 @@ b7_d --desen sabit --halka_arasi
 b7_10 --desen sabit --sanal_enfazla 10
 b7_d_10 --desen sabit --halka_arasi --sanal_enfazla 10
 b7_tut --desen sabit --zamansal tutarli --zamansal_poz {FL16}
+b8_tut_10_lv --zamansal tutarli --zamansal_poz {LV16} --sanal_enfazla 10
+b8_d_tut_lv --halka_arasi --zamansal tutarli --zamansal_poz {LV16}
+b8_d_tut_10_lv --halka_arasi --zamansal tutarli --zamansal_poz {LV16} --sanal_enfazla 10
+b7_tut_lv --desen sabit --zamansal tutarli --zamansal_poz {LV16}

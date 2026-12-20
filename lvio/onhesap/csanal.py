@@ -11,6 +11,8 @@ Uzaklık: birleşik derinlik (final PG, onhesap.bag /depth/fused; taramaya en ya
 Süzgeçler (varsayılan kapalı): --halka_arasi (aynı azimuttaki alt ve üst gerçek halka uzaklıkları arasında; en yakın azimut
   ≤ 0.5°), --sanal_enfazla M, --duzlem_mutlak E (üst / alt gerçek halkanın azimutça kuşatan ikişer noktasının düzlemine
   uzaklık), --zamansal tutarli (önceki 3 karenin derinliği EKF pozlarıyla; hepsinde |s_k − s| / s < 0.03).
+Çıktı results/lvio/citrus_arama/bag/<dizi>/<kol>/hibrit15.bag (+ temel.bag, imu.bag bağlantıları; ckos.sh kol S:61 bu adı
+  okur), kayıt results/lvio/citrus_arama/bag/<dizi>/kayit_<kol>.json.
 Bulut: gerçek VLP-16 noktaları (ham konum, time, intensity; halka 4r) + sanal (intensity 0 ya da --sanal_isaret ile −1000,
   time = t_ref − başlık); zamana göre kararlı sıralı; başlık ve bag zamanı ham taramanınki. Konu /points_sanal.
 Doğrulama: saklı halkalar (halka % 4 == gizli) PG girdisinde yok (pg_onhesap.py --gizli); her saklı halka noktasının ham
@@ -138,9 +140,16 @@ def main():
         K = np.array(m.K).reshape(3, 3)
         break
     ad = a.kol if not a.dogrulama else f"dogrulama_{a.kol or 'pg'}"
-    if not a.dogrulama and os.path.exists(f"{cik}/{a.kol}.bag"):
-        os.remove(f"{cik}/{a.kol}.bag")
-    b = None if a.dogrulama else o.Bag1(f"{cik}/{a.kol}.bag")
+    b = None
+    if not a.dogrulama:                                          # koşu klasörü: temel / imu bağlantı, sanal bulut hibrit15.bag adıyla
+        kd = f"{cik}/{a.kol}"
+        os.makedirs(kd, exist_ok=True)
+        for ad_ in ("temel.bag", "imu.bag"):
+            if not os.path.lexists(f"{kd}/{ad_}"):
+                os.symlink(f"../../../../bag/{a.dizi}/{ad_}", f"{kd}/{ad_}")
+        if os.path.exists(f"{kd}/hibrit15.bag"):
+            os.remove(f"{kd}/hibrit15.bag")
+        b = o.Bag1(f"{kd}/hibrit15.bag")
     kareler = hb.Kareler(a.fused if a.fused.startswith("/") else f"{kl}/{a.fused}")
     azg = np.arange(-hb.AZ_FOV + 0.1, hb.AZ_FOV, 0.2)
     sanal_r = np.array([4 * r + k for r in range(15) for k in (1, 2, 3)])

@@ -73,6 +73,11 @@ META = {
     "b7_10": ("B7 sabit desen + B1 10 m", "yok", OX, "b7_10", "arama"),
     "b7_d_10": ("B7 sabit desen + B2d + B1 10 m", "yok", OX, "b7_d_10", "arama"),
     "b7_tut": ("B7 sabit desen + B5 tutarlı", "yok", f"{OX}, K3 FL 16 odometrisi", "b7_tut", "arama"),
+    "b5_tut_lv": ("B5 3 karede tutarlı (< %3), LV 16 pozları", "yok", f"{B64}, {OX}, K3 LV 16 odometrisi", "b5_tut_lv", "arama"),
+    "b8_tut_10_lv": ("B8 B5 tutarlı + B1 10 m, LV 16 pozları", "yok", f"{B64}, {OX}, K3 LV 16 odometrisi", "b8_tut_10_lv", "arama"),
+    "b8_d_tut_lv": ("B8 B2d + B5 tutarlı, LV 16 pozları", "yok", f"{B64}, {OX}, K3 LV 16 odometrisi", "b8_d_tut_lv", "arama"),
+    "b8_d_tut_10_lv": ("B8 B2d + B5 tutarlı + B1 10 m, LV 16 pozları", "yok", f"{B64}, {OX}, K3 LV 16 odometrisi", "b8_d_tut_10_lv", "arama"),
+    "b7_tut_lv": ("B7 sabit desen + B5 tutarlı, LV 16 pozları", "yok", f"{OX}, K3 LV 16 odometrisi", "b7_tut_lv", "arama"),
 }
 
 
