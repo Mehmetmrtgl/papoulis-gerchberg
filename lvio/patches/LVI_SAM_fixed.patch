@@ -1,3 +1,36 @@
+diff --git a/src/lidar_odometry/mapOptmization.cpp b/src/lidar_odometry/mapOptmization.cpp
+index 89f034f..78da21d 100644
+--- a/src/lidar_odometry/mapOptmization.cpp
++++ b/src/lidar_odometry/mapOptmization.cpp
+@@ -143,8 +143,11 @@ public:
+     vector<gtsam::Pose3> loopPoseQueue;
+     vector<gtsam::noiseModel::Diagonal::shared_ptr> loopNoiseQueue;
+ 
++    int lvioIsaretMod = 0;   // lvio arama: 1 = işaretli (intensity < -500) noktalar anahtar kare bulutlarına eklenmez
++
+     mapOptimization()
+     {
++        nh.param<int>("/lvio/isaret_mod", lvioIsaretMod, 0);
+         ISAM2Params parameters;
+         parameters.relinearizeThreshold = 0.1;
+         parameters.relinearizeSkip = 1;
+@@ -1543,8 +1546,16 @@ public:
+         // save all the received edge and surf points
+         pcl::PointCloud<PointType>::Ptr thisCornerKeyFrame(new pcl::PointCloud<PointType>());
+         pcl::PointCloud<PointType>::Ptr thisSurfKeyFrame(new pcl::PointCloud<PointType>());
++        if (lvioIsaretMod == 1)
++        {
++            for (const auto &p : laserCloudCornerLastDS->points) if (!(p.intensity < -500.f)) thisCornerKeyFrame->push_back(p);
++            for (const auto &p : laserCloudSurfLastDS->points) if (!(p.intensity < -500.f)) thisSurfKeyFrame->push_back(p);
++        }
++        else
++        {
+         pcl::copyPointCloud(*laserCloudCornerLastDS,  *thisCornerKeyFrame);
+         pcl::copyPointCloud(*laserCloudSurfLastDS,    *thisSurfKeyFrame);
++        }
+ 
+         // save key frame cloud
+         cornerCloudKeyFrames.push_back(thisCornerKeyFrame);
 diff --git a/src/visual_odometry/visual_estimator/initial/initial_alignment.h b/src/visual_odometry/visual_estimator/initial/initial_alignment.h
 index 8e57aa7..68f9669 100644
 --- a/src/visual_odometry/visual_estimator/initial/initial_alignment.h

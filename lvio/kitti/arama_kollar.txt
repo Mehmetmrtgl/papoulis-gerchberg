@@ -1,0 +1,23 @@
+# KITTI arama deneyi, girdi kolları: <kol> <zbag.py argümanları>; {D} dizi, {FL16}/{LV16} K3 gerçek 16 koşusunun (_1) tum.txt'si.
+isr --sanal_isaret
+b1_10 --sanal_enfazla 10
+b1_15 --sanal_enfazla 15
+b2a_3 --lidar_px 3
+b2a_6 --lidar_px 6
+b2b --stereo_gecerli
+b2c_01 --duzlem_mutlak 0.1
+b2c_2y --duzlem_bagil 0.02
+b2d --halka_arasi
+b3_13 --sanal_halka 1,3
+b3_2 --sanal_halka 2
+b4_2 --seyrelt 2
+b4_4 --seyrelt 4
+b5_ort_fl --zamansal ortanca --zamansal_poz {FL16}
+b5_tut_fl --zamansal tutarli --zamansal_poz {FL16}
+b5_ort_lv --zamansal ortanca --zamansal_poz {LV16}
+b5_tut_lv --zamansal tutarli --zamansal_poz {LV16}
+b6_ekf --pg_konu pg_16_10
+b6_fl --pg_hesap {FL16} --pg_n 10
+b6_lv --pg_hesap {LV16} --pg_n 10
+b7 --desen sabit
+ref_ara --sanal_uzaklik ara

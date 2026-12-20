@@ -4,7 +4,7 @@
 # koşu klasörüne bellek_asimi.json yazılır, düğümler SIGKILL ile durdurulur (required="true": roslaunch çıkar, ic_kos.sh
 # düğümü ölü bulur). Kullanım: bellek_bekci.sh <günlük>
 set -u
-Z=/home/mehmet/papoulis-gerchberg-lvio/results/lvio/kitti_zengin
+Z=${Z:-/home/mehmet/papoulis-gerchberg-lvio/results/lvio/kitti_zengin}
 L=$1; SINIR_MB=${SINIR_MB:-51200}
 while true; do
   K=$(cat "$Z/su_an.txt" 2>/dev/null)

@@ -19,6 +19,18 @@ index 46664d2..c11138b 100644
    ros::Publisher pubLaserCloudFullRes;
    ros::Publisher pubNormal;
    ros::Publisher pubSubVisualMap;
+diff --git a/include/common_lib.h b/include/common_lib.h
+index 9de8a90..61f3031 100755
+--- a/include/common_lib.h
++++ b/include/common_lib.h
+@@ -109,6 +109,7 @@ typedef struct pointWithVar
+   Eigen::Matrix3d var;
+   Eigen::Matrix3d point_crossmat;
+   Eigen::Vector3d normal;
++  double lvio_w = 1.0;  // lvio arama: düzlem uydurma ağırlığı (işaretli noktalarda lvio/isaretli_agirlik)
+   pointWithVar()
+   {
+     var_nostate = Eigen::Matrix3d::Zero();
 diff --git a/include/preprocess.h b/include/preprocess.h
 index bf74f60..3b2980f 100755
 --- a/include/preprocess.h
@@ -51,21 +63,24 @@ index d5600b1..b536bc2 100755
    Matrix<double, DIM_STATE, DIM_STATE> G, H_T_H;
    MatrixXd K, H_sub_inv;
 diff --git a/include/voxel_map.h b/include/voxel_map.h
-index 21afaa3..29b4298 100644
+index 21afaa3..16a4b07 100644
 --- a/include/voxel_map.h
 +++ b/include/voxel_map.h
-@@ -49,6 +49,10 @@ typedef struct VoxelMapConfig
+@@ -49,6 +49,13 @@ typedef struct VoxelMapConfig
    double sliding_thresh;
    bool map_sliding_en;
    int half_map_size;
 +
 +  // lvio teşhis (varsayılan kapalı): işaretli nokta = indirgenmiş bulutta intensity < -500
 +  int lvio_isaret_mod_ = 0;                 // 0 kapalı; 1 işaretliler haritaya eklenmez; 2 işaretliler durum güncellemesinde kullanılmaz
-+  std::vector<double> lvio_isaretli_dept_;  // boş değilse işaretlilerin dept_err'i uzaklık kutusuna göre (0-10, 10-20, 20-40, 40+ m)
++  std::vector<double> lvio_isaretli_dept_;
++  double lvio_isaretli_agirlik_ = 1.0;     // lvio arama: işaretlilerin düzlem uydurma ağırlığı (1 kapalı)
++  // isaret_mod 3: işaretliler yalnız haritadaki düzleme yakınsa (build_single_residual, 3σ) eklenir;
++  //            4: işaretliler aynı 0.2 m voxel'de 3 ardışık LIO güncellemesinde görülünce eklenir  // boş değilse işaretlilerin dept_err'i uzaklık kutusuna göre (0-10, 10-20, 20-40, 40+ m)
  } VoxelMapConfig;
  
  typedef struct PointToPlane
-@@ -125,6 +129,7 @@ struct DS_POINT
+@@ -125,6 +132,7 @@ struct DS_POINT
  };
  
  void calcBodyCov(Eigen::Vector3d &pb, const float range_inc, const float degree_inc, Eigen::Matrix3d &cov);
@@ -73,18 +88,30 @@ index 21afaa3..29b4298 100644
  
  class VoxelOctoTree
  {
-@@ -215,6 +220,9 @@ public:
+@@ -174,6 +182,7 @@ public:
+     delete plane_ptr_;
+   }
+   void init_plane(const std::vector<pointWithVar> &points, VoxelPlane *plane);
++  void init_plane_agirlikli(const std::vector<pointWithVar> &points, VoxelPlane *plane);  // lvio arama
+   void init_octo_tree();
+   void cut_octo_tree();
+   void UpdateOctoTree(const pointWithVar &pv);
+@@ -215,6 +224,13 @@ public:
    std::vector<M3D> cross_mat_list_;
    std::vector<M3D> body_cov_list_;
    std::vector<pointWithVar> pv_list_;
 +  std::vector<char> isaretli_;      // lvio teşhis: feats_down_body_ ile aynı sıra
 +  long long lvio_eklenen_ = 0;      // lvio teşhis: UpdateVoxelMap'e verilen toplam nokta
 +  void lvio_harita_istatistik(std::ostream &os, double t);
++  bool lvio_duzleme_yakin(pointWithVar &pv);  // lvio arama (isaret_mod 3)
++  bool lvio_gecikmeli(const pointWithVar &pv);  // lvio arama (isaret_mod 4)
++  std::unordered_map<VOXEL_LOCATION, std::pair<long long, int>> lvio_gecikme_;
++  long long lvio_kare_ = 0;
    std::vector<PointToPlane> ptpl_list_;
  
    VoxelMapManager(VoxelMapConfig &config_setting, std::unordered_map<VOXEL_LOCATION, VoxelOctoTree *> &voxel_map)
 diff --git a/src/LIVMapper.cpp b/src/LIVMapper.cpp
-index 15af354..7868f94 100755
+index 15af354..e9ae9d7 100755
 --- a/src/LIVMapper.cpp
 +++ b/src/LIVMapper.cpp
 @@ -64,6 +64,12 @@ void LIVMapper::readParameters(ros::NodeHandle &nh)
@@ -147,17 +174,26 @@ index 15af354..7868f94 100755
    vio_manager->processFrame(LidarMeasures.measures.back().img, _pv_list, voxelmap_manager->voxel_map_, LidarMeasures.last_lio_update_time - _first_lidar_time);
  
    if (imu_prop_enable) 
-@@ -421,7 +446,21 @@ void LIVMapper::handleLIO()
+@@ -421,7 +446,30 @@ void LIVMapper::handleLIO()
            (-point_crossmat) * _state.cov.block<3, 3>(0, 0) * (-point_crossmat).transpose() + _state.cov.block<3, 3>(3, 3);
      voxelmap_manager->pv_list_[i].var = var;
    }
 -  voxelmap_manager->UpdateVoxelMap(voxelmap_manager->pv_list_);
-+  if (voxelmap_manager->config_setting_.lvio_isaret_mod_ == 1 && voxelmap_manager->isaretli_.size() == voxelmap_manager->pv_list_.size())
-+  {  // lvio teşhis: işaretli noktalar haritaya eklenmez
++  const int lvio_mod = voxelmap_manager->config_setting_.lvio_isaret_mod_;
++  if ((lvio_mod == 1 || lvio_mod == 3 || lvio_mod == 4) && voxelmap_manager->isaretli_.size() == voxelmap_manager->pv_list_.size())
++  {  // lvio teşhis/arama: işaretli noktalar haritaya eklenmez (1), düzleme yakınsa (3) ya da 3 ardışık karede görülünce (4) eklenir
 +    std::vector<pointWithVar> secili;
 +    secili.reserve(voxelmap_manager->pv_list_.size());
++    voxelmap_manager->lvio_kare_++;
 +    for (size_t i = 0; i < voxelmap_manager->pv_list_.size(); i++)
-+      if (!voxelmap_manager->isaretli_[i]) secili.push_back(voxelmap_manager->pv_list_[i]);
++    {
++      if (!voxelmap_manager->isaretli_[i]) { secili.push_back(voxelmap_manager->pv_list_[i]); continue; }
++      if (lvio_mod == 3 && voxelmap_manager->lvio_duzleme_yakin(voxelmap_manager->pv_list_[i])) secili.push_back(voxelmap_manager->pv_list_[i]);
++      if (lvio_mod == 4 && voxelmap_manager->lvio_gecikmeli(voxelmap_manager->pv_list_[i])) secili.push_back(voxelmap_manager->pv_list_[i]);
++    }
++    if (lvio_mod == 4 && voxelmap_manager->lvio_kare_ % 100 == 0)
++      for (auto it = voxelmap_manager->lvio_gecikme_.begin(); it != voxelmap_manager->lvio_gecikme_.end();)
++        it = (it->second.first < voxelmap_manager->lvio_kare_ - 1) ? voxelmap_manager->lvio_gecikme_.erase(it) : std::next(it);
 +    voxelmap_manager->UpdateVoxelMap(secili);
 +  }
 +  else
@@ -170,7 +206,7 @@ index 15af354..7868f94 100755
    std::cout << "[ LIO ] Update Voxel Map" << std::endl;
    _pv_list = voxelmap_manager->pv_list_;
    
-@@ -819,6 +858,19 @@ void LIVMapper::imu_cbk(const sensor_msgs::Imu::ConstPtr &msg_in)
+@@ -819,6 +867,19 @@ void LIVMapper::imu_cbk(const sensor_msgs::Imu::ConstPtr &msg_in)
    sig_buffer.notify_all();
  }
  
@@ -305,7 +341,7 @@ index 2ff8fd0..ef66090 100755
  {
    if (total_points == 0) return;
 diff --git a/src/voxel_map.cpp b/src/voxel_map.cpp
-index 01923cc..14c5879 100644
+index 01923cc..355514f 100644
 --- a/src/voxel_map.cpp
 +++ b/src/voxel_map.cpp
 @@ -11,6 +11,7 @@ which is included as part of this source code package.
@@ -316,16 +352,118 @@ index 01923cc..14c5879 100644
  
  void calcBodyCov(Eigen::Vector3d &pb, const float range_inc, const float degree_inc, Eigen::Matrix3d &cov)
  {
-@@ -47,6 +48,8 @@ void loadVoxelConfig(ros::NodeHandle &nh, VoxelMapConfig &voxel_config)
+@@ -47,6 +48,9 @@ void loadVoxelConfig(ros::NodeHandle &nh, VoxelMapConfig &voxel_config)
    nh.param<int>("lio/max_points_num", voxel_config.max_points_num_, 50);
    nh.param<int>("lio/max_iterations", voxel_config.max_iterations_, 5);
  
 +  nh.param<int>("lvio/isaret_mod", voxel_config.lvio_isaret_mod_, 0);  // lvio teşhis
 +  nh.param<vector<double>>("lvio/isaretli_dept_err", voxel_config.lvio_isaretli_dept_, vector<double>{});  // lvio teşhis
++  nh.param<double>("lvio/isaretli_agirlik", voxel_config.lvio_isaretli_agirlik_, 1.0);  // lvio arama
    nh.param<bool>("local_map/map_sliding_en", voxel_config.map_sliding_en, false);
    nh.param<int>("local_map/half_map_size", voxel_config.half_map_size, 100);
    nh.param<double>("local_map/sliding_thresh", voxel_config.sliding_thresh, 8);
-@@ -346,12 +349,24 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
+@@ -54,6 +58,8 @@ void loadVoxelConfig(ros::NodeHandle &nh, VoxelMapConfig &voxel_config)
+ 
+ void VoxelOctoTree::init_plane(const std::vector<pointWithVar> &points, VoxelPlane *plane)
+ {
++  for (const auto &pv_ : points)  // lvio arama: ağırlıklı noktalar varsa ağırlıklı uydurma
++    if (pv_.lvio_w != 1.0) { init_plane_agirlikli(points, plane); return; }
+   plane->plane_var_ = Eigen::Matrix<double, 6, 6>::Zero();
+   plane->covariance_ = Eigen::Matrix3d::Zero();
+   plane->center_ = Eigen::Vector3d::Zero();
+@@ -134,6 +140,91 @@ void VoxelOctoTree::init_plane(const std::vector<pointWithVar> &points, VoxelPla
+   }
+ }
+ 
++// lvio arama: init_plane'in ağırlıklı sürümü (ağırlık pointWithVar::lvio_w; hepsi 1 ise init_plane ile aynı formül)
++void VoxelOctoTree::init_plane_agirlikli(const std::vector<pointWithVar> &points, VoxelPlane *plane)
++{
++  plane->plane_var_ = Eigen::Matrix<double, 6, 6>::Zero();
++  plane->covariance_ = Eigen::Matrix3d::Zero();
++  plane->center_ = Eigen::Vector3d::Zero();
++  plane->normal_ = Eigen::Vector3d::Zero();
++  plane->points_size_ = points.size();
++  plane->radius_ = 0;
++  double W = 0;
++  for (auto pv : points)
++  {
++    plane->covariance_ += pv.lvio_w * pv.point_w * pv.point_w.transpose();
++    plane->center_ += pv.lvio_w * pv.point_w;
++    W += pv.lvio_w;
++  }
++  plane->center_ = plane->center_ / W;
++  plane->covariance_ = plane->covariance_ / W - plane->center_ * plane->center_.transpose();
++  Eigen::EigenSolver<Eigen::Matrix3d> es(plane->covariance_);
++  Eigen::Matrix3cd evecs = es.eigenvectors();
++  Eigen::Vector3cd evals = es.eigenvalues();
++  Eigen::Vector3d evalsReal;
++  evalsReal = evals.real();
++  Eigen::Matrix3f::Index evalsMin, evalsMax;
++  evalsReal.rowwise().sum().minCoeff(&evalsMin);
++  evalsReal.rowwise().sum().maxCoeff(&evalsMax);
++  int evalsMid = 3 - evalsMin - evalsMax;
++  Eigen::Vector3d evecMin = evecs.real().col(evalsMin);
++  Eigen::Vector3d evecMid = evecs.real().col(evalsMid);
++  Eigen::Vector3d evecMax = evecs.real().col(evalsMax);
++  Eigen::Matrix3d J_Q;
++  Eigen::Matrix3d J_Q1 = Eigen::Matrix3d::Identity() / W;
++  // && evalsReal(evalsMid) > 0.05
++  //&& evalsReal(evalsMid) > 0.01
++  if (evalsReal(evalsMin) < planer_threshold_)
++  {
++    for (int i = 0; i < points.size(); i++)
++    {
++      Eigen::Matrix<double, 6, 3> J;
++      Eigen::Matrix3d F;
++      for (int m = 0; m < 3; m++)
++      {
++        if (m != (int)evalsMin)
++        {
++          Eigen::Matrix<double, 1, 3> F_m =
++              points[i].lvio_w * (points[i].point_w - plane->center_).transpose() / (W * (evalsReal[evalsMin] - evalsReal[m])) *
++              (evecs.real().col(m) * evecs.real().col(evalsMin).transpose() + evecs.real().col(evalsMin) * evecs.real().col(m).transpose());
++          F.row(m) = F_m;
++        }
++        else
++        {
++          Eigen::Matrix<double, 1, 3> F_m;
++          F_m << 0, 0, 0;
++          F.row(m) = F_m;
++        }
++      }
++      J.block<3, 3>(0, 0) = evecs.real() * F;
++      J.block<3, 3>(3, 0) = points[i].lvio_w * J_Q1;
++      plane->plane_var_ += J * points[i].var * J.transpose();
++    }
++
++    plane->normal_ << evecs.real()(0, evalsMin), evecs.real()(1, evalsMin), evecs.real()(2, evalsMin);
++    plane->y_normal_ << evecs.real()(0, evalsMid), evecs.real()(1, evalsMid), evecs.real()(2, evalsMid);
++    plane->x_normal_ << evecs.real()(0, evalsMax), evecs.real()(1, evalsMax), evecs.real()(2, evalsMax);
++    plane->min_eigen_value_ = evalsReal(evalsMin);
++    plane->mid_eigen_value_ = evalsReal(evalsMid);
++    plane->max_eigen_value_ = evalsReal(evalsMax);
++    plane->radius_ = sqrt(evalsReal(evalsMax));
++    plane->d_ = -(plane->normal_(0) * plane->center_(0) + plane->normal_(1) * plane->center_(1) + plane->normal_(2) * plane->center_(2));
++    plane->is_plane_ = true;
++    plane->is_update_ = true;
++    if (!plane->is_init_)
++    {
++      plane->id_ = voxel_plane_id;
++      voxel_plane_id++;
++      plane->is_init_ = true;
++    }
++  }
++  else
++  {
++    plane->is_update_ = true;
++    plane->is_plane_ = false;
++  }
++}
++
+ void VoxelOctoTree::init_octo_tree()
+ {
+   if (temp_points_.size() > points_size_threshold_)
+@@ -346,12 +437,24 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
    // ekf_time = 0.0;
    // double t0 = omp_get_wtime();
  
@@ -351,15 +489,26 @@ index 01923cc..14c5879 100644
      body_cov_list_.push_back(var);
      point_this = extR_ * point_this + extT_;
      M3D point_crossmat;
-@@ -541,6 +556,7 @@ void VoxelMapManager::BuildVoxelMap()
+@@ -361,6 +464,9 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
+ 
+   vector<pointWithVar>().swap(pv_list_);
+   pv_list_.resize(feats_down_size_);
++  if (config_setting_.lvio_isaretli_agirlik_ != 1.0)  // lvio arama: işaretlilerin düzlem ağırlığı
++    for (size_t i = 0; i < pv_list_.size() && i < isaretli_.size(); i++)
++      if (isaretli_[i]) pv_list_[i].lvio_w = config_setting_.lvio_isaretli_agirlik_;
+ 
+   int rematch_num = 0;
+   MD(DIM_STATE, DIM_STATE) G, H_T_H, I_STATE;
+@@ -541,6 +647,8 @@ void VoxelMapManager::BuildVoxelMap()
  
    for (size_t i = 0; i < feats_down_world_->size(); i++)
    {
-+    if (config_setting_.lvio_isaret_mod_ == 1 && lvio_isaretli(feats_down_body_->points[i].intensity)) continue;  // lvio teşhis
++    if ((config_setting_.lvio_isaret_mod_ == 1 || config_setting_.lvio_isaret_mod_ == 3 || config_setting_.lvio_isaret_mod_ == 4) &&
++        lvio_isaretli(feats_down_body_->points[i].intensity)) continue;  // lvio teşhis/arama: ilk haritada işaretli yok
      pointWithVar pv;
      pv.point_w << feats_down_world_->points[i].x, feats_down_world_->points[i].y, feats_down_world_->points[i].z;
      V3D point_this(feats_down_body_->points[i].x, feats_down_body_->points[i].y, feats_down_body_->points[i].z);
-@@ -608,6 +624,7 @@ V3F VoxelMapManager::RGBFromVoxel(const V3D &input_point)
+@@ -608,6 +716,7 @@ V3F VoxelMapManager::RGBFromVoxel(const V3D &input_point)
  
  void VoxelMapManager::UpdateVoxelMap(const std::vector<pointWithVar> &input_points)
  {
@@ -367,7 +516,7 @@ index 01923cc..14c5879 100644
    float voxel_size = config_setting_.max_voxel_size_;
    float planer_threshold = config_setting_.planner_threshold_;
    int max_layer = config_setting_.max_layer_;
-@@ -655,12 +672,14 @@ void VoxelMapManager::BuildResidualListOMP(std::vector<pointWithVar> &pv_list, s
+@@ -655,12 +764,14 @@ void VoxelMapManager::BuildResidualListOMP(std::vector<pointWithVar> &pv_list, s
      index[i] = i;
      useful_ptpl[i] = false;
    }
@@ -382,7 +531,7 @@ index 01923cc..14c5879 100644
      pointWithVar &pv = pv_list[i];
      float loc_xyz[3];
      for (int j = 0; j < 3; j++)
-@@ -968,4 +987,42 @@ void VoxelMapManager::clearMemOutOfMap(const int& x_max,const int& x_min,const i
+@@ -968,4 +1079,87 @@ void VoxelMapManager::clearMemOutOfMap(const int& x_max,const int& x_min,const i
    }
    std::cout<<RED<<"[DEBUG]: Delete "<<delete_voxel_cout<<" root voxels"<<RESET<<"\n";
    // std::cout<<RED<<"[DEBUG]: Delete "<<delete_voxel_cout<<" voxels using "<<delete_time<<" s"<<RESET<<"\n";
@@ -426,4 +575,49 @@ index 01923cc..14c5879 100644
 +  os << std::fixed << std::setprecision(3) << t << " " << voxel_map_.size() << " " << n_uc << " " << n_nokta << " " << n_duzlem << " "
 +     << n_doymus << " " << lvio_eklenen_ << std::setprecision(7) << " " << yuzde(ozd, 0.1) << " " << yuzde(ozd, 0.5) << " "
 +     << yuzde(ozd, 0.9) << " " << yuzde(iz, 0.1) << " " << yuzde(iz, 0.5) << " " << yuzde(iz, 0.9) << std::endl;
++}
++
++// lvio arama (isaret_mod 3): nokta haritadaki düzleme BuildResidualListOMP'deki kuralla (build_single_residual, komşu voxel) eşleşiyor mu
++bool VoxelMapManager::lvio_duzleme_yakin(pointWithVar &pv)
++{
++  float voxel_size = config_setting_.max_voxel_size_;
++  float loc_xyz[3];
++  for (int j = 0; j < 3; j++)
++  {
++    loc_xyz[j] = pv.point_w[j] / voxel_size;
++    if (loc_xyz[j] < 0) { loc_xyz[j] -= 1.0; }
++  }
++  VOXEL_LOCATION position((int64_t)loc_xyz[0], (int64_t)loc_xyz[1], (int64_t)loc_xyz[2]);
++  auto iter = voxel_map_.find(position);
++  if (iter == voxel_map_.end()) return false;
++  VoxelOctoTree *current_octo = iter->second;
++  PointToPlane single_ptpl;
++  bool is_sucess = false;
++  double prob = 0;
++  build_single_residual(pv, current_octo, 0, is_sucess, prob, single_ptpl);
++  if (!is_sucess)
++  {
++    VOXEL_LOCATION near_position = position;
++    if (loc_xyz[0] > (current_octo->voxel_center_[0] + current_octo->quater_length_)) { near_position.x = near_position.x + 1; }
++    else if (loc_xyz[0] < (current_octo->voxel_center_[0] - current_octo->quater_length_)) { near_position.x = near_position.x - 1; }
++    if (loc_xyz[1] > (current_octo->voxel_center_[1] + current_octo->quater_length_)) { near_position.y = near_position.y + 1; }
++    else if (loc_xyz[1] < (current_octo->voxel_center_[1] - current_octo->quater_length_)) { near_position.y = near_position.y - 1; }
++    if (loc_xyz[2] > (current_octo->voxel_center_[2] + current_octo->quater_length_)) { near_position.z = near_position.z + 1; }
++    else if (loc_xyz[2] < (current_octo->voxel_center_[2] - current_octo->quater_length_)) { near_position.z = near_position.z - 1; }
++    auto iter_near = voxel_map_.find(near_position);
++    if (iter_near != voxel_map_.end()) { build_single_residual(pv, iter_near->second, 0, is_sucess, prob, single_ptpl); }
++  }
++  return is_sucess;
++}
++
++// lvio arama (isaret_mod 4): aynı 0.2 m voxel'de 3 ardışık LIO güncellemesinde görülen işaretli nokta (lvio_kare_ dışarıda artar)
++bool VoxelMapManager::lvio_gecikmeli(const pointWithVar &pv)
++{
++  const double v = 0.2;
++  VOXEL_LOCATION k((int64_t)std::floor(pv.point_w[0] / v), (int64_t)std::floor(pv.point_w[1] / v), (int64_t)std::floor(pv.point_w[2] / v));
++  auto &e = lvio_gecikme_[k];
++  if (e.first == lvio_kare_) return e.second >= 3;
++  e.second = (e.first == lvio_kare_ - 1) ? e.second + 1 : 1;
++  e.first = lvio_kare_;
++  return e.second >= 3;
 +}

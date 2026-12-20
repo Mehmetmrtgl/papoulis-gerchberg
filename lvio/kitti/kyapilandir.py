@@ -63,6 +63,10 @@ def main():
             m += "lvio:   # lvio teşhis (FAST-LIVO2_teshis.patch)\n" + "".join(
                 f"  {x.split('=', 1)[0]}: {x.split('=', 1)[1]}\n" for x in a.lvio_param)
         open(yol, "w").write(m)
+    if a.alg == "lvisam" and a.lvio_param:          # LVI-SAM arama yaması (LVI_SAM_arama.patch): /lvio/... parametreleri
+        assert not a.gorsel_kapali
+        yol = f"{a.cikti}/params_lidar.yaml"
+        open(yol, "a").write("\nlvio:\n" + "".join(f"  {x.split('=', 1)[0]}: {x.split('=', 1)[1]}\n" for x in a.lvio_param))
     open(f"{a.cikti}/konular.txt", "w").write("/imu_raw /camera/image_raw /camera/camera_info /points_raw\nkamera\n")
 
 

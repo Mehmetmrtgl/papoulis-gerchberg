@@ -50,6 +50,8 @@ import os
 import sys
 import time
 
+import cv2
+
 sys.path.insert(0, "/home/mehmet/papoulis-gerchberg/scripts/pg_harness")
 sys.path.insert(0, "/home/mehmet/papoulis-gerchberg/scripts/kitti")
 import pg_harness as h  # noqa: E402  (HARNESS_GPU=1: cupy)
@@ -104,10 +106,10 @@ class Dogrulama:
         return out
 
 
-def pg_okuyucu(dz):
+def pg_okuyucu(dz, konu="pg_16_1"):
     r = rosbag2_py.SequentialReader()
     r.open(rosbag2_py.StorageOptions(uri=f"{ko.CIKTI}/bag/{dz}", storage_id="mcap"), rosbag2_py.ConverterOptions("cdr", "cdr"))
-    r.set_filter(rosbag2_py.StorageFilter(topics=["/kitti/derinlik/pg_16_1"]))
+    r.set_filter(rosbag2_py.StorageFilter(topics=[f"/kitti/derinlik/{konu}"]))
     while r.has_next():
         _, veri, _ = r.read_next()
         m = deserialize_message(veri, Image)
@@ -135,6 +137,25 @@ def main():
     ap.add_argument("--sanal_isaret", action="store_true")
     ap.add_argument("--eski_isaret", action="store_true")
     ap.add_argument("--tekrar_say", action="store_true")
+    # arama kolları (docs/lvio_arama.md; hepsi varsayılan kapalı)
+    ap.add_argument("--kok", default="kitti_zengin")
+    ap.add_argument("--pg_konu", default="pg_16_1")
+    ap.add_argument("--lidar_px", type=float, default=0.0)
+    ap.add_argument("--stereo_gecerli", action="store_true")
+    ap.add_argument("--duzlem_mutlak", type=float, default=0.0)
+    ap.add_argument("--duzlem_bagil", type=float, default=0.0)
+    ap.add_argument("--halka_arasi", action="store_true")
+    ap.add_argument("--sanal_halka", default="")
+    ap.add_argument("--seyrelt", type=int, default=1)
+    ap.add_argument("--zamansal", default="")
+    ap.add_argument("--zamansal_poz", default="")
+    ap.add_argument("--desen", default="gercek")
+    ap.add_argument("--sanal_zaman", default="tetik")
+    ap.add_argument("--kopya_hepsi", action="store_true")
+    ap.add_argument("--kopya_360", action="store_true")
+    ap.add_argument("--pg_hesap", default="")
+    ap.add_argument("--pg_n", type=int, default=10)
+    ap.add_argument("--pg_denetle", action="store_true")
     a = ap.parse_args()
     var = a.varyant
     assert not var or a.tur in ("pg64", "z16x10")
@@ -158,7 +179,28 @@ def main():
         d_ = d_[np.argsort(d_[:, 0], kind="stable")]
         poz_ac = ko.PozTablosu(d_[:, 0] - BAZ, d_[:, 1:4], d_[:, 4:8],
                                T_ek=np.linalg.inv(kal["T_velo_imu"]) if a.poz_cerceve == "imu" else None)
-    cik = f"{KOK}/results/lvio/kitti_zengin/bag/{dz}"
+    cik = f"{KOK}/results/lvio/{a.kok}/bag/{dz}"
+    zpoz = None
+    if a.zamansal:
+        assert a.zamansal in ("ortanca", "tutarli") and a.zamansal_poz
+        d_ = np.loadtxt(a.zamansal_poz).reshape(-1, 8)
+        d_ = d_[np.argsort(d_[:, 0], kind="stable")]
+        zpoz = ko.PozTablosu(d_[:, 0] - BAZ, d_[:, 1:4], d_[:, 4:8], T_ek=np.linalg.inv(kal["T_velo_imu"]))
+    shalka = {int(x) for x in a.sanal_halka.split(",") if x}
+    pgh = None
+    if a.pg_hesap:                                                  # B6: PG'yi burada hesapla (k_derinlik.py'nin pg_16_n kolu)
+        import k_derinlik as kd
+        from types import SimpleNamespace
+        T_iv = np.linalg.inv(kal["T_velo_imu"])
+        if a.pg_hesap == "ekf":
+            pz_ = ko.PozTablosu.tum(f"{ko.CIKTI}/ekf/{dz}.tum", T_ek=T_iv)
+        else:
+            d_ = np.loadtxt(a.pg_hesap).reshape(-1, 8)
+            d_ = d_[np.argsort(d_[:, 0], kind="stable")]
+            pz_ = ko.PozTablosu(d_[:, 0] - BAZ, d_[:, 1:4], d_[:, 4:8], T_ek=T_iv)
+        pgh = dict(kd=kd, poz=pz_, gecmis=[], hm=ko.halka_kumesi("16"),
+                   CI=SimpleNamespace(k=[K[0, 0], 0.0, K[0, 2], 0.0, K[1, 1], K[1, 2], 0.0, 0.0, 1.0]),
+                   T_X=(xp.asarray(Tc[:3, :3].astype(np.float32)), xp.asarray(Tc[:3, 3].astype(np.float32))))
     os.makedirs(cik, exist_ok=True)
     k3 = f"../../../../kitti_kanal/bag/{dz}"
     for kol in ((var,) if var and not tara else () if var else ("pg64", "z16x10")):
@@ -190,7 +232,13 @@ def main():
     gecmis = []                                                    # (kare, dünya noktaları, yeni halka, intensity, kimlik)
     sapma = np.array([float(x) for x in a.sapma_kutu.split(",")])
     tekrar = {}                                                    # kare -> (bulut sayısı, seyreltme benzetimiyle sayı)
-    pg_it = pg_okuyucu(dz) if yap_pg else None
+    pg_it = pg_okuyucu(dz, a.pg_konu) if yap_pg else None
+    st_it = pg_okuyucu(dz, "stereo") if yap_pg and (a.stereo_gecerli or a.pg_hesap) else None
+    say["pg_denetim_fark"], say["pg_denetim_gecerli_fark"] = [], []
+    pg_gecmis = []                                                 # zamansal: (tetik, PG) son 3 kare
+    for k_ in ("pg_lidar_px_atilan", "pg_stereo_atilan", "pg_duzlem_atilan", "pg_halka_arasi_atilan", "pg_halka_atilan",
+               "pg_seyrelt_atilan", "pg_zamansal_atilan", "pg_komsu_yok", "pg_dogrulama_eslesmeyen"):
+        say[k_] = []
     def pg_kare(i, p, p4, r, tn, tk, L, m16, i16):
         # --- PG görüntüsü (damga = tetik)
         ts, PG = next(pg_it)
@@ -198,27 +246,78 @@ def main():
             ts, PG = next(pg_it)
         assert abs(ts - tk) < 1e-4, f"kare {i}: pg damgası {ts} ≠ tetik {tk}"
         say["pg_damga_fark_ms"].append(1e3 * (ts - tk))
-        # --- pg64: gizlenen halkalar
-        gi = np.flatnonzero(~m16)
-        Lg = L[gi]
-        Pc = Lg @ Rc.T + tc
-        with np.errstate(divide="ignore", invalid="ignore"):
-            u = np.round(Pc[:, 0] * K[0, 0] / Pc[:, 2] + K[0, 2])
-            v = np.round(Pc[:, 1] * K[1, 1] / Pc[:, 2] + K[1, 2])
-        ic = (Pc[:, 2] > 0) & (u >= 0) & (u < W) & (v >= 0) & (v < H)
-        gi, Lg, u, v = gi[ic], Lg[ic], u[ic].astype(int), v[ic].astype(int)
-        Z = PG[v, u].astype(np.float64)
-        var_ = np.isfinite(Z) & (Z > 0)
-        g = np.linalg.norm(Lg, axis=1)
-        d = Lg / g[:, None]
-        dz_ = d @ Rc[2]
-        with np.errstate(divide="ignore", invalid="ignore"):
-            s = (Z - tc[2]) / dz_
-        iyi = var_ & np.isfinite(s) & (s > 0)
-        say["gizli_kamera"].append(int(len(gi)))
-        say["gizli_pg_yok"].append(int((~var_).sum()))
-        say["gizli_s_negatif"].append(int((var_ & ~iyi).sum()))
-        say["gizli_dolu"].append(int(iyi.sum()))
+        ST = None
+        if st_it is not None:
+            ts2, ST = next(st_it)
+            while ts2 < tk - 1e-4:
+                ts2, ST = next(st_it)
+            assert abs(ts2 - tk) < 1e-4, f"kare {i}: stereo damgası {ts2} ≠ tetik {tk}"
+        L16, r16 = L[i16], r[i16]
+        if pgh is not None:
+            hm = pgh["hm"]
+            sec_ = hm[r]
+            pgh["gecmis"].append((i, ko.dunyaya(p[sec_], tn[sec_], pgh["poz"]), r[sec_]))
+            pgh["gecmis"][:] = [x for x in pgh["gecmis"] if x[0] > i - a.pg_n]
+            parca = [ko.sensore(x[1], pgh["poz"], tk) for x in pgh["gecmis"]]
+            pts = np.concatenate(parca)
+            pts = pts[pgh["kd"].kapi(pts)].astype(np.float32)
+            pts_x = xp.asarray(pts)
+            if a.pg_n > 1:
+                gor = h.pgm.visible_mask(pts_x, xp.asarray(parca[-1].astype(np.float32)),
+                                         xp.asarray(pgh["gecmis"][-1][2].astype(np.int32)), VIS_TAU, az_bins=AZ_BINS)
+                pts_x = pts_x[gor]
+            vlp = pgh["kd"].izdusum(pts_x, pgh["CI"], (H, W), pgh["T_X"])
+            S_x = xp.asarray(ST)
+            S_pre = h.pgm.zed_preproc(S_x.copy(), h.ZED_MAX)
+            yay, _, _, _ = h.pg_calistir(S_x.copy(), S_pre.copy(), vlp.copy(), "B", "lidar", **pgh["kd"].PG_AYAR)
+            PGh = h.np_(yay).astype(np.float32)
+            if a.pg_denetle:
+                fa, fb = np.isfinite(PG) & (PG > 0), np.isfinite(PGh) & (PGh > 0)
+                say["pg_denetim_gecerli_fark"].append(int((fa != fb).sum()))
+                say["pg_denetim_fark"].append(float(np.max(np.abs(PG[fa & fb] - PGh[fa & fb]))) if (fa & fb).any() else 0.0)
+            PG = PGh
+        kopya = a.kopya_360 or a.kopya_hepsi
+        if a.desen == "sabit":
+            # --- sabit desen: gizli halkaların kaçıklık modeli yönleri × 0.18° azimut adımı (64 kanal yer bilgisi yok)
+            c_ = sabit_desen(PG, L, r, Rc, tc, K, H, W)
+            gi = None
+            rr, az, o_, d, u, v, s, iyi, g = (c_[k] for k in ("rr", "az", "o", "d", "u", "v", "s", "iyi", "g"))
+            say["gizli_kamera"].append(int(c_["aday"]))
+            say["gizli_pg_yok"].append(int(c_["pg_yok"]))
+            say["gizli_s_negatif"].append(0)
+            say["gizli_dolu"].append(int(iyi.sum()))
+            say["pg_dogrulama_eslesmeyen"].append(int((iyi & ~np.isfinite(g)).sum()))
+        else:
+            # --- pg64: gizlenen halkalar
+            gi = np.flatnonzero(~m16)
+            Lg = L[gi]
+            if a.kopya_360:
+                ic = np.ones(len(gi), bool)
+                u = v = np.zeros(len(gi), int)
+            else:
+                Pc = Lg @ Rc.T + tc
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    u = np.round(Pc[:, 0] * K[0, 0] / Pc[:, 2] + K[0, 2])
+                    v = np.round(Pc[:, 1] * K[1, 1] / Pc[:, 2] + K[1, 2])
+                ic = (Pc[:, 2] > 0) & (u >= 0) & (u < W) & (v >= 0) & (v < H)
+            gi, Lg, u, v = gi[ic], Lg[ic], u[ic].astype(int), v[ic].astype(int)
+            Z = PG[v, u].astype(np.float64)
+            var_ = np.isfinite(Z) & (Z > 0)
+            g = np.linalg.norm(Lg, axis=1)
+            d = Lg / g[:, None]
+            dz_ = d @ Rc[2]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                s = (Z - tc[2]) / dz_
+            iyi = var_ & np.isfinite(s) & (s > 0)
+            if kopya:
+                s, iyi = g.copy(), np.ones(len(g), bool)
+            say["gizli_kamera"].append(int(len(gi)))
+            say["gizli_pg_yok"].append(int((~var_).sum()))
+            say["gizli_s_negatif"].append(int((var_ & ~iyi).sum()))
+            say["gizli_dolu"].append(int(iyi.sum()))
+            rr = r[gi]
+            az = ko.azimut(Lg)
+            o_ = np.zeros_like(d)
         if a.kenar > 0:
             Zk = np.where(np.isfinite(PG) & (PG > 0), PG, np.nan).astype(np.float64)
             kenar = np.zeros(Zk.shape, bool)
@@ -230,6 +329,26 @@ def main():
                     kenar |= np.abs(K_ - Zk) / Zk > a.kenar
             kn = kenar[v, u] & iyi
             say["pg_kenar_atilan"].append(int(kn.sum()))
+            iyi &= ~kn
+        if a.lidar_px > 0:
+            Pc16 = L16 @ Rc.T + tc
+            with np.errstate(divide="ignore", invalid="ignore"):
+                u16 = np.round(Pc16[:, 0] * K[0, 0] / Pc16[:, 2] + K[0, 2])
+                v16 = np.round(Pc16[:, 1] * K[1, 1] / Pc16[:, 2] + K[1, 2])
+            ic16 = (Pc16[:, 2] > 0) & (u16 >= 0) & (u16 < W) & (v16 >= 0) & (v16 < H)
+            im = np.full((H, W), 255, np.uint8)
+            im[v16[ic16].astype(int), u16[ic16].astype(int)] = 0
+            uz_px = cv2.distanceTransform(im, cv2.DIST_L2, 5)
+            kn = iyi & (uz_px[v, u] > a.lidar_px)
+            say["pg_lidar_px_atilan"].append(int(kn.sum()))
+            iyi &= ~kn
+        if ST is not None and a.stereo_gecerli:
+            kn = iyi & ~(np.isfinite(ST[v, u]) & (ST[v, u] > 0))
+            say["pg_stereo_atilan"].append(int(kn.sum()))
+            iyi &= ~kn
+        if shalka:
+            kn = iyi & ~np.isin(rr % 4, list(shalka))
+            say["pg_halka_atilan"].append(int(kn.sum()))
             iyi &= ~kn
         if a.sanal_uzaklik != "pg":
             kb = np.searchsorted([10.0, 20.0, 40.0], g, side="right")
@@ -245,22 +364,110 @@ def main():
                     m_ = np.flatnonzero(iyi & (kb == b))
                     s2[m_] = g[m_] + ec[rng.permutation(m_)]
                 s = s2
+            elif a.sanal_uzaklik == "ara":
+                pass
             else:
                 raise SystemExit("bilinmeyen --sanal_uzaklik")
-            iyi &= s > 0
-        dog.ekle(s[iyi], g[iyi])
+            if a.sanal_uzaklik != "ara":
+                iyi &= s > 0
+        if a.duzlem_mutlak > 0 or a.duzlem_bagil > 0 or a.halka_arasi or a.sanal_uzaklik == "ara":
+            kc = halka_komsu(L16, r16, az, rr)
+            say["pg_komsu_yok"].append(int((iyi & ~kc["gec"]).sum()))
+            iyi &= kc["gec"]
+            gu = np.linalg.norm(L16[kc["uy"]], axis=1)
+            gl = np.linalg.norm(L16[kc["ay"]], axis=1)
+            if a.sanal_uzaklik == "ara":
+                s = gu + (rr % 4) / 4.0 * (gl - gu)
+                iyi &= s > 0
+            X_ = o_ + d * s[:, None]
+            menzil = np.linalg.norm(X_, axis=1)
+            if a.halka_arasi:
+                kn = iyi & ~((menzil >= np.minimum(gu, gl)) & (menzil <= np.maximum(gu, gl)))
+                say["pg_halka_arasi_atilan"].append(int(kn.sum()))
+                iyi &= ~kn
+            if a.duzlem_mutlak > 0 or a.duzlem_bagil > 0:
+                P4 = L16[np.stack([kc["us"], kc["ua"], kc["as"], kc["aa"]], 1)]          # (n, 4, 3)
+                c4 = P4.mean(1)
+                C4 = np.einsum("nki,nkj->nij", P4 - c4[:, None], P4 - c4[:, None])
+                _, V4 = np.linalg.eigh(C4)
+                nrm = V4[:, :, 0]
+                uz = np.abs(np.einsum("ni,ni->n", X_ - c4, nrm))
+                esik = a.duzlem_mutlak if a.duzlem_mutlak > 0 else a.duzlem_bagil * menzil
+                kn = iyi & ~(uz <= esik)
+                say["pg_duzlem_atilan"].append(int(kn.sum()))
+                iyi &= ~kn
+        if zpoz is not None:
+            Rn, pn = zpoz.poz([tk])
+            sk = []
+            for tk_, PGk in pg_gecmis:
+                Rk, pk = zpoz.poz([tk_])
+                A_ = Rk[0].T @ Rn[0]
+                al = (d @ A_.T) @ Rc[2]
+                be = ((o_ @ Rn[0].T + pn[0] - pk[0]) @ Rk[0]) @ Rc[2] + tc[2]
+                Xk = (o_ + d * s[:, None]) @ A_.T + Rk[0].T @ (pn[0] - pk[0])
+                Pk = Xk @ Rc.T + tc
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    uk = np.round(Pk[:, 0] * K[0, 0] / Pk[:, 2] + K[0, 2])
+                    vk = np.round(Pk[:, 1] * K[1, 1] / Pk[:, 2] + K[1, 2])
+                okk = iyi & (Pk[:, 2] > 0) & (uk >= 0) & (uk < W) & (vk >= 0) & (vk < H)
+                Zk_ = np.full(len(s), np.nan)
+                Zk_[okk] = PGk[vk[okk].astype(int), uk[okk].astype(int)]
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    s_ = np.where(np.isfinite(Zk_) & (Zk_ > 0), (Zk_ - be) / al, np.nan)
+                s_[~(s_ > 0)] = np.nan
+                sk.append(s_)
+            pg_gecmis.append((tk, PG))
+            del pg_gecmis[:-3]
+            if a.zamansal == "ortanca":
+                if sk:
+                    s = np.nanmedian(np.stack([s] + sk), axis=0)
+            else:
+                tut = np.zeros(len(s), bool)
+                if len(sk) == 3:
+                    S_ = np.stack(sk)
+                    with np.errstate(invalid="ignore"):
+                        tut = np.all(np.abs(S_ - s) / s < 0.03, axis=0)
+                kn = iyi & ~tut
+                say["pg_zamansal_atilan"].append(int(kn.sum()))
+                iyi &= ~kn
+        Xall = o_ + d * s[:, None]
+        menzil = np.linalg.norm(Xall, axis=1)
+        dm = iyi & np.isfinite(g)
+        dog.ekle(menzil[dm], g[dm])
         if a.sanal_enfazla > 0:
-            uz = iyi & (s > a.sanal_enfazla)
+            uz = iyi & (menzil > a.sanal_enfazla)
             say["pg_sanal_uzak_atilan"].append(int(uz.sum()))
             iyi &= ~uz
-        Xs = d[iyi] * s[iyi][:, None]
-        hs = (63 - r[gi[iyi]]).astype(np.uint16)
+        if a.seyrelt > 1:
+            sec = np.zeros(len(iyi), bool)
+            for k_ in np.unique(rr[iyi]):
+                q = np.flatnonzero(iyi & (rr == k_))
+                q = q[np.argsort(az[q], kind="stable")]
+                sec[q[::a.seyrelt]] = True
+            say["pg_seyrelt_atilan"].append(int((iyi & ~sec).sum()))
+            iyi &= sec
+        Xs = Xall[iyi]
+        hs = (63 - rr[iyi]).astype(np.uint16)
+        if a.sanal_zaman == "kendi":
+            tv = tn[gi[iyi]] if gi is not None else ko.nokta_zamani(Xs, D.t_bas[i], D.t_son[i])
+            Rt, pt = ekf.poz([tk])
+            Xw = Xs @ Rt[0].T + pt[0]                              # L = sensore(., ekf, tk) tersi (tam tk)
+            tb = np.round(tv / 0.001) * 0.001
+            uq, inv = np.unique(tb, return_inverse=True)
+            Rq, pq = ekf.poz(uq)
+            Xs = np.einsum("nji,nj->ni", Rq[inv], Xw - pq[inv])
+        else:
+            tv = np.full(len(Xs), tk)
         # gerçek 16 kanal: ham konum, ham zaman
         xyz = np.concatenate([p[i16], Xs]).astype(np.float32)
-        inten = np.concatenate([p4[i16, 3], np.full(len(Xs), -1000.0 if a.sanal_isaret else 0.0, np.float32)])
+        isn = p4[gi[iyi], 3] if kopya else np.full(len(Xs), -1000.0 if a.sanal_isaret else 0.0, np.float32)
+        inten = np.concatenate([p4[i16, 3], isn])
         ring = np.concatenate([(63 - r[i16]).astype(np.uint16), hs])
-        tt = np.concatenate([tn[i16] - D.t_bas[i], np.full(len(Xs), tk - D.t_bas[i])])
+        tt = np.concatenate([tn[i16] - D.t_bas[i], tv - D.t_bas[i]])
         so = np.argsort(tt, kind="stable")
+        if a.sanal_zaman == "kendi" and gi is not None:              # K3 bag'i gibi: ham sıra, sonra zamana göre kararlı
+            o1 = np.argsort(np.concatenate([i16, gi[iyi]]), kind="stable")
+            so = o1[np.argsort(tt[o1], kind="stable")]
         bag_pg.yaz("/points_raw", o.bulut_msg(D.t_bas[i] + BAZ, "velodyne", xyz[so], inten[so], ring[so], tt[so], i),
                    int(round((D.t_son[i] + BAZ) * 1e9)))
         say["pg_nokta"].append(int(len(xyz)))
@@ -378,6 +585,15 @@ def main():
         kayit["dogrulama"] = dog.ozet()
         if say["pg_kenar_atilan"]:
             kayit["pg64"]["kenar_atilan_toplam"] = int(np.sum(say["pg_kenar_atilan"]))
+        for k_ in ("pg_lidar_px_atilan", "pg_stereo_atilan", "pg_duzlem_atilan", "pg_halka_arasi_atilan", "pg_halka_atilan",
+                   "pg_seyrelt_atilan", "pg_zamansal_atilan", "pg_komsu_yok", "pg_dogrulama_eslesmeyen", "pg_sanal_uzak_atilan"):
+            if say[k_]:
+                kayit["pg64"][k_[3:] + "_toplam"] = int(np.sum(say[k_]))
+        kayit["pg64"]["sanal_ortalama"] = float(np.mean(say["pg_sanal"]))
+        if say["pg_denetim_fark"]:
+            kayit["pg64"]["pg_denetim"] = dict(en_buyuk_fark_m=float(np.max(say["pg_denetim_fark"])),
+                                              gecerlilik_farkli_piksel_toplam=int(np.sum(say["pg_denetim_gecerli_fark"])))
+        kayit["secenekler"] = {k: v for k, v in vars(a).items() if k not in ("dizi", "varyant", "tur", "kare_sayisi", "ornek")}
     if var:
         kayit["varyant"] = var
         np.savez_compressed(f"{cik}/sayim_{var}.npz", **{k: np.array(v) for k, v in say.items() if v})
@@ -389,6 +605,88 @@ def main():
                         deger=np.array([dog.v[k[0]] for k in KUTU]), **{k: np.array(v) for k, v in say.items()})
     json.dump(kayit, open(f"{cik}/kayit.json", "w"), indent=1, ensure_ascii=False)
     print("bitti " + json.dumps(kayit, ensure_ascii=False), flush=True)
+
+
+def halka_komsu(L16, r16, az, rr, en_fazla=0.5):
+    """Her sanal nokta (halka rr, 0 = en üst; azimut az, °) için üstteki (rr − rr % 4) ve alttaki (+4) gerçek halkada
+    azimutça kuşatan iki nokta (sol/sağ) ve en yakını (L16 indisleri). gec: iki halkada da kuşatan noktalar ≤ en_fazla°."""
+    n = len(az)
+    out = {k: np.zeros(n, np.int64) for k in ("us", "ua", "as", "aa", "uy", "ay")}
+    gec = {"u": np.zeros(n, bool), "a": np.zeros(n, bool)}
+    az16 = ko.azimut(L16)
+    ust = rr - rr % 4
+    for R in range(0, 64, 4):
+        idx = np.flatnonzero(r16 == R)
+        if len(idx) < 2:
+            continue
+        o_ = np.argsort(az16[idx], kind="stable")
+        ids, azs = idx[o_], az16[idx][o_]
+        for rol, hedef in (("u", ust == R), ("a", ust + 4 == R)):
+            q = np.flatnonzero(hedef)
+            if not len(q):
+                continue
+            j = np.clip(np.searchsorted(azs, az[q]), 1, len(azs) - 1)
+            dsol, dsag = az[q] - azs[j - 1], azs[j] - az[q]
+            out[rol + "s"][q], out[rol + "a"][q] = ids[j - 1], ids[j]
+            out[rol + "y"][q] = np.where(np.abs(dsol) <= np.abs(dsag), ids[j - 1], ids[j])
+            gec[rol][q] = (np.abs(dsol) <= en_fazla) & (np.abs(dsag) <= en_fazla)
+    out["gec"] = gec["u"] & gec["a"]
+    return out
+
+
+SABIT_ADIM = 0.18                          # HDL-64E azimut adımı (°)
+
+
+def sabit_desen(PG, L, r, Rc, tc, K, H, W, dongu=4):
+    """Gizli 48 halkanın ışınları: lazer k için köken (0, 0, h_k), h_k = c_k·π/180 m, yükselme θ_k (k_ortak.KACIK_THETA /
+    KACIK_C: yükselme ≈ θ_k + c_k / uzaklık), azimut −70..70° 0.18° adımla. Işın boyunca t: piksel PG'den, t = (Z − t_z −
+    (R o)_z) / (R u)_z, piksel yeni noktadan (dongu kez). Doğrulama: aynı halkanın deskew'li gerçek noktalarından azimutça
+    0.09° içindeki en yakını (g = onun uzaklığı)."""
+    kl = np.array([k for k in range(64) if k % 4 != 0])
+    azg = np.arange(-70.0, 70.0 + 1e-9, SABIT_ADIM)
+    rr = np.repeat(kl, len(azg))
+    az = np.tile(azg, len(kl))
+    th = np.radians(ko.KACIK_THETA[rr])
+    ar = np.radians(az)
+    d = np.stack([np.cos(th) * np.cos(ar), np.cos(th) * np.sin(ar), np.sin(th)], 1)
+    o_ = np.zeros_like(d)
+    o_[:, 2] = np.radians(ko.KACIK_C[rr])
+    t = np.full(len(d), 20.0)
+    iyi = np.ones(len(d), bool)
+    u = v = np.zeros(len(d), int)
+    for _ in range(dongu):
+        X = o_ + d * t[:, None]
+        Pc = X @ Rc.T + tc
+        with np.errstate(divide="ignore", invalid="ignore"):
+            uf = np.round(Pc[:, 0] * K[0, 0] / Pc[:, 2] + K[0, 2])
+            vf = np.round(Pc[:, 1] * K[1, 1] / Pc[:, 2] + K[1, 2])
+        ic = iyi & (Pc[:, 2] > 0) & (uf >= 0) & (uf < W) & (vf >= 0) & (vf < H)
+        u = np.where(ic, uf, 0).astype(int)
+        v = np.where(ic, vf, 0).astype(int)
+        Z = np.where(ic, PG[v, u], np.nan).astype(np.float64)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t_ = (Z - tc[2] - (o_ @ Rc[2])) / (d @ Rc[2])
+        if _ == 0:
+            aday = int(ic.sum())
+            pg_yok = int((ic & ~(np.isfinite(Z) & (Z > 0))).sum())
+        iyi = ic & np.isfinite(t_) & (t_ > 0)
+        t = np.where(iyi, t_, 20.0)
+    keep = np.flatnonzero(iyi)
+    rr, az, d, o_, u, v, t = rr[keep], az[keep], d[keep], o_[keep], u[keep], v[keep], t[keep]
+    g = np.full(len(keep), np.nan)
+    azL = ko.azimut(L)
+    for k in kl:
+        q = np.flatnonzero(rr == k)
+        idx = np.flatnonzero(r == k)
+        if not len(q) or len(idx) < 2:
+            continue
+        o2 = np.argsort(azL[idx], kind="stable")
+        ids, azs = idx[o2], azL[idx][o2]
+        j = np.clip(np.searchsorted(azs, az[q]), 1, len(azs) - 1)
+        jj = np.where(np.abs(az[q] - azs[j - 1]) <= np.abs(azs[j] - az[q]), j - 1, j)
+        ok = np.abs(azs[jj] - az[q]) <= SABIT_ADIM / 2
+        g[q[ok]] = np.linalg.norm(L[ids[jj[ok]]], axis=1)
+    return dict(rr=rr, az=az, o=o_, d=d, u=u, v=v, s=t, iyi=np.ones(len(keep), bool), g=g, aday=aday, pg_yok=pg_yok)
 
 
 def voxel_sec(pts, v):
