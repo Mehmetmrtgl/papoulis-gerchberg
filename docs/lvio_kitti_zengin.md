@@ -704,3 +704,165 @@ Bellek sınırı aşımları:
   başına 774–1 869 fazla.
 - K3 `kk_lv_16_05_1` pozları dizinin son 0.31 s'sini kapsamıyor; son karelerde doğrusal uzatma kullanıldı (şekilde son karedeki
   370 m / 100°'lik göreli hata). Ayrışma bölgesinde uzatma yok.
+
+## 12. FAST-LIVO2 teşhis
+
+Amaç: pg64 ve 16 + 10 tarama kollarının gerçek 16 kanaldan kötü olma nedeni. Yalnız FAST-LIVO2; önce 07, sonra 09. 07'de her
+yeni kol 3 koşu, 09'da 1 koşu. Aşama 2 başlatılmadı.
+
+### 12.1 Yöntem
+
+- Yama: `lvio/patches/FAST-LIVO2_teshis.patch` (tamamı `lvio/patches/FAST-LIVO2.patch`). Bütün seçenekler varsayılan kapalı.
+  - İşaretli nokta: seyreltme ve 0.1 m VoxelGrid'den sonra yoğunluğu −500'ün altında olan nokta. Bag'de sanal (ya da eski
+    tarama) noktalarına −1000 (ya da I − 1000) yazılıyor. VoxelGrid yoğunluğu ortaladığından aynı voxel'e düşen işaretli ve
+    işaretsiz noktalarda işaret yaklaşık.
+  - `lvio/isaret_mod` 1: işaretli noktalar haritaya eklenmiyor; 2: işaretli noktalar durum güncellemesinde kullanılmıyor.
+  - `lvio/isaretli_dept_err`: işaretli noktaların uzaklık std'si 4 kutuda (0–10 / 10–20 / 20–40 / 40+ m); işaretsiz
+    noktalar `dept_err` 0.02.
+  - `lvio/harita_istatistik_adim` 50: 50 LIO güncellemesinde bir harita istatistiği (kök voxel, uç düğüm, saklanan nokta,
+    düzlem, doymuş uç düğüm, haritaya verilen toplam nokta, düzlem min özdeğer ve plane_var izi dağılımı).
+  - Yamalı yapı, kipler kapalıyken gerçek 64 07'de 0.29 m (K3 0.28–0.30).
+- Bag'ler (`zbag.py --varyant`): pg64 ile aynı bulut ve nokta sayısı.
+  - pg64_kopya: sanal uzaklık = aynı yöndeki gerçek 64 uzaklığı.
+  - pg64_sapma: gerçek uzaklık + o dizinin kutu ortalama sapması.
+  - pg64_gurultu: gerçek uzaklık + o dizinin kutu içi merkezlenmiş PG hatalarının kare başına rastgele permütasyonu.
+  - pg64_kenar: PG görüntüsünde 4 komşudan birine bağıl fark > %10 olan pikseller atıldı.
+  - 16x10_gt: 16x10_vox birikimi GT pozlarıyla.
+  - 16x10_eski: 16x10_vox, eski taramaların noktaları işaretli (B3 için).
+  - A4/A5 için pg64 sanal noktaları işaretli bag (pg64isr).
+- Kutu değerleri (derinlik doğrulaması, gerçek 64'e göre, 0–10 / 10–20 / 20–40 / 40+ m):
+
+| dizi | sapma (m) | ortalama \|e\| (m) |
+|---|---|---|
+| 07 | +1.3974 / +0.3706 / −0.2149 / −1.4162 | 1.5622 / 1.0370 / 2.0478 / 5.3843 |
+| 09 | +0.7484 / +0.4597 / +0.1348 / −0.4815 | 0.8688 / 0.9680 / 2.1926 / 5.5506 |
+
+- Bag doğrulaması, 0–10 m kutusu: ortalama \|e\| / ortalama sapma (m).
+
+| bag | 07 | 09 |
+|---|---|---|
+| pg64 | 1.56 / +1.40 | 0.87 / +0.75 |
+| pg64_kopya | 0 / 0 | 0 / 0 |
+| pg64_sapma | 1.40 / +1.40 | 0.75 / +0.75 |
+| pg64_gurultu | 2.72 / +0.01 | 1.49 / +0.00 |
+| pg64_kenar | 1.16 / +0.99 | 0.66 / +0.54 |
+
+- pg64_kenar atılan nokta: 07 192 669 (dolu sanal noktaların %1.5'i), 09 260 412 (%1.3). Tüm kutular: 07 \|e\| 1.28 m, sapma
+  +0.34 m; 09 \|e\| 1.22 m, sapma +0.27 m.
+- 0–10 m'de PG hatası çarpık: 07 ortanca bağıl hata %0.85, ortalama sapma +1.40 m; 09 %0.76, +0.75 m. Ortalama çıkarılınca gürültü kolunun
+  \|e\|'si PG'ninkinden büyük.
+- Koşu: `tkos.sh`, seri `tseri.sh` (`teshis_07.txt`, `teshis_2.txt`), bellek bekçisi (50 GB) açık. Özet `tozet.py`.
+- B2 tekrar sayısı (`zbag.py --tekrar_say`): her ham nokta kaç birikimli bulutta var; FAST-LIVO2 `point_filter_num` 3
+  seyreltmesinin benzetimiyle de.
+
+### 12.2 Sonuçlar
+
+#### Tek tablo: yatay APE (m) [en az, en çok] / t_err (%), ıraksayan, başarısız (koşu sayısı), en yüksek RSS (MiB), CPU (ms/tarama)
+
+| kol | 07 | 09 |
+|---|---|---|
+| gerçek 64 (K3) | 0.29 [0.28, 0.30] / 0.81, ıraks. 0, başarısız 0 (10), RSS –, CPU 237 | 3.18 [3.01, 3.34] / 1.70, ıraks. 0, başarısız 0 (10), RSS –, CPU 245 |
+| gerçek 16 (K3) | 0.48 [0.45, 0.51] / 0.77, ıraks. 0, başarısız 0 (10), RSS –, CPU 123 | 5.14 [4.97, 5.35] / 1.75, ıraks. 0, başarısız 0 (10), RSS –, CPU 116 |
+| pg64 (Aşama 1) | 1.30 [1.27, 1.34] / 1.26, ıraks. 0, başarısız 0 (3), RSS –, CPU 156 | 4.38 [4.23, 4.45] / 2.13, ıraks. 0, başarısız 0 (3), RSS –, CPU 142 |
+| pg64_20 (kontrol) | 0.73 [0.70, 0.77] / 1.08, ıraks. 0, başarısız 0 (3), RSS 4135, CPU 143 | 5.80 [5.77, 5.85] / 2.09, ıraks. 0, başarısız 0 (3), RSS 7769, CPU 134 |
+| 16x10_vox (kontrol) | 195.69 [0.88, 583.83] / 57.18, ıraks. 1, başarısız 0 (3), RSS 19748, CPU 305 | 7.20 [5.55, 8.64] / 2.19, ıraks. 0, başarısız 0 (3), RSS 35242, CPU 386 |
+| gerçek 64, harita istatistiğiyle (B2) | 0.29 / 0.80, ıraks. 0, başarısız 0 (1), RSS 5660, CPU 237 | 3.30 / 1.70, ıraks. 0, başarısız 0 (1), RSS 12368, CPU 250 |
+| gerçek 16, harita istatistiğiyle (B2) | 0.42 / 0.69, ıraks. 0, başarısız 0 (1), RSS 3219, CPU 122 | 5.16 / 1.76, ıraks. 0, başarısız 0 (1), RSS 7020, CPU 118 |
+| 16x10_vox, harita istatistiğiyle (B2) | 2454.97 / 899.86, ıraks. 1, başarısız 0 (1), RSS 22082, CPU 244 | 16.55 / 2.90, ıraks. 0, başarısız 0 (1), RSS 35537, CPU 393 |
+| A1 pg64_kopya | 0.56 [0.55, 0.57] / 0.83, ıraks. 0, başarısız 0 (3), RSS 3681, CPU 150 | 3.36 / 1.57, ıraks. 0, başarısız 0 (1), RSS 7335, CPU 142 |
+| A2 pg64_sapma | 0.95 [0.87, 1.09] / 0.58, ıraks. 0, başarısız 0 (3), RSS 5759, CPU 154 | 7.60 / 1.90, ıraks. 0, başarısız 0 (1), RSS 10143, CPU 144 |
+| A2 pg64_gurultu | 2.22 [2.21, 2.23] / 2.32, ıraks. 0, başarısız 0 (3), RSS 7232, CPU 161 | 6.15 / 4.23, ıraks. 0, başarısız 0 (1), RSS 13223, CPU 149 |
+| A3 gerçek 16, görsel kapalı | 0.45 [0.45, 0.45] / 0.82, ıraks. 0, başarısız 0 (3), RSS 2241, CPU 102 | 4.33 / 1.66, ıraks. 0, başarısız 0 (1), RSS 5590, CPU 104 |
+| A3 pg64, görsel kapalı | 1.36 [1.36, 1.36] / 1.28, ıraks. 0, başarısız 0 (3), RSS 4087, CPU 128 | 3.68 / 2.08, ıraks. 0, başarısız 0 (1), RSS 8133, CPU 129 |
+| A4/A5 denetimi: pg64, sanal işaretli, yama kipi kapalı | 1.38 [1.32, 1.47] / 1.23, ıraks. 0, başarısız 0 (3), RSS 5199, CPU 157 | 4.69 / 2.13, ıraks. 0, başarısız 0 (1), RSS 9667, CPU 146 |
+| A4a sanal yalnız güncellemede | 0.27 [0.22, 0.30] / 0.71, ıraks. 0, başarısız 0 (3), RSS 3368, CPU 148 | 2.68 / 1.62, ıraks. 0, başarısız 0 (1), RSS 7122, CPU 136 |
+| A4b sanal yalnız haritada | 1.10 [1.08, 1.12] / 1.27, ıraks. 0, başarısız 0 (3), RSS 5252, CPU 145 | 6.69 / 2.17, ıraks. 0, başarısız 0 (1), RSS 9726, CPU 134 |
+| A5 pg64_agirlik | 0.64 [0.56, 0.74] / 0.92, ıraks. 0, başarısız 0 (3), RSS 5189, CPU 158 | 3.77 / 2.04, ıraks. 0, başarısız 0 (1), RSS 9776, CPU 150 |
+| A6 pg64_kenar | 1.34 [1.30, 1.38] / 1.26, ıraks. 0, başarısız 0 (3), RSS 5098, CPU 156 | 5.04 / 2.14, ıraks. 0, başarısız 0 (1), RSS 9567, CPU 146 |
+| B1 16x10_gt | 1.56 [0.55, 2.18] / 2.90, ıraks. 0, başarısız 0 (3), RSS 15232, CPU 304 | 32041.72 / 6121.29, ıraks. 1, başarısız 0 (1), RSS 47648, CPU 208 |
+| B3 denetimi: 16x10_vox, eski taramalar işaretli, yama kipi kapalı | 1.92 [0.82, 2.67] / 2.24, ıraks. 0, başarısız 0 (3), RSS 16848, CPU 319 | 29160.03 / 5562.83, ıraks. 1, başarısız 0 (1), RSS 49181, CPU 233 |
+| B3 16x10_yeni | 196.45 [1.13, 442.54] / 64.11, ıraks. 2, başarısız 0 (3), RSS 6347, CPU 243 | 20216.19 / 3804.78, ıraks. 1, başarısız 0 (1), RSS 10942, CPU 239 |
+
+#### FAST-LIVO2 haritası (harita.txt; son kayıt, 50 LIO güncellemesinde bir) (yalnız _1 koşuları; bütün koşular results/lvio/kitti_zengin/tablo_t.md)
+
+
+| koşu | kayıt | kök voxel | uç düğüm | saklanan nokta | düzlem | doymuş uç düğüm | haritaya verilen toplam nokta | düzlem min özdeğer %10 / %50 / %90 | plane_var izi %10 / %50 / %90 |
+|---|---|---|---|---|---|---|---|---|---|
+| kt_fl_k64_07_1 | 21 | 326402 | 397749 | 2850918 | 170243 | 72471 | 27034513 | 4.14e-05 / 3.39e-04 / 1.64e-03 | 5.11e-05 / 1.19e-03 / 4.44e-02 |
+| kt_fl_k16_07_1 | 21 | 239748 | 272797 | 2208918 | 116600 | 34774 | 7674816 | 2.81e-05 / 2.06e-04 / 1.39e-03 | 8.12e-05 / 9.09e-04 / 3.46e-02 |
+| kt_fl_z16x10vox_07_1 | 21 | 3384550 | 3944355 | 19846222 | 891234 | 31124 | 37994884 | 1.40e-05 / 4.16e-04 / 1.76e-03 | 8.24e-04 / 1.06e-02 / 1.99e-01 |
+| kt_fl_pg64kopya_07_1 | 21 | 250581 | 291223 | 2121919 | 127757 | 49333 | 11367532 | 3.23e-05 / 2.28e-04 / 1.46e-03 | 5.18e-05 / 9.26e-04 / 3.84e-02 |
+| kt_fl_pg64sapma_07_1 | 21 | 292370 | 381247 | 3533459 | 143226 | 30133 | 11589847 | 4.92e-05 / 5.53e-04 / 1.75e-03 | 9.68e-05 / 2.41e-03 / 5.00e-02 |
+| kt_fl_pg64gurultu_07_1 | 21 | 493545 | 806319 | 4872515 | 193986 | 23184 | 12759610 | 7.99e-05 / 7.00e-04 / 1.88e-03 | 2.95e-04 / 6.02e-03 / 6.46e-02 |
+| kt_fl_k16lio_07_1 | 21 | 238788 | 271593 | 2204093 | 115885 | 34818 | 7672969 | 2.77e-05 / 2.02e-04 / 1.39e-03 | 8.08e-05 / 8.85e-04 / 3.43e-02 |
+| kt_fl_pg64lio_07_1 | 21 | 363257 | 509932 | 3212130 | 151276 | 39614 | 12500193 | 5.09e-05 / 4.57e-04 / 1.70e-03 | 6.94e-05 / 2.39e-03 / 5.01e-02 |
+| kt_fl_pg64isr_07_1 | 21 | 364149 | 512558 | 3254814 | 153137 | 39479 | 12489224 | 5.19e-05 / 4.61e-04 / 1.69e-03 | 7.11e-05 / 2.38e-03 / 4.90e-02 |
+| kt_fl_pg64haritayok_07_1 | 21 | 235528 | 268857 | 2063283 | 115239 | 38977 | 8612329 | 2.81e-05 / 2.18e-04 / 1.42e-03 | 7.80e-05 / 8.94e-04 / 3.60e-02 |
+| kt_fl_pg64guncyok_07_1 | 21 | 362542 | 513726 | 3273527 | 152816 | 38919 | 12488603 | 5.21e-05 / 4.74e-04 / 1.70e-03 | 7.57e-05 / 2.52e-03 / 4.95e-02 |
+| kt_fl_pg64agirlik_07_1 | 21 | 359819 | 509868 | 3247435 | 152471 | 39271 | 12489151 | 5.67e-05 / 4.85e-04 / 1.70e-03 | 1.14e-03 / 2.90e-01 / 8.43e+01 |
+| kt_fl_pg64kenar_07_1 | 21 | 346869 | 490197 | 3174082 | 151183 | 39564 | 12280436 | 5.12e-05 / 4.59e-04 / 1.69e-03 | 7.07e-05 / 2.40e-03 / 4.92e-02 |
+| kt_fl_16x10gt_07_1 | 21 | 545230 | 828445 | 7367287 | 277263 | 61638 | 36494609 | 5.69e-05 / 6.38e-04 / 1.93e-03 | 1.36e-04 / 4.77e-03 / 7.33e-02 |
+| kt_fl_16x10eski_07_1 | 21 | 585051 | 918175 | 7958121 | 276645 | 55775 | 37996996 | 9.76e-05 / 8.26e-04 / 2.02e-03 | 1.82e-04 / 6.01e-03 / 7.26e-02 |
+| kt_fl_16x10yeni_07_1 | 21 | 672984 | 881890 | 3986823 | 142259 | 6123 | 6321015 | 7.03e-05 / 7.36e-04 / 1.98e-03 | 3.78e-04 / 5.24e-03 / 4.83e-02 |
+| kt_fl_k64_09_1 | 31 | 820082 | 1025180 | 7766232 | 427944 | 156622 | 44647523 | 5.17e-05 / 3.68e-04 / 1.70e-03 | 5.55e-05 / 1.33e-03 / 4.06e-02 |
+| kt_fl_k16_09_1 | 31 | 611040 | 725893 | 6279488 | 280523 | 45289 | 12254156 | 3.26e-05 / 2.39e-04 / 1.52e-03 | 9.50e-05 / 1.09e-03 / 3.50e-02 |
+| kt_fl_z16x10vox_09_1 | 31 | 1363724 | 2124552 | 18859256 | 645639 | 104050 | 75053217 | 9.38e-05 / 8.31e-04 / 2.04e-03 | 2.40e-04 / 7.42e-03 / 8.04e-02 |
+| kt_fl_pg64kopya_09_1 | 31 | 631097 | 759464 | 5527036 | 302073 | 92979 | 18021518 | 4.03e-05 / 2.65e-04 / 1.57e-03 | 5.69e-05 / 1.10e-03 / 3.67e-02 |
+| kt_fl_pg64sapma_09_1 | 31 | 700267 | 937383 | 7750595 | 312243 | 54534 | 18258512 | 6.20e-05 / 7.01e-04 / 1.95e-03 | 1.05e-04 / 2.44e-03 / 4.58e-02 |
+| kt_fl_pg64gurultu_09_1 | 31 | 1108838 | 1735347 | 10434775 | 403631 | 25714 | 19422060 | 7.78e-05 / 7.21e-04 / 1.95e-03 | 2.87e-04 / 6.68e-03 / 6.07e-02 |
+| kt_fl_k16lio_09_1 | 31 | 606812 | 718463 | 6241445 | 278962 | 45571 | 12252132 | 3.20e-05 / 2.31e-04 / 1.52e-03 | 9.47e-05 / 1.06e-03 / 3.43e-02 |
+| kt_fl_pg64lio_09_1 | 31 | 860167 | 1235382 | 7532649 | 355952 | 72520 | 19094647 | 5.72e-05 / 4.60e-04 / 1.73e-03 | 7.04e-05 / 2.70e-03 / 4.62e-02 |
+| kt_fl_pg64isr_09_1 | 31 | 860519 | 1237058 | 7547032 | 355329 | 72195 | 19034699 | 6.05e-05 / 4.69e-04 / 1.73e-03 | 7.24e-05 / 2.70e-03 / 4.57e-02 |
+| kt_fl_pg64haritayok_09_1 | 31 | 609140 | 722608 | 6077572 | 280765 | 53969 | 13088740 | 3.22e-05 / 2.38e-04 / 1.53e-03 | 9.13e-05 / 1.05e-03 / 3.47e-02 |
+| kt_fl_pg64guncyok_09_1 | 31 | 860737 | 1239891 | 7600243 | 356915 | 70760 | 19037353 | 5.94e-05 / 4.76e-04 / 1.72e-03 | 7.54e-05 / 2.77e-03 / 4.64e-02 |
+| kt_fl_pg64agirlik_09_1 | 31 | 864920 | 1253652 | 7674496 | 359199 | 69882 | 19035454 | 6.29e-05 / 4.83e-04 / 1.73e-03 | 1.33e-03 / 1.80e-01 / 7.24e+01 |
+| kt_fl_pg64kenar_09_1 | 31 | 827386 | 1196892 | 7434681 | 352720 | 72086 | 18815349 | 6.07e-05 / 4.68e-04 / 1.73e-03 | 7.19e-05 / 2.69e-03 / 4.59e-02 |
+| kt_fl_16x10gt_09_1 | 31 | 12347998 | 13426255 | 57050767 | 2729382 | 31404 | 72083552 | 9.60e-06 / 2.53e-04 / 1.58e-03 | 2.32e-03 / 4.42e+06 / 5.42e+08 |
+| kt_fl_16x10eski_09_1 | 31 | 11869469 | 13144204 | 56797427 | 2625440 | 34467 | 75096234 | 2.12e-05 / 4.83e-04 / 1.78e-03 | 2.87e-03 / 5.97e+06 / 8.30e+08 |
+| kt_fl_16x10yeni_09_1 | 31 | 4008852 | 4275818 | 9774129 | 201169 | 2504 | 10567956 | 2.08e-05 / 5.11e-04 / 1.89e-03 | 6.26e-04 / 2.69e-02 / 5.32e+08 |
+
+![harita 07](../results/lvio/kitti_zengin/sekil/harita_07.png)
+![harita 09](../results/lvio/kitti_zengin/sekil/harita_09.png)
+
+#### B2 tekrar: bir ham noktanın yer aldığı birikimli bulut sayısı (tam pencereli taramalar)
+
+| dizi | tarama | ortalama | %3 seyreltme sonrası ortalama | dağılım 0 / 1 / … / 9 / ≥10 (milyon nokta) |
+|---|---|---|---|---|
+| 07 | 1083 | 4.05 | 1.35 | 4.05 / 5.32 / 4.25 / 3.64 / 3.05 / 2.53 / 2.12 / 1.80 / 1.58 / 1.48 / 3.36 |
+| 09 | 1573 | 5.14 | 1.71 | 2.73 / 4.81 / 5.45 / 5.46 / 5.02 / 4.43 / 3.86 / 3.42 / 3.14 / 3.16 / 7.88 |
+
+### 12.3 Deney başına sonuç
+
+- A1 pg64_kopya (gerçek 64'e yakınsa biçim sağlam, sorun PG hatası; kötüyse biçim/ayar): 07 0.56 m (gerçek 64 0.29, gerçek
+  16 0.48, pg64 1.30) → gerçek 64'e yakın değil; 09 3.36 m (gerçek 64 3.01–3.34) → gerçek 64'e yakın.
+- A2 (hangisi bozuyor): 07 sapma 0.95, gürültü 2.22 m (kopya 0.56) → ikisi de bozuyor, gürültü daha çok; 09 sapma 7.60,
+  gürültü 6.15 m (kopya 3.36) → ikisi de bozuyor, sapma daha çok.
+- A3 (fark görsel kapalıyken de varsa sorun LiDAR kısmında): 07 gerçek 16 0.45, pg64 1.36 m → fark var, LiDAR kısmında; 09
+  t_err gerçek 16 %1.66, pg64 %2.08 → t_err farkı var, LiDAR kısmında (yatay APE'de pg64 3.68 < gerçek 16 4.33).
+- A4a sanal noktalar yalnız güncellemede: 07 0.27 m, 09 2.68 m (denetim 1.38 / 4.69, gerçek 64 0.29 / 3.18).
+- A4b sanal noktalar yalnız haritada: 07 1.10 m, 09 6.69 m (denetim 1.38 / 4.69).
+- A5 pg64_agirlik: 07 0.64 m, 09 3.77 m (denetim 1.38 / 4.69).
+- A6 pg64_kenar: 0–10 m sapma 07 +1.40 → +0.99 m, 09 +0.75 → +0.54 m; APE 07 1.34 m, 09 5.04 m (denetim 1.38 / 4.69).
+- B1 16x10_gt (hâlâ kötüyse sorun tekrar eden noktalar; iyiyse poz hatası): 07 1.56 m [0.55, 2.18], t_err %2.90 (gerçek 16
+  0.48 / %0.77); 09 ıraksadı (32 042 m) → hâlâ kötü, tekrar eden noktalar.
+- B2: haritaya verilen nokta 07 gerçek 64 27.0 M, gerçek 16 7.7 M, 16x10_vox 38.0 M; 09 44.6 / 12.3 / 75.1 M. Uç düğüm 07
+  0.40 / 0.27 / 3.94 M; 09 1.03 / 0.73 / 2.12 M. plane_var izi ortancası 07 1.19e-3 / 9.09e-4 / 1.06e-2; 09 1.33e-3 /
+  1.09e-3 / 7.42e-3. En yüksek RSS 09 12.4 / 7.0 / 35.5 GB. Bir ham nokta ortalama 07'de 4.05, 09'da 5.14 bulutta (%3
+  seyreltmeyle 1.35 / 1.71).
+- B3 16x10_yeni: 07 3 koşunun 2'si ıraksadı (1.13, 145.69, 442.54 m), 09 ıraksadı (20 216 m); denetim 07 1.92 m [0.82,
+  2.67], 09 ıraksadı (29 160 m).
+
+### 12.4 Sorunlar
+
+- 09'da her kol 1 koşu.
+- 16x10 kollarında aynı yapılandırma çok farklı sonuç veriyor: 07'de 16x10_vox 0.88–2454.97 m (4 koşu), 16x10_gt 0.55–2.18
+  m, 16x10_yeni 1.13–442.54 m.
+- B3 denetimi (16x10_eski, yama kipi kapalı) 16x10_vox'tan yalnız yoğunluk alanıyla ayrılıyor; 09'da ıraksadı (29 160 m),
+  16x10_vox 09'da 4 koşuda 5.55–16.55 m.
+- 09'da 16x10_gt ve 16x10_eski ıraksadıktan sonra plane_var izi ortancası 4.4e6 / 6.0e6; RSS 47.6 / 49.2 GB (sınır 50 GB).
+- pg64_gurultu'nun \|e\|'si PG'ninkinden büyük (0–10 m: 07 2.72 / 1.56 m, 09 1.49 / 0.87 m).
+- pg64_agirlik'ta haritadaki plane_var izi ortancası da büyüdü (07 0.29, denetim 2.4e-3): işaretli gövde kovaryansı (`body_cov_list_`) haritaya
+  eklenen noktalarda da kullanılıyor.
+- Görsel kapalı kolların (k16lio, pg64lio) 3 koşusu birbirinin aynı.
+- 09'da pg64'ün yatay APE'si gerçek 16'dan düşük (4.38 / 5.14 m), t_err yüksek (%2.13 / %1.75).
+- K3 satırlarında RSS kaydı yok.

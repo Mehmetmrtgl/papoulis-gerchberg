@@ -9,7 +9,7 @@ kt_fl_pg64lio_07_1 07 pg64 64 --gorsel_kapali
 kt_fl_pg64isr_07_1 07 pg64isr 64
 kt_fl_pg64haritayok_07_1 07 pg64isr 64 --lvio_param isaret_mod=1
 kt_fl_pg64guncyok_07_1 07 pg64isr 64 --lvio_param isaret_mod=2
-kt_fl_pg64agirlik_07_1 07 pg64isr 64 --lvio_param isaretli_dept_err=[0.8118,0.9767,2.1878,5.6446]
+kt_fl_pg64agirlik_07_1 07 pg64isr 64 --lvio_param isaretli_dept_err=[1.5622,1.0370,2.0478,5.3843]
 kt_fl_pg64kenar_07_1 07 pg64kenar 64
 kt_fl_16x10gt_07_1 07 z16x10gtvox 16
 kt_fl_16x10eski_07_1 07 z16x10voxeski 16
