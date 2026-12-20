@@ -34,7 +34,7 @@ META = {
     "z16x10oz": ("16 + 10 tarama, K3 16 pozlarıyla (kontrol)", "yok", "K3 gerçek 16 odometrisi", None, None),
     "z16x10vox": ("16 + 10 tarama, voxel 0.065 (kontrol)", "yok", OX, None, None),
     "pg64kopya": ("B9 pg64_kopya (zengin teşhis)", "yok", "gerçek 64 uzaklığı (teşhis)", "pg64kopya", "zengin"),
-    "k64kontrol": ("LVI-SAM yaması, bayrak kapalı, gerçek 64", "var (kapalı)", "–", None, None),
+    "k64kontrol": ("arama yaması (C dahil), bayrak kapalı, gerçek 64", "var (kapalı)", "–", None, None),
     "isr": ("pg64, sanal işaretli, yama kapalı (A denetimi)", "var (kapalı)", f"{B64}, {OX}", "isr", "arama"),
     "haritasiz": ("A pg64_haritasiz", "var", f"{B64}, {OX}", "isr", "arama"),
     "b9_k360_kendi": ("B9 kopya: bütün gizli halkalar (360°), kendi zamanı", "yok", "gerçek 64 uzaklığı (teşhis)", "b9_k360_kendi", "arama"),
