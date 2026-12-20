@@ -49,6 +49,10 @@ def main():
     ap.add_argument("dizi")
     ap.add_argument("--son", type=float, default=1e9)
     ap.add_argument("--cikti", default=None)
+    ap.add_argument("--gizli", type=int, default=-1,
+                    help="arama (saklı halka testi): halka %% 4 == gizli olan halkalar birikime girmez; varsayılan kapalı")
+    ap.add_argument("--yalniz_fused", action="store_true", help="arama: /points_acc10 yazılmaz; varsayılan kapalı")
+    ap.add_argument("--kare_adim", type=int, default=1, help="arama: her N. eşleşen kare işlenir; varsayılan 1")
     a = ap.parse_args()
     assert h.GPU and os.environ.get("PG_BAG") == o.DIZI[a.dizi], "HARNESS_GPU=1 ve PG_BAG=<dizinin bag'i> gerekli"
     cik = a.cikti or f"/app/results/lvio/bag/{a.dizi}/onhesap.bag"
@@ -74,8 +78,13 @@ def main():
     K = dict(kare=[], t=[], pg_ms=[], lidar_px=[], fused_px=[], tarama=[], acc_n=[], gor_atilan=[], acc_t=[])
     bas, no, ns = time.time(), 0, 0
 
+    sayac = [0]
+
     def kare(s, dm, rm, tb_img):
         nonlocal no
+        sayac[0] += 1
+        if (sayac[0] - 1) % a.kare_adim:                # arama: --kare_adim
+            return
         st_n = lu.halka[-1][0]
         pts = birikim[st_n][0]
         zed_raw = h.derinlik(dm)
@@ -119,6 +128,9 @@ def main():
             if not odom:
                 continue
             ps, rs = h.bulut(m, None, halka=True)
+            if a.gizli >= 0:                        # arama: saklanan halkalar girdide yok
+                k_ = np.asarray(rs) % 4 != a.gizli
+                ps, rs = ps[k_], rs[k_]
             kalan = []
             for k in bekleyen:                      # faz1: önceki tarama kareye daha yakınsa (<= 0.1 s) onunla
                 s = k[0]
@@ -137,8 +149,9 @@ def main():
             if len(lu.halka) > n0 or (lu.halka and lu.halka[-1][0] == st):
                 pts, rr, atilan = gorunur(lu)
                 birikim = {st: (pts,)}
-                b.yaz("/points_acc10", o.bulut_msg(st, "velodyne", pts, np.zeros(len(pts), np.float32), rr,
-                                                   np.zeros(len(pts), np.float32), ns), tb)
+                if not a.yalniz_fused:
+                    b.yaz("/points_acc10", o.bulut_msg(st, "velodyne", pts, np.zeros(len(pts), np.float32), rr,
+                                                       np.zeros(len(pts), np.float32), ns), tb)
                 K["acc_n"].append(len(pts)); K["gor_atilan"].append(atilan); K["acc_t"].append(st)
                 ns += 1
             son_tarama = st

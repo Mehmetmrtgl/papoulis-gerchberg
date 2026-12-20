@@ -47,7 +47,7 @@ def base_link(e, cer):
 
 
 def degerlendir(ad):
-    rd = os.path.join(KOK, "results/lvio/runs", ad)
+    rd = os.path.join(KOK, os.environ.get("LVIO_RUNS", "results/lvio/runs"), ad)   # arama: LVIO_RUNS=results/lvio/citrus_arama/runs
     alg, kol, dz = open(f"{rd}/kol.txt").read().split()[:3]
     kad = f"{alg}_{kol}"
     kl = os.path.join(KOK, "results/lvio/deg", ad)

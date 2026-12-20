@@ -1,20 +1,64 @@
 diff --git a/src/lidar_odometry/mapOptmization.cpp b/src/lidar_odometry/mapOptmization.cpp
-index 89f034f..78da21d 100644
+index 89f034f..1aaf661 100644
 --- a/src/lidar_odometry/mapOptmization.cpp
 +++ b/src/lidar_odometry/mapOptmization.cpp
-@@ -143,8 +143,11 @@ public:
+@@ -143,8 +143,15 @@ public:
      vector<gtsam::Pose3> loopPoseQueue;
      vector<gtsam::noiseModel::Diagonal::shared_ptr> loopNoiseQueue;
  
-+    int lvioIsaretMod = 0;   // lvio arama: 1 = işaretli (intensity < -500) noktalar anahtar kare bulutlarına eklenmez
++    int lvioIsaretMod = 0;   // lvio arama: 1 = işaretli (intensity < -500) noktalar anahtar kare bulutlarına eklenmez;
++                             //             3 = işaretliler yalnız son LM yinelemesinde eşleşmişse (s > 0.1) eklenir
++    float lvioAgirlik = 1.f; // lvio arama: işaretli noktaların artık katsayısı s ile çarpılır (1 kapalı)
++    std::vector<bool> lvioSonCornerFlag, lvioSonSurfFlag;
 +
      mapOptimization()
      {
 +        nh.param<int>("/lvio/isaret_mod", lvioIsaretMod, 0);
++        nh.param<float>("/lvio/isaretli_agirlik", lvioAgirlik, 1.f);
          ISAM2Params parameters;
          parameters.relinearizeThreshold = 0.1;
          parameters.relinearizeSkip = 1;
-@@ -1543,8 +1546,16 @@ public:
+@@ -1040,10 +1047,11 @@ public:
+ 
+                     float s = 1 - 0.9 * fabs(ld2);
+ 
+-                    coeff.x = s * la;
+-                    coeff.y = s * lb;
+-                    coeff.z = s * lc;
+-                    coeff.intensity = s * ld2;
++                    float sw = (lvioAgirlik != 1.f && pointOri.intensity < -500.f) ? s * lvioAgirlik : s;  // lvio arama
++                    coeff.x = sw * la;
++                    coeff.y = sw * lb;
++                    coeff.z = sw * lc;
++                    coeff.intensity = sw * ld2;
+ 
+                     if (s > 0.1) {
+                         laserCloudOriCornerVec[i] = pointOri;
+@@ -1111,10 +1119,11 @@ public:
+                     float s = 1 - 0.9 * fabs(pd2) / sqrt(sqrt(pointSel.x * pointSel.x
+                             + pointSel.y * pointSel.y + pointSel.z * pointSel.z));
+ 
+-                    coeff.x = s * pa;
+-                    coeff.y = s * pb;
+-                    coeff.z = s * pc;
+-                    coeff.intensity = s * pd2;
++                    float sw = (lvioAgirlik != 1.f && pointOri.intensity < -500.f) ? s * lvioAgirlik : s;  // lvio arama
++                    coeff.x = sw * pa;
++                    coeff.y = sw * pb;
++                    coeff.z = sw * pc;
++                    coeff.intensity = sw * pd2;
+ 
+                     if (s > 0.1) {
+                         laserCloudOriSurfVec[i] = pointOri;
+@@ -1143,6 +1152,7 @@ public:
+             }
+         }
+         // reset flag for next iteration
++        if (lvioIsaretMod == 3) { lvioSonCornerFlag = laserCloudOriCornerFlag; lvioSonSurfFlag = laserCloudOriSurfFlag; }  // lvio arama
+         std::fill(laserCloudOriCornerFlag.begin(), laserCloudOriCornerFlag.end(), false);
+         std::fill(laserCloudOriSurfFlag.begin(), laserCloudOriSurfFlag.end(), false);
+     }
+@@ -1543,8 +1553,29 @@ public:
          // save all the received edge and surf points
          pcl::PointCloud<PointType>::Ptr thisCornerKeyFrame(new pcl::PointCloud<PointType>());
          pcl::PointCloud<PointType>::Ptr thisSurfKeyFrame(new pcl::PointCloud<PointType>());
@@ -22,6 +66,19 @@ index 89f034f..78da21d 100644
 +        {
 +            for (const auto &p : laserCloudCornerLastDS->points) if (!(p.intensity < -500.f)) thisCornerKeyFrame->push_back(p);
 +            for (const auto &p : laserCloudSurfLastDS->points) if (!(p.intensity < -500.f)) thisSurfKeyFrame->push_back(p);
++        }
++        else if (lvioIsaretMod == 3)
++        {
++            for (size_t i = 0; i < laserCloudCornerLastDS->size(); i++)
++            {
++                const auto &p = laserCloudCornerLastDS->points[i];
++                if (!(p.intensity < -500.f) || (i < lvioSonCornerFlag.size() && lvioSonCornerFlag[i])) thisCornerKeyFrame->push_back(p);
++            }
++            for (size_t i = 0; i < laserCloudSurfLastDS->size(); i++)
++            {
++                const auto &p = laserCloudSurfLastDS->points[i];
++                if (!(p.intensity < -500.f) || (i < lvioSonSurfFlag.size() && lvioSonSurfFlag[i])) thisSurfKeyFrame->push_back(p);
++            }
 +        }
 +        else
 +        {

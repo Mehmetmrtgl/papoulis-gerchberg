@@ -21,3 +21,13 @@ b6_fl --pg_hesap {FL16} --pg_n 10
 b6_lv --pg_hesap {LV16} --pg_n 10
 b7 --desen sabit
 ref_ara --sanal_uzaklik ara
+b8_d_10 --halka_arasi --sanal_enfazla 10
+b8_c01_10 --duzlem_mutlak 0.1 --sanal_enfazla 10
+b8_tut_10 --zamansal tutarli --zamansal_poz {FL16} --sanal_enfazla 10
+b8_d_tut --halka_arasi --zamansal tutarli --zamansal_poz {FL16}
+b8_d_tut_10 --halka_arasi --zamansal tutarli --zamansal_poz {FL16} --sanal_enfazla 10
+b8_a3_d --lidar_px 3 --halka_arasi
+b7_d --desen sabit --halka_arasi
+b7_10 --desen sabit --sanal_enfazla 10
+b7_d_10 --desen sabit --halka_arasi --sanal_enfazla 10
+b7_tut --desen sabit --zamansal tutarli --zamansal_poz {FL16}

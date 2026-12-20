@@ -311,13 +311,21 @@ cam_d3: 0.0
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("alg", choices=["lvisam", "fastlivo2"])
-    ap.add_argument("kol", choices=list(KOL))
+    ap.add_argument("kol")
     ap.add_argument("cikti")
     ap.add_argument("--ad", default="kosu")
+    ap.add_argument("--lvio_param", action="append", default=[],
+                    help="arama yamaları parametresi ad=değer (yaml'a lvio: bölümü); varsayılan yok")
     a = ap.parse_args()
+    if a.kol.startswith("S:"):                      # arama (citrus_arama): S:<N_SCAN> -> /points_sanal, ek bag "hibrit"
+        KOL[a.kol] = ("/points_sanal", int(a.kol[2:]), False, "", "hibrit")
+    assert a.kol in KOL, f"bilinmeyen kol {a.kol}"
     os.makedirs(a.cikti, exist_ok=True)
     D = json.load(open(f"{KOK}/results/lvio/disparam.json"))
     (lvisam(a.kol, a.cikti, D) if a.alg == "lvisam" else fastlivo2(a.kol, a.cikti, D, a.ad))
+    if a.lvio_param:
+        yol = f"{a.cikti}/{'params_lidar.yaml' if a.alg == 'lvisam' else 'fastlivo2.yaml'}"
+        open(yol, "a").write("\nlvio:\n" + "".join(f"  {x.split('=', 1)[0]}: {x.split('=', 1)[1]}\n" for x in a.lvio_param))
     konu, _, _, derinlik, ek = KOL[a.kol]
     konular = ["/imu_raw", "/camera/image_raw", "/camera/camera_info", konu] + ([derinlik] if derinlik else [])
     open(f"{a.cikti}/konular.txt", "w").write(" ".join(dict.fromkeys(konular)) + "\n" + (ek or "") + "\n")

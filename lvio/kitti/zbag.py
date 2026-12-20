@@ -432,8 +432,6 @@ def main():
                 iyi &= ~kn
         Xall = o_ + d * s[:, None]
         menzil = np.linalg.norm(Xall, axis=1)
-        dm = iyi & np.isfinite(g)
-        dog.ekle(menzil[dm], g[dm])
         if a.sanal_enfazla > 0:
             uz = iyi & (menzil > a.sanal_enfazla)
             say["pg_sanal_uzak_atilan"].append(int(uz.sum()))
@@ -446,6 +444,8 @@ def main():
                 sec[q[::a.seyrelt]] = True
             say["pg_seyrelt_atilan"].append(int((iyi & ~sec).sum()))
             iyi &= sec
+        dm = iyi & np.isfinite(g)                                  # doğrulama: bag'e yazılan sanal noktalar
+        dog.ekle(menzil[dm], g[dm])
         Xs = Xall[iyi]
         hs = (63 - rr[iyi]).astype(np.uint16)
         if a.sanal_zaman == "kendi":
