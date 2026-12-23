@@ -35,6 +35,12 @@ for j, n in enumerate((5, 20, 50)):
     KOL[f"pb{n}"] = ("b", 64, f"preprocess/kaynak_maske={1 << 2 * j} {M1} {VIO} {T}")
     KOL[f"pbf{n}"] = ("b", 64, f"preprocess/kaynak_maske={2 << 2 * j} {M1} {VIO} {T}")
 KOL["bpb"], KOL["bpbf"] = ("bpb", *KOL["bp"][1:]), ("bpbf", *KOL["bp"][1:])  # bp'nin bu PG'lisi (birlestir.py, kaynak 0 ve 1)
+# LiDAR uzaklık görüntüsünde PG (menzil.py, bag m; kamera yalnız başlangıçta, 5 yineleme): m<ölçüm girdisi: t tek tarama, o 16 + 10><düşey σ>; gerisi pb / pf gibi.
+# bm...: ayrıca eski taramalar (kaynak 1-9) yalnız haritaya (bp gibi)
+for ad, kay in (("mt16", 0), ("mo16", 10), ("mo48", 11), ("mt48", 12)):
+    KOL[ad] = ("m", 64, f"preprocess/kaynak_maske={1 << kay} {M1} {VIO} {T}")
+    KOL["b" + ad] = ("m", 64, f"preprocess/kaynak_maske={1022 | 1 << kay} " + KOL["bp"][2].split(" ", 1)[1])
+    KOL[ad + "v"], KOL["b" + ad + "v"] = (("m", 64, KOL[x][2].replace(VIO + " ", "")) for x in (ad, "b" + ad))   # PG görsel takibe de aday (Codex'in düzenindeki gibi)
 E16 = "preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1"
 for ad, bag in (("bekf", "bekf"), ("bgt", "bgt"), ("boz", "boz")):
     KOL[f"{ad}_m0"] = (bag, 16, f"preprocess/kaynak_maske=1022 preprocess/bayrak=1 {E16}")
@@ -42,6 +48,7 @@ for ad, bag in (("bekf", "bekf"), ("bgt", "bgt"), ("boz", "boz")):
     KOL[f"{ad}_m2"] = (bag, 16, f"preprocess/kaynak_maske=1022 preprocess/bayrak=1 {E16} lvio/isaret_mod=2 vc/ayri_voksel=true {VIO}")
 # yalnız son 3 eski tarama (yaş 1-3): her taramanın her noktası haritaya bir kez girer (üç seyreltme fazı), 10 taramanın üçte biri kadar nokta
 KOL["b3_m2"] = ("boz", 16, f"preprocess/kaynak_maske=14 preprocess/bayrak=1 {E16} lvio/isaret_mod=2 vc/ayri_voksel=true {VIO}")
+KOL["mboz"] = ("m", *KOL["boz_m2"][1:])                                      # denetim: m bag'indeki eski taramalar boz ile aynı mı (boz_m2 ile aynı sonuç)
 KOL["b3p"] = ("bp", 64, f"preprocess/kaynak_maske=15 preprocess/bayrak=1 preprocess/harita_maske=14 {M1} {VIO} vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1")   # bp'nin 3 taramalı hali
 if __name__ == "__main__":
     s, dz, fz, kl = sys.argv[1:5]

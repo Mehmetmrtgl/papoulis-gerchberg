@@ -43,16 +43,16 @@ HEP, DORT = ["05", "07", "09", "10 (doğrulama)", "08 (doğrulama)"], ["05", "07
 T = {}
 T["fl_ana"] = tablo("FAST-LIVO2", HEP, [
     ("düz 16 (eski, canlı)", eski("fl", "16")), ("düz 16", fl("k16")),
-    ("PG, eski (canlı)", eski("fl", "pg64")), ("PG, eski ayar, yeni düzen", fl("pg_eski")), ("**PG, yeni**", fl("pb5")), ("**PG, yeni, sabit desen**", fl("pbf5")),
-    ("16 + 10 tarama, eski (canlı)", eski("fl", "z16x10")), ("**16 + 10 tarama, yeni**", fl("boz_m2")), ("**16 + 10 tarama + PG, yeni**", fl("bpb")),
+    ("PG, eski (canlı)", eski("fl", "pg64")), ("PG, eski ayar, yeni düzen", fl("pg_eski")), ("**PG, yeni**", fl("mo16")),
+    ("16 + 10 tarama, eski (canlı)", eski("fl", "z16x10")), ("**16 + 10 tarama, yeni**", fl("boz_m2")), ("**16 + 10 tarama + PG, yeni**", fl("bmo16")),
     ("gerçek 64 (eski, canlı)", eski("fl", "64")), ("gerçek 64", fl("k64"))])
 T["lv_ana"] = tablo("LVI-SAM", HEP, [
     ("düz 16, eski", iki(eski("lv", "16"), lv("k16o"))), ("**düz 16, yeni**", lv("k16d")),
-    ("PG, eski", iki(eski("lv", "pg64"), lv("pgo"))), ("**PG, yeni**", lv("pgb")), ("**PG, yeni, sabit desen**", lv("pgbf")),
+    ("PG, eski", iki(eski("lv", "pg64"), lv("pgo"))), ("**PG, yeni**", lv("pma")),
     ("16 + 10 tarama, eski", eski("lv", "z16x10")), ("16 + 10 tarama, yeni", lv("z10d")),
     ("gerçek 64, eski", eski("lv", "64")), ("gerçek 64, yeni", lv("k64d"))])
-OZ = [("FAST-LIVO2 düz 16", fl("k16")), ("FAST-LIVO2 PG, yeni", fl("pb5")), ("FAST-LIVO2 16 + 10 tarama, yeni", fl("boz_m2")), ("FAST-LIVO2 16 + 10 tarama + PG, yeni", fl("bpb")),
-      ("LVI-SAM düz 16, yeni", lv("k16d")), ("LVI-SAM PG, yeni", lv("pgb"))]
+OZ = [("FAST-LIVO2 düz 16", fl("k16")), ("FAST-LIVO2 PG, yeni", fl("mo16")), ("FAST-LIVO2 16 + 10 tarama, yeni", fl("boz_m2")), ("FAST-LIVO2 16 + 10 tarama + PG, yeni", fl("bmo16")),
+      ("LVI-SAM düz 16, yeni", lv("k16d")), ("LVI-SAM PG, yeni", lv("pma"))]
 T["olculer"] = "3B APE, m (ortanca):\n\n" + tablo("", HEP, OZ, olcu="ape_3b", kisa=True) + "\n\nKITTI göreli öteleme hatası, % (ortanca):\n\n" + tablo("", HEP, OZ, olcu="kitti_t_yuzde", kisa=True)
 T["baslangic"] = tablo("FAST-LIVO2", HEP, [
     ("(düz 16)", fl("k16")), ("her yinelemede 0,25; 5 yineleme", fl("p1")), ("**yalnız başlangıçta; 5 yineleme**", fl("pb5")), ("yalnız başlangıçta; 20 yineleme", fl("pb20")), ("yalnız başlangıçta; 50 yineleme", fl("pb50")),
@@ -61,14 +61,22 @@ T["baslangic"] = tablo("FAST-LIVO2", HEP, [
     ("16 + 10 tarama + PG, sabit desen: her yinelemede 0,25; 5", fl("bpf")), ("16 + 3 tarama + PG: her yinelemede 0,25; 5", fl("b3p"))]) + "\n\n" + tablo("LVI-SAM", HEP, [
     ("(düz 16, yeni)", lv("k16d")), ("her yinelemede 0,25; 5 yineleme", lv("pgf")), ("**yalnız başlangıçta; 5 yineleme**", lv("pgb")), ("yalnız başlangıçta; 50 yineleme", lv("pgc")),
     ("sabit desen: her yinelemede 0,25; 5", lv("isf")), ("**sabit desen: yalnız başlangıçta; 5**", lv("pgbf"))])
+T["menzil"] = tablo("FAST-LIVO2 (PG girdisi, düşey σ)", HEP, [
+    ("(düz 16)", fl("k16")), ("**PG: 16 + 10 tarama, 0,16**", fl("mo16")), ("PG: 16 + 10 tarama, 0,48", fl("mo48")), ("PG: tek tarama, 0,16", fl("mt16")), ("PG: tek tarama, 0,48", fl("mt48")),
+    ("(16 + 10 tarama haritada, PG yok)", fl("boz_m2")), ("**16 + 10 haritada + PG: 16 + 10 tarama, 0,16**", fl("bmo16")), ("16 + 10 haritada + PG: 16 + 10 tarama, 0,48", fl("bmo48")),
+    ("16 + 10 haritada + PG: tek tarama, 0,16", fl("bmt16")), ("16 + 10 haritada + PG: tek tarama, 0,48", fl("bmt48"))]) + "\n\n" + tablo("LVI-SAM (PG girdisi, düşey σ)", HEP, [
+    ("(düz 16, yeni)", lv("k16d")), ("**PG: 16 + 10 tarama, 0,16**", lv("pma")), ("PG: 16 + 10 tarama, 0,48", lv("pmb"))])
+T["menzil_gorsel"] = tablo("FAST-LIVO2 (PG: 16 + 10 tarama, 0,48)", ["07", "09"], [
+    ("PG görsel takibe verilmez", fl("mo48")), ("PG görsel takibe de verilir", fl("mo48v")),
+    ("16 + 10 haritada, PG görsel takibe verilmez", fl("bmo48")), ("16 + 10 haritada, PG görsel takibe de verilir", fl("bmo48v"))])
 T["fl_yer"] = tablo("10 taramanın kullanıldığı yer, poz", HEP, [
     ("(düz 16)", fl("k16")), ("harita + güncelleme, EKF", fl("bekf_m0")), ("harita + güncelleme, GT (teşhis)", fl("bgt_m0")), ("harita + güncelleme, kendi pozu", fl("boz_m0")),
     ("yalnız güncelleme, EKF", fl("bekf_m1")), ("yalnız güncelleme, kendi pozu", fl("boz_m1")),
     ("yalnız harita, EKF", fl("bekf_m2")), ("**yalnız harita, kendi pozu**", fl("boz_m2")), ("yalnız harita, kendi pozu, son 3 tarama", fl("b3_m2"))])
-T["kaynak"] = tablo("FAST-LIVO2, aynı noktalar", DORT, [("PG, önceki ayar", fl("kpg_p2")), ("aynı süzgeç, LiDAR'sız", fl("suz_p2")), ("ham stereo", fl("st_p2")), ("(düz 16)", fl("k16"))]) + "\n\n" + \
-    tablo("LVI-SAM, aynı yönler", DORT, [("PG, önceki ayar", lv("pgf")), ("ham stereo", lv("istf")), ("(düz 16)", lv("k16d"))])
+T["kaynak"] = tablo("FAST-LIVO2, aynı noktalar", DORT, [("önceki PG (0,25)", fl("kpg_p2")), ("aynı süzgeç, LiDAR'sız", fl("suz_p2")), ("ham stereo", fl("st_p2")), ("(düz 16)", fl("k16"))]) + "\n\n" + \
+    tablo("LVI-SAM, aynı yönler", DORT, [("önceki PG (0,25)", lv("pgf")), ("ham stereo", lv("istf")), ("(düz 16)", lv("k16d"))])
 T["oteki"] = tablo("FAST-LIVO2", DORT, [
-    ("PG, önceki ayar", fl("p1")), ("PG, görsel haritaya da verilir", fl("p2")), ("PG'nin girdisi 16 + 10 tarama", fl("p1t")),
+    ("önceki PG (0,25)", fl("p1")), ("önceki PG, görsel haritaya da verilir", fl("p2")), ("PG'nin girdisi 16 + 10 tarama", fl("p1t")),
     ("fark PG'si (LiDAR ile stereonun farkı yayılır)", fl("far")), ("halkalar arası ara değer, stereo onaylı", fl("arad")),
     ("PG, ayrı seyreltme olmadan", fl("pg_m1")), ("bir üsttekinin aynısı, derinlik gizli halkaların gerçeği (denetim)", fl("ger_m1")), ("PG yalnız haritada", fl("pg_m2")),
     ("(düz 16)", fl("k16")), ("düz 16, 3 kat sık nokta", fl("k16y")), ("düz 16, dikey açı düzeltilmiş", fl("k16a"))])
@@ -77,7 +85,7 @@ T["lv_ayri"] = tablo("LVI-SAM", ["09, düz 16, bütün dizi", "05, PG, ilk 60 s"
     ("yalnız görsel tahmin denetimi", lambda d: lv("k16g")(d) if d == "09" else [f"{V}/sonuc/lv/deneme_pg_denetim_1/olcu.json"]),
     ("yalnız öteleme düzeltmesi", lambda d: lv("k16t")(d) if d == "09" else [f"{V}/sonuc/lv/deneme_pg_oteleme_1/olcu.json"]),
     ("ikisi de açık", lambda d: lv("k16d")(d) if d == "09" else sorted(glob.glob(f"{V}/sonuc/lv/deneme_pg_acik_*/olcu.json")))], kapsamsiz=True)
-T["lv_secenek"] = tablo("LVI-SAM, PG (önceki ayar)", ["07"], [("bütün düzeltmeler açık", lv("pgf")), ("PG haritaya da yazılır", lv("pgf_haritali")), ("15 cm sınırı yok", lv("pgf_kapisiz")), ("PG'den köşe seçilebilir", lv("pgf_koseli")), ("ayrı seyreltme yok", lv("pgf_birlikte"))])
+T["lv_secenek"] = tablo("LVI-SAM, önceki PG (0,25)", ["07"], [("bütün düzeltmeler açık", lv("pgf")), ("PG haritaya da yazılır", lv("pgf_haritali")), ("15 cm sınırı yok", lv("pgf_kapisiz")), ("PG'den köşe seçilebilir", lv("pgf_koseli")), ("ayrı seyreltme yok", lv("pgf_birlikte"))])
 
 
 def sure():
