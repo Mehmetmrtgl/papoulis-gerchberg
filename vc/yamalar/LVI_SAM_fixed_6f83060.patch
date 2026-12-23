@@ -1,0 +1,517 @@
+diff --git a/src/lidar_odometry/featureExtraction.cpp b/src/lidar_odometry/featureExtraction.cpp
+index 2e364d4..3184bc2 100644
+--- a/src/lidar_odometry/featureExtraction.cpp
++++ b/src/lidar_odometry/featureExtraction.cpp
+@@ -37,6 +37,8 @@ public:
+     int *cloudNeighborPicked;
+     int *cloudLabel;
+ 
++    int vcKose = 0;  // vc: /lvio/isaret_kose 1 = işaretli (sanal) noktalardan köşe özniteliği seçilmez (düzlem olarak kalır); varsayılan 0
++
+     FeatureExtraction()
+     {
+         subLaserCloudInfo = nh.subscribe<lvi_sam::cloud_info>(PROJECT_NAME + "/lidar/deskew/cloud_info", 5, &FeatureExtraction::laserCloudInfoHandler, this, ros::TransportHints().tcpNoDelay());
+@@ -45,6 +47,7 @@ public:
+         pubCornerPoints = nh.advertise<sensor_msgs::PointCloud2>(PROJECT_NAME + "/lidar/feature/cloud_corner", 5);
+         pubSurfacePoints = nh.advertise<sensor_msgs::PointCloud2>(PROJECT_NAME + "/lidar/feature/cloud_surface", 5);
+         
++        nh.param<int>("/lvio/isaret_kose", vcKose, 0);  // vc
+         initializationValue();
+     }
+ 
+@@ -165,6 +168,7 @@ public:
+                 for (int k = ep; k >= sp; k--)
+                 {
+                     int ind = cloudSmoothness[k].ind;
++                    if (vcKose && extractedCloud->points[ind].intensity < -500.f) continue;  // vc
+                     if (cloudNeighborPicked[ind] == 0 && cloudCurvature[ind] > edgeThreshold)
+                     {
+                         largestPickedNum++;
+diff --git a/src/lidar_odometry/imageProjection.cpp b/src/lidar_odometry/imageProjection.cpp
+index a91677d..f472695 100644
+--- a/src/lidar_odometry/imageProjection.cpp
++++ b/src/lidar_odometry/imageProjection.cpp
+@@ -84,6 +84,32 @@ private:
+     double timeScanNext;
+     std_msgs::Header cloudHeader;
+ 
++    // vc: /lvio/oteleme_deskew 1 = tarama içi öteleme düzeltmesi; hız, harita odometrisinin son iki pozundan (varsayılan 0, kapalı)
++    int vcOteleme = 0;
++    ros::Subscriber vcSubHarita;
++    std::mutex vcKilit;
++    bool vcPozVar = false, vcHizVar = false;
++    double vcT = 0;
++    Eigen::Affine3f vcPoz;
++    Eigen::Vector3f vcHiz = Eigen::Vector3f::Zero(), vcTaramaHizi = Eigen::Vector3f::Zero();
++    int vcAtlanan = 0;
++    int vcIsaretVio = 0;    // vc: /lvio/isaret_vio 1 = işaretli (intensity < -500) noktalar görsel odometrinin derinlik bulutuna verilmez (varsayılan 0)
++
++    void vcHaritaHandler(const nav_msgs::Odometry::ConstPtr& m)
++    {
++        const auto &q = m->pose.pose.orientation; const auto &o = m->pose.pose.position;
++        Eigen::Affine3f P = Eigen::Translation3f(o.x, o.y, o.z) * Eigen::Quaternionf(q.w, q.x, q.y, q.z).normalized();
++        const double t = m->header.stamp.toSec();
++        std::lock_guard<std::mutex> l(vcKilit);
++        const double dt = t - vcT;
++        if (vcPozVar && dt > 0.02 && dt < 0.6)
++        {
++            Eigen::Vector3f v = P.rotation().transpose() * (P.translation() - vcPoz.translation()) / float(dt);
++            // döngü kapama / poz düzeltmesi sıçraması: hız birden 5 m/s'den çok değişirse kullanılmaz (üst üste 3 kez olursa kabul)
++            if (!vcHizVar || (v - vcHiz).norm() < 5.f || ++vcAtlanan >= 3) { vcHiz = v; vcHizVar = true; vcAtlanan = 0; }
++        }
++        vcPoz = P; vcT = t; vcPozVar = true;
++    }
+ 
+ public:
+     ImageProjection():
+@@ -96,6 +122,11 @@ public:
+         pubExtractedCloud = nh.advertise<sensor_msgs::PointCloud2> (PROJECT_NAME + "/lidar/deskew/cloud_deskewed", 5);
+         pubLaserCloudInfo = nh.advertise<lvi_sam::cloud_info>      (PROJECT_NAME + "/lidar/deskew/cloud_info", 5);
+ 
++        nh.param<int>("/lvio/oteleme_deskew", vcOteleme, 0);  // vc
++        nh.param<int>("/lvio/isaret_vio", vcIsaretVio, 0);
++        if (vcOteleme)
++            vcSubHarita = nh.subscribe<nav_msgs::Odometry>(PROJECT_NAME + "/lidar/mapping/odometry", 50, &ImageProjection::vcHaritaHandler, this, ros::TransportHints().tcpNoDelay());
++
+         allocateMemory();
+         resetParameters();
+ 
+@@ -428,6 +459,11 @@ public:
+     void findPosition(double relTime, float *posXCur, float *posYCur, float *posZCur)
+     {
+         *posXCur = 0; *posYCur = 0; *posZCur = 0;
++        if (vcOteleme)  // vc: sabit gövde hızı
++        {
++            *posXCur = vcTaramaHizi.x() * relTime; *posYCur = vcTaramaHizi.y() * relTime; *posZCur = vcTaramaHizi.z() * relTime;
++            return;
++        }
+ 
+         // if (cloudInfo.odomAvailable == false || odomDeskewFlag == false)
+         //     return;
+@@ -474,6 +510,7 @@ public:
+     void projectPointCloud()
+     {
+         int cloudSize = (int)laserCloudIn->points.size();
++        if (vcOteleme) { std::lock_guard<std::mutex> l(vcKilit); vcTaramaHizi = vcHizVar ? vcHiz : Eigen::Vector3f::Zero(); }  // vc
+         // range image projection
+         for (int i = 0; i < cloudSize; ++i)
+         {
+@@ -553,6 +590,16 @@ public:
+     void publishClouds()
+     {
+         cloudInfo.header = cloudHeader;
++        if (vcIsaretVio)  // vc: konuya (görsel odometri) yalnız gerçek noktalar; öznitelik çıkarımına (cloud_info) hepsi
++        {
++            pcl::PointCloud<PointType>::Ptr gercek(new pcl::PointCloud<PointType>());
++            for (const auto &p : extractedCloud->points) if (!(p.intensity < -500.f)) gercek->push_back(p);
++            publishCloud(&pubExtractedCloud, gercek, cloudHeader.stamp, "base_link");
++            pcl::toROSMsg(*extractedCloud, cloudInfo.cloud_deskewed);
++            cloudInfo.cloud_deskewed.header.stamp = cloudHeader.stamp;
++            cloudInfo.cloud_deskewed.header.frame_id = "base_link";
++        }
++        else
+         cloudInfo.cloud_deskewed  = publishCloud(&pubExtractedCloud, extractedCloud, cloudHeader.stamp, "base_link");
+         pubLaserCloudInfo.publish(cloudInfo);
+     }
+diff --git a/src/lidar_odometry/mapOptmization.cpp b/src/lidar_odometry/mapOptmization.cpp
+index 89f034f..5414052 100644
+--- a/src/lidar_odometry/mapOptmization.cpp
++++ b/src/lidar_odometry/mapOptmization.cpp
+@@ -143,8 +143,55 @@ public:
+     vector<gtsam::Pose3> loopPoseQueue;
+     vector<gtsam::noiseModel::Diagonal::shared_ptr> loopNoiseQueue;
+ 
++    int lvioIsaretMod = 0;   // lvio arama: 1 = işaretli (intensity < -500) noktalar anahtar kare bulutlarına eklenmez;
++                             //             3 = işaretliler yalnız son LM yinelemesinde eşleşmişse (s > 0.1) eklenir
++    float lvioAgirlik = 1.f; // lvio arama: işaretli noktaların artık katsayısı s ile çarpılır (1 kapalı)
++    std::vector<bool> lvioSonCornerFlag, lvioSonSurfFlag;
++
++    // vc: /lvio/gorsel_denetim (m/s; 0 = kapalı, varsayılan). Görsel odometrinin iki tarama arası adımı, haritaya oturtulmuş son adımın
++    // sabit hız öngörüsünden bu kadar saparsa ilk tahminde kullanılmaz; yerine sabit hız ötelemesi + IMU dönmesi geçer. Görsel odometri
++    // yokken de ilk tahmine sabit hız ötelemesi eklenir (özgün kod: yalnız dönme).
++    float vcDenetim = 0.f;
++    // vc: /lvio/isaretli_kapi (m; 0 = kapalı): işaretli (sanal) noktanın düzleme uzaklığı bundan büyükse o yinelemede kullanılmaz
++    // vc: /lvio/isaret_ayri 1 = tarama seyreltmesinde işaretli ve gerçek noktalar ayrı VoxelGrid'den geçer (ortak vokselde ortalanmaz)
++    float vcKapi = 0.f;
++    int vcAyri = 0;
++
++    void vcAyriSuz(pcl::VoxelGrid<PointType> &f, const pcl::PointCloud<PointType>::Ptr &giris, pcl::PointCloud<PointType>::Ptr &cikis)
++    {
++        pcl::PointCloud<PointType>::Ptr g(new pcl::PointCloud<PointType>()), i(new pcl::PointCloud<PointType>());
++        pcl::PointCloud<PointType> gs, is;
++        for (const auto &p : giris->points) (p.intensity < -500.f ? i : g)->push_back(p);
++        if (!g->empty()) { f.setInputCloud(g); f.filter(gs); }
++        if (!i->empty()) { f.setInputCloud(i); f.filter(is); }
++        cikis->clear(); *cikis += gs; *cikis += is;
++    }
++    bool vcAdimVar = false;
++    double vcGirisT = -1, vcAdimSure = 0;
++    Eigen::Affine3f vcGiris;
++    Eigen::Vector3f vcHiz = Eigen::Vector3f::Zero();  // son adımın gövde hızı (son poz çerçevesi)
++    int vcRed = 0, vcGorsel = 0, vcImu = 0;
++
++    void vcGirisSakla() { vcGiris = trans2Affine3f(transformTobeMapped); }
++
++    void vcAdimSakla()   // eşleştirmeden hemen sonra: poz düzeltmeleri (iSAM, döngü) adıma karışmaz
++    {
++        if (vcGirisT > 0 && !cloudKeyPoses3D->points.empty())
++        {
++            const double dt = timeLaserInfoCur - vcGirisT;
++            Eigen::Affine3f a = vcGiris.inverse() * trans2Affine3f(transformTobeMapped);
++            if (dt > 0.02 && dt < 1.0) { vcHiz = a.rotation().transpose() * a.translation() / float(dt); vcAdimSure = dt; vcAdimVar = true; }
++        }
++        vcGirisT = timeLaserInfoCur;
++    }
++
+     mapOptimization()
+     {
++        nh.param<int>("/lvio/isaret_mod", lvioIsaretMod, 0);
++        nh.param<float>("/lvio/isaretli_agirlik", lvioAgirlik, 1.f);
++        nh.param<float>("/lvio/gorsel_denetim", vcDenetim, 0.f);  // vc
++        nh.param<float>("/lvio/isaretli_kapi", vcKapi, 0.f);
++        nh.param<int>("/lvio/isaret_ayri", vcAyri, 0);
+         ISAM2Params parameters;
+         parameters.relinearizeThreshold = 0.1;
+         parameters.relinearizeSkip = 1;
+@@ -237,6 +284,8 @@ public:
+ 
+             timeLastProcessing = timeLaserInfoCur;
+ 
++            if (vcDenetim > 0) vcGirisSakla();  // vc
++
+             updateInitialGuess();
+ 
+             extractSurroundingKeyFrames();
+@@ -245,6 +294,8 @@ public:
+ 
+             scan2MapOptimization();
+ 
++            if (vcDenetim > 0) vcAdimSakla();  // vc
++
+             saveKeyFramesAndFactor();
+ 
+             correctPoses();
+@@ -834,6 +885,21 @@ public:
+                                                                    cloudInfo.odomRoll, cloudInfo.odomPitch, cloudInfo.odomYaw);
+                 Eigen::Affine3f transIncre = lastVinsTransformation.inverse() * transBack;
+ 
++                if (vcDenetim > 0 && vcAdimVar)  // vc
++                {
++                    const float dt = std::max(0.02, timeLaserInfoCur - vcGirisT);
++                    const float fark = (transIncre.translation() / dt - vcHiz).norm();
++                    ++vcGorsel;
++                    if (!(fark <= vcDenetim))
++                    {
++                        Eigen::Affine3f imuBack = pcl::getTransformation(0, 0, 0, cloudInfo.imuRollInit, cloudInfo.imuPitchInit, cloudInfo.imuYawInit);
++                        Eigen::Affine3f imuIncre = lastImuTransformation.inverse() * imuBack;
++                        transIncre = Eigen::Translation3f(vcHiz * dt) * (cloudInfo.imuAvailable ? Eigen::Affine3f(imuIncre.rotation()) : Eigen::Affine3f::Identity());
++                        ++vcRed;
++                        ROS_WARN("vc: gorsel ilk tahmin reddedildi (fark %.1f m/s, hiz %.1f m/s, toplam %d / %d)", fark, vcHiz.norm(), vcRed, vcGorsel);
++                    }
++                }
++
+                 Eigen::Affine3f transTobe = trans2Affine3f(transformTobeMapped);
+                 Eigen::Affine3f transFinal = transTobe * transIncre;
+                 pcl::getTranslationAndEulerAngles(transFinal, transformTobeMapped[3], transformTobeMapped[4], transformTobeMapped[5], 
+@@ -857,6 +923,11 @@ public:
+             // ROS_INFO("Using IMU initial guess");
+             Eigen::Affine3f transBack = pcl::getTransformation(0, 0, 0, cloudInfo.imuRollInit, cloudInfo.imuPitchInit, cloudInfo.imuYawInit);
+             Eigen::Affine3f transIncre = lastImuTransformation.inverse() * transBack;
++            if (vcDenetim > 0 && vcAdimVar)  // vc: görsel yok; sabit hız ötelemesi
++            {
++                transIncre = Eigen::Translation3f(vcHiz * float(std::max(0.02, timeLaserInfoCur - vcGirisT))) * Eigen::Affine3f(transIncre.rotation());
++                if (++vcImu % 50 == 1) ROS_WARN("vc: gorsel ilk tahmin yok, sabit hiz (toplam %d)", vcImu);
++            }
+ 
+             Eigen::Affine3f transTobe = trans2Affine3f(transformTobeMapped);
+             Eigen::Affine3f transFinal = transTobe * transIncre;
+@@ -946,6 +1017,12 @@ public:
+ 
+     void downsampleCurrentScan()
+     {
++        if (vcAyri)  // vc
++        {
++            vcAyriSuz(downSizeFilterCorner, laserCloudCornerLast, laserCloudCornerLastDS); laserCloudCornerLastDSNum = laserCloudCornerLastDS->size();
++            vcAyriSuz(downSizeFilterSurf, laserCloudSurfLast, laserCloudSurfLastDS); laserCloudSurfLastDSNum = laserCloudSurfLastDS->size();
++            return;
++        }
+         // Downsample cloud from current scan
+         laserCloudCornerLastDS->clear();
+         downSizeFilterCorner.setInputCloud(laserCloudCornerLast);
+@@ -1040,10 +1117,11 @@ public:
+ 
+                     float s = 1 - 0.9 * fabs(ld2);
+ 
+-                    coeff.x = s * la;
+-                    coeff.y = s * lb;
+-                    coeff.z = s * lc;
+-                    coeff.intensity = s * ld2;
++                    float sw = (lvioAgirlik != 1.f && pointOri.intensity < -500.f) ? s * lvioAgirlik : s;  // lvio arama
++                    coeff.x = sw * la;
++                    coeff.y = sw * lb;
++                    coeff.z = sw * lc;
++                    coeff.intensity = sw * ld2;
+ 
+                     if (s > 0.1) {
+                         laserCloudOriCornerVec[i] = pointOri;
+@@ -1107,14 +1185,16 @@ public:
+ 
+                 if (planeValid) {
+                     float pd2 = pa * pointSel.x + pb * pointSel.y + pc * pointSel.z + pd;
++                    if (vcKapi > 0.f && pointOri.intensity < -500.f && fabs(pd2) > vcKapi) continue;  // vc
+ 
+                     float s = 1 - 0.9 * fabs(pd2) / sqrt(sqrt(pointSel.x * pointSel.x
+                             + pointSel.y * pointSel.y + pointSel.z * pointSel.z));
+ 
+-                    coeff.x = s * pa;
+-                    coeff.y = s * pb;
+-                    coeff.z = s * pc;
+-                    coeff.intensity = s * pd2;
++                    float sw = (lvioAgirlik != 1.f && pointOri.intensity < -500.f) ? s * lvioAgirlik : s;  // lvio arama
++                    coeff.x = sw * pa;
++                    coeff.y = sw * pb;
++                    coeff.z = sw * pc;
++                    coeff.intensity = sw * pd2;
+ 
+                     if (s > 0.1) {
+                         laserCloudOriSurfVec[i] = pointOri;
+@@ -1143,6 +1223,7 @@ public:
+             }
+         }
+         // reset flag for next iteration
++        if (lvioIsaretMod == 3) { lvioSonCornerFlag = laserCloudOriCornerFlag; lvioSonSurfFlag = laserCloudOriSurfFlag; }  // lvio arama
+         std::fill(laserCloudOriCornerFlag.begin(), laserCloudOriCornerFlag.end(), false);
+         std::fill(laserCloudOriSurfFlag.begin(), laserCloudOriSurfFlag.end(), false);
+     }
+@@ -1543,8 +1624,29 @@ public:
+         // save all the received edge and surf points
+         pcl::PointCloud<PointType>::Ptr thisCornerKeyFrame(new pcl::PointCloud<PointType>());
+         pcl::PointCloud<PointType>::Ptr thisSurfKeyFrame(new pcl::PointCloud<PointType>());
++        if (lvioIsaretMod == 1)
++        {
++            for (const auto &p : laserCloudCornerLastDS->points) if (!(p.intensity < -500.f)) thisCornerKeyFrame->push_back(p);
++            for (const auto &p : laserCloudSurfLastDS->points) if (!(p.intensity < -500.f)) thisSurfKeyFrame->push_back(p);
++        }
++        else if (lvioIsaretMod == 3)
++        {
++            for (size_t i = 0; i < laserCloudCornerLastDS->size(); i++)
++            {
++                const auto &p = laserCloudCornerLastDS->points[i];
++                if (!(p.intensity < -500.f) || (i < lvioSonCornerFlag.size() && lvioSonCornerFlag[i])) thisCornerKeyFrame->push_back(p);
++            }
++            for (size_t i = 0; i < laserCloudSurfLastDS->size(); i++)
++            {
++                const auto &p = laserCloudSurfLastDS->points[i];
++                if (!(p.intensity < -500.f) || (i < lvioSonSurfFlag.size() && lvioSonSurfFlag[i])) thisSurfKeyFrame->push_back(p);
++            }
++        }
++        else
++        {
+         pcl::copyPointCloud(*laserCloudCornerLastDS,  *thisCornerKeyFrame);
+         pcl::copyPointCloud(*laserCloudSurfLastDS,    *thisSurfKeyFrame);
++        }
+ 
+         // save key frame cloud
+         cornerCloudKeyFrames.push_back(thisCornerKeyFrame);
+diff --git a/src/visual_odometry/visual_estimator/initial/initial_alignment.h b/src/visual_odometry/visual_estimator/initial/initial_alignment.h
+index 8e57aa7..68f9669 100644
+--- a/src/visual_odometry/visual_estimator/initial/initial_alignment.h
++++ b/src/visual_odometry/visual_estimator/initial/initial_alignment.h
+@@ -82,7 +82,7 @@ public:
+     odometryRegister(ros::NodeHandle n_in):
+     n(n_in)
+     {
+-        q_lidar_to_cam = tf::Quaternion(0, 1, 0, 0); // rotate orientation // mark: camera - lidar
++        q_lidar_to_cam = tf::Quaternion(Q_LIDAR_BODY.x(), Q_LIDAR_BODY.y(), Q_LIDAR_BODY.z(), Q_LIDAR_BODY.w()); // lvio: parametre (orijinal (0, 1, 0, 0)) // mark: camera - lidar
+         q_lidar_to_cam_eigen = Eigen::Quaterniond(0, 0, 0, 1); // rotate position by pi, (w, x, y, z) // mark: camera - lidar
+         // pub_latest_odometry = n.advertise<nav_msgs::Odometry>("odometry/test", 1000);
+     }
+diff --git a/src/visual_odometry/visual_estimator/parameters.cpp b/src/visual_odometry/visual_estimator/parameters.cpp
+index c5c7144..85eeb1d 100644
+--- a/src/visual_odometry/visual_estimator/parameters.cpp
++++ b/src/visual_odometry/visual_estimator/parameters.cpp
+@@ -8,6 +8,7 @@ double ACC_N, ACC_W;
+ double GYR_N, GYR_W;
+ 
+ std::vector<Eigen::Matrix3d> RIC;
++Eigen::Quaterniond Q_LIDAR_BODY(0.0, 0.0, 1.0, 0.0);  // (w, x, y, z): orijinal tf::Quaternion(0, 1, 0, 0)
+ std::vector<Eigen::Vector3d> TIC;
+ 
+ Eigen::Vector3d G{0.0, 0.0, 9.8};
+@@ -117,6 +118,15 @@ void readParameters(ros::NodeHandle &n)
+         TR = 0;
+     }
+     
++    // lvio: LiDAR -> VINS gövdesi dönüşü (orijinal kodda sabit kuaterniyon)
++    {
++        cv::FileNode qn = fsSettings["lidar_to_imu_q"];
++        if (!qn.empty() && qn.size() == 4)
++        {
++            Q_LIDAR_BODY = Eigen::Quaterniond((double)qn[3], (double)qn[0], (double)qn[1], (double)qn[2]).normalized();
++            ROS_INFO_STREAM("lidar_to_imu_q (x y z w): " << Q_LIDAR_BODY.coeffs().transpose());
++        }
++    }
+     fsSettings.release();
+     usleep(100);
+ }
+diff --git a/src/visual_odometry/visual_estimator/parameters.h b/src/visual_odometry/visual_estimator/parameters.h
+index d922ebb..40ad854 100644
+--- a/src/visual_odometry/visual_estimator/parameters.h
++++ b/src/visual_odometry/visual_estimator/parameters.h
+@@ -69,6 +69,8 @@ extern double ACC_N, ACC_W;
+ extern double GYR_N, GYR_W;
+ 
+ extern std::vector<Eigen::Matrix3d> RIC;
++// lvio: LiDAR -> VINS gövdesi (IMU) dönüşü; params_camera.yaml lidar_to_imu_q [x, y, z, w]. Yoksa orijinal (0, 1, 0, 0).
++extern Eigen::Quaterniond Q_LIDAR_BODY;
+ extern std::vector<Eigen::Vector3d> TIC;
+ extern Eigen::Vector3d G;
+ 
+diff --git a/src/visual_odometry/visual_estimator/utility/visualization.cpp b/src/visual_odometry/visual_estimator/utility/visualization.cpp
+index f6c31cd..e8f3c41 100644
+--- a/src/visual_odometry/visual_estimator/utility/visualization.cpp
++++ b/src/visual_odometry/visual_estimator/utility/visualization.cpp
+@@ -82,7 +82,7 @@ void pubLatestOdometry(const Eigen::Vector3d &P, const Eigen::Quaterniond &Q, co
+     odometry.pose.covariance[0] = double(failureId); // notify lidar odometry failure
+ 
+     tf::Quaternion q_odom_cam(Q.x(), Q.y(), Q.z(), Q.w());
+-    tf::Quaternion q_cam_to_lidar(0, 1, 0, 0); // mark: camera - lidar
++    tf::Quaternion q_cam_to_lidar = tf::Quaternion(Q_LIDAR_BODY.x(), Q_LIDAR_BODY.y(), Q_LIDAR_BODY.z(), Q_LIDAR_BODY.w()).inverse(); // lvio: parametre (orijinal (0, 1, 0, 0), kendi tersi) // mark: camera - lidar
+     tf::Quaternion q_odom_ros = q_odom_cam * q_cam_to_lidar;
+     tf::quaternionTFToMsg(q_odom_ros, odometry.pose.pose.orientation);
+     pub_latest_odometry_ros.publish(odometry);
+diff --git a/src/visual_odometry/visual_feature/feature_tracker_node.cpp b/src/visual_odometry/visual_feature/feature_tracker_node.cpp
+index 0ecd61c..ecc93db 100644
+--- a/src/visual_odometry/visual_feature/feature_tracker_node.cpp
++++ b/src/visual_odometry/visual_feature/feature_tracker_node.cpp
+@@ -1,4 +1,6 @@
+ #include "feature_tracker.h"
++#include <thread>
++#include <chrono>
+ 
+ #define SHOW_UNDISTORTION 0
+ 
+@@ -16,6 +18,64 @@ deque<double> timeQueue;
+ // global depth register for obtaining depth of a feature
+ DepthRegister *depthRegister;
+ 
++// lvio: derinlik görüntüsü kuyruğu (DEPTH_IMAGE_TOPIC verildiğinde)
++std::mutex mtx_depth;
++deque<sensor_msgs::ImageConstPtr> depthQueue;
++
++void depth_image_callback(const sensor_msgs::ImageConstPtr &msg)
++{
++    std::lock_guard<std::mutex> lock(mtx_depth);
++    depthQueue.push_back(msg);
++    while (!depthQueue.empty() && depthQueue.front()->header.stamp.toSec() < msg->header.stamp.toSec() - 3.0)
++        depthQueue.pop_front();
++}
++
++// lvio: özniteliğin derinliği, görüntü damgasıyla eşleşen (<= 5 ms, en çok 100 ms beklenir; yoksa en yakın <= 50 ms) derinlik görüntüsünde
++// özniteliğin pikselinden (en yakın piksel). Dönen değer optik eksen boyunca derinlik (VINS'in beklediği; orijinal
++// get_depth'in döndürdüğüyle aynı nicelik). Orijinaldeki kabul kuralı korunur: yalnız 3 m'den uzak derinlikler; yoksa -1.
++sensor_msgs::ChannelFloat32 depth_from_image(const ros::Time &stamp, const vector<float> &us, const vector<float> &vs)
++{
++    sensor_msgs::ChannelFloat32 out;
++    out.name = "depth";
++    out.values.resize(us.size(), -1);
++    // Derinlik görüntüsü aynı damgalı kameradan birkaç ms sonra gelir: aynı damgalıyı (<= 5 ms) en çok 100 ms bekle
++    // (derinlik geri çağrısı MultiThreadedSpinner'ın öteki iş parçacığında); gelmezse en yakın (<= 50 ms).
++    sensor_msgs::ImageConstPtr d;
++    for (int bekle = 0; bekle <= 50; ++bekle)
++    {
++        {
++            std::lock_guard<std::mutex> lock(mtx_depth);
++            double best = 0.05;
++            for (auto &m : depthQueue)
++            {
++                double dt = fabs(m->header.stamp.toSec() - stamp.toSec());
++                if (dt <= best) { best = dt; d = m; }
++            }
++            if (d && best <= 0.005)
++                break;
++        }
++        if (bekle < 50)
++            std::this_thread::sleep_for(std::chrono::milliseconds(2));
++    }
++    if (!d)
++        return out;
++    bool mm = d->encoding == sensor_msgs::image_encodings::TYPE_16UC1 || d->encoding == sensor_msgs::image_encodings::MONO16;
++    for (size_t i = 0; i < us.size(); ++i)
++    {
++        int u = (int)std::lround(us[i]), v = (int)std::lround(vs[i]);
++        if (u < 0 || v < 0 || u >= (int)d->width || v >= (int)d->height)
++            continue;
++        float z;
++        if (mm)
++            z = reinterpret_cast<const uint16_t *>(&d->data[v * d->step])[u] * 0.001f;
++        else
++            z = reinterpret_cast<const float *>(&d->data[v * d->step])[u];
++        if (std::isfinite(z) && z > 3.0f)
++            out.values[i] = z;
++    }
++    return out;
++}
++
+ // feature publisher for VINS estimator
+ ros::Publisher pub_feature;
+ ros::Publisher pub_match;
+@@ -173,7 +233,9 @@ void img_callback(const sensor_msgs::ImageConstPtr &img_msg)
+         *depth_cloud_temp = *depthCloud;
+         mtx_lidar.unlock();
+ 
+-        sensor_msgs::ChannelFloat32 depth_of_points = depthRegister->get_depth(img_msg->header.stamp, show_img, depth_cloud_temp, trackerData[0].m_camera, feature_points->points);
++        sensor_msgs::ChannelFloat32 depth_of_points = DEPTH_IMAGE_TOPIC.empty()
++            ? depthRegister->get_depth(img_msg->header.stamp, show_img, depth_cloud_temp, trackerData[0].m_camera, feature_points->points)
++            : depth_from_image(img_msg->header.stamp, u_of_point.values, v_of_point.values);  // lvio
+         feature_points->channels.push_back(depth_of_points);
+         
+         // skip the first image; since no optical speed on frist image
+@@ -349,6 +411,12 @@ int main(int argc, char **argv)
+     ros::Subscriber sub_lidar = n.subscribe(POINT_CLOUD_TOPIC, 5,    lidar_callback);
+     if (!USE_LIDAR)
+         sub_lidar.shutdown();
++    ros::Subscriber sub_depth_img;  // lvio
++    if (!DEPTH_IMAGE_TOPIC.empty())
++    {
++        sub_depth_img = n.subscribe(DEPTH_IMAGE_TOPIC, 20, depth_image_callback);
++        ROS_WARN("lvio: feature depth from depth image %s", DEPTH_IMAGE_TOPIC.c_str());
++    }
+ 
+     // messages to vins estimator
+     pub_feature = n.advertise<sensor_msgs::PointCloud>(PROJECT_NAME + "/vins/feature/feature",     5);
+diff --git a/src/visual_odometry/visual_feature/parameters.cpp b/src/visual_odometry/visual_feature/parameters.cpp
+index 6f62f0a..da4017f 100644
+--- a/src/visual_odometry/visual_feature/parameters.cpp
++++ b/src/visual_odometry/visual_feature/parameters.cpp
+@@ -3,6 +3,7 @@
+ std::string IMAGE_TOPIC;
+ std::string IMU_TOPIC;
+ std::string POINT_CLOUD_TOPIC;
++std::string DEPTH_IMAGE_TOPIC;  // lvio
+ std::string PROJECT_NAME;
+ 
+ std::vector<std::string> CAM_NAMES;
+@@ -50,6 +51,9 @@ void readParameters(ros::NodeHandle &n)
+     fsSettings["image_topic"]       >> IMAGE_TOPIC;
+     fsSettings["imu_topic"]         >> IMU_TOPIC;
+     fsSettings["point_cloud_topic"] >> POINT_CLOUD_TOPIC;
++    // lvio: derinlik görüntüsü konusu (yoksa boş: orijinal LiDAR eşlemesi)
++    if (!fsSettings["depth_image_topic"].empty())
++        fsSettings["depth_image_topic"] >> DEPTH_IMAGE_TOPIC;
+ 
+     // lidar configurations
+     fsSettings["use_lidar"] >> USE_LIDAR;
+diff --git a/src/visual_odometry/visual_feature/parameters.h b/src/visual_odometry/visual_feature/parameters.h
+index 458b255..5f099da 100644
+--- a/src/visual_odometry/visual_feature/parameters.h
++++ b/src/visual_odometry/visual_feature/parameters.h
+@@ -68,6 +68,8 @@ extern std::string PROJECT_NAME;
+ extern std::string IMAGE_TOPIC;
+ extern std::string IMU_TOPIC;
+ extern std::string POINT_CLOUD_TOPIC;
++// lvio: boş değilse öznitelik derinliği LiDAR bulutu yerine bu derinlik görüntüsünden (16UC1 mm ya da 32FC1 m)
++extern std::string DEPTH_IMAGE_TOPIC;
+ 
+ extern int USE_LIDAR;
+ extern int LIDAR_SKIP;

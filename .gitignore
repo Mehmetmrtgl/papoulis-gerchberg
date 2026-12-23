@@ -13,3 +13,7 @@ __pycache__/
 paper/figures/*.pdf
 paper/figures/*.png
 /lvio_ws/
+
+# vc: büyük veri ve koşu çıktıları
+/veri/
+/sonuc/

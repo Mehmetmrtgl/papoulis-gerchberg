@@ -1,0 +1,1079 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 0652aab..a439e4f 100755
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -81,6 +81,7 @@ find_package(catkin REQUIRED COMPONENTS
+   nav_msgs
+   sensor_msgs
+   roscpp
++  rosbag
+   rospy
+   std_msgs
+   pcl_ros
+@@ -144,4 +145,19 @@ target_link_libraries(fastlivo_mapping
+ # Link mimalloc if found
+ if(mimalloc_FOUND)
+   target_link_libraries(fastlivo_mapping mimalloc)
+-endif()
+\ No newline at end of file
++endif()
++
++# vc: çevrimdışı koşucu
++add_executable(fastlivo_cevrimdisi src/main_cevrimdisi.cpp)
++target_link_libraries(fastlivo_cevrimdisi
++  laser_mapping
++  vio
++  lio
++  pre
++  imu_proc
++  ${catkin_LIBRARIES}
++  ${PCL_LIBRARIES}
++  ${OpenCV_LIBRARIES}
++  ${Sophus_LIBRARIES}
++  ${Boost_LIBRARIES}
++)
+diff --git a/include/LIVMapper.h b/include/LIVMapper.h
+index 46664d2..c8193f6 100644
+--- a/include/LIVMapper.h
++++ b/include/LIVMapper.h
+@@ -30,6 +30,7 @@ public:
+   void initializeComponents();
+   void initializeFiles();
+   void run();
++  void runCevrimdisi(const std::vector<std::string> &yollar);  // vc
+   void gravityAlignment();
+   void handleFirstFrame();
+   void stateEstimationAndMapping();
+@@ -164,6 +165,22 @@ public:
+   ros::Subscriber sub_pcl;
+   ros::Subscriber sub_imu;
+   ros::Subscriber sub_img;
++  // lvio: derinlik görüntüsü (vio/depth_image_topic boş değilse)
++  ros::Subscriber sub_depth;
++  std::string depth_topic;
++  std::deque<std::pair<double, cv::Mat>> depth_buffer;
++  std::mutex mtx_depth;
++  int depth_hit = 0, depth_miss = 0, depth_step_ = 4;
++  double depth_max_ = 0.0, depth_dept_err_ = 0.05, depth_beam_err_ = 0.02;
++  void depth_cbk(const sensor_msgs::ImageConstPtr &msg);
++  int lvio_harita_adim_ = 0;          // lvio teşhis: N LIO güncellemesinde bir harita istatistiği (0 kapalı)
++  long long lvio_lio_sayac_ = 0;
++  bool vc_ayri_voksel_ = false, vc_gunluk_ = true, vc_deterministik_ = false;  // vc
++  double vc_isaretli_voksel_ = 0.0, vc_sure_ = 0.0;
++  int vc_isaret_vio_ = 0;
++  PointCloudXYZI::Ptr vc_gs_{new PointCloudXYZI(), [](PointCloudXYZI *) {}}, vc_is_{new PointCloudXYZI(), [](PointCloudXYZI *) {}}, vc_hs_{new PointCloudXYZI(), [](PointCloudXYZI *) {}};  // silinmez: belleği PCL ayırır, kapanışta serbest bırakmak çökertiyor
++  pcl::VoxelGrid<PointType> vc_suzgec_;
++  std::ofstream vc_ozet_f_;
+   ros::Publisher pubLaserCloudFullRes;
+   ros::Publisher pubNormal;
+   ros::Publisher pubSubVisualMap;
+diff --git a/include/common_lib.h b/include/common_lib.h
+index 9de8a90..61f3031 100755
+--- a/include/common_lib.h
++++ b/include/common_lib.h
+@@ -109,6 +109,7 @@ typedef struct pointWithVar
+   Eigen::Matrix3d var;
+   Eigen::Matrix3d point_crossmat;
+   Eigen::Vector3d normal;
++  double lvio_w = 1.0;  // lvio arama: düzlem uydurma ağırlığı (işaretli noktalarda lvio/isaretli_agirlik)
+   pointWithVar()
+   {
+     var_nostate = Eigen::Matrix3d::Zero();
+diff --git a/include/preprocess.h b/include/preprocess.h
+old mode 100755
+new mode 100644
+index bf74f60..b932059
+--- a/include/preprocess.h
++++ b/include/preprocess.h
+@@ -167,6 +167,16 @@ public:
+   
+   double blind, blind_sqr;
+   bool feature_enabled, given_offset_time;
++  bool zero_time_given = false;
++  // vc (varsayılan kapalı): işaretli (intensity < -500) ve gerçek noktalar ayrı sayaçla seyreltilir; faz tekrar koşuları için
++  bool vc_ayri_seyreltme = false;
++  int vc_seyreltme_faz = 0, vc_isaretli_filter_num = 0;
++  int vc_ng = 0, vc_ns = 0;
++  // vc: etiketli bileşen bulutu (vc/bilesen.py): işaretli noktada ring = kaynak << 8 | bayrak. maske < 0: seçim kapalı
++  int vc_kaynak_maske = -1, vc_bayrak = 0;
++  int vc_harita_maske = -1;               // vc: bu kaynaklar yalnız haritaya eklenir, güncellemede kullanılmaz (isaret_mod öteki işaretlilere uygulanır)
++  double vc_isaretli_zaman_kaydir = 0.0;  // vc: işaretlilerin zamanına eklenen (saniye)
++  double vel_time_to_ms = 0.001;  // lvio: velodyne time alanı -> ms (orijinal: time / 1000)  // lvio: zamanı 0 olan bulutu (deskew edilmiş) olduğu gibi al, azimuttan zaman uydurma
+   ros::Publisher pub_full, pub_surf, pub_corn;
+ 
+ private:
+diff --git a/include/vio.h b/include/vio.h
+index d5600b1..c078bd9 100755
+--- a/include/vio.h
++++ b/include/vio.h
+@@ -83,6 +83,7 @@ public:
+ class VIOManager
+ {
+ public:
++  bool vc_deterministik = false;  // vc
+   int grid_size;
+   vk::AbstractCamera *cam;
+   vk::PinholeCamera *pinhole_cam;
+@@ -118,6 +119,13 @@ public:
+ 
+   int frame_count = 0;
+   bool plot_flag;
++  // lvio: depth_map_en ise yeni görsel harita noktaları LiDAR noktaları yerine derinlik görüntüsünden (metre, CV_32F)
++  bool depth_map_en = false;
++  cv::Mat depth_img;
++  int depth_step = 4;
++  double depth_dept_err = 0.05, depth_beam_err = 0.02, depth_max = 0.0;
++  int depth_added = 0;
++  void depthCandidates(cv::Mat img);
+ 
+   Matrix<double, DIM_STATE, DIM_STATE> G, H_T_H;
+   MatrixXd K, H_sub_inv;
+diff --git a/include/voxel_map.h b/include/voxel_map.h
+index 21afaa3..825ca1f 100644
+--- a/include/voxel_map.h
++++ b/include/voxel_map.h
+@@ -49,6 +49,17 @@ typedef struct VoxelMapConfig
+   double sliding_thresh;
+   bool map_sliding_en;
+   int half_map_size;
++
++  // lvio teşhis (varsayılan kapalı): işaretli nokta = indirgenmiş bulutta intensity < -500
++  int lvio_isaret_mod_ = 0;                 // 0 kapalı; 1 işaretliler haritaya eklenmez; 2 işaretliler durum güncellemesinde kullanılmaz
++  std::vector<double> lvio_isaretli_dept_;
++  double lvio_isaretli_agirlik_ = 1.0;     // lvio arama: işaretlilerin düzlem uydurma ağırlığı (1 kapalı)
++  double vc_isaretli_bilgi_ = 1.0;         // vc: işaretli noktaların güncellemedeki bilgi (R^-1) çarpanı
++  double vc_isaretli_cauchy_ = 0.0;        // vc: > 0 ise işaretlilere Cauchy ağırlığı (sigma cinsinden ölçek)
++  bool vc_sigma_yogunluk_ = false;         // vc: işaretlinin uzaklık std'si yoğunlukta: I = -1000 - 100 * sigma(m)
++  bool vc_istatistik_ = false;             // vc: her LIO güncellemesinin özeti
++  // isaret_mod 3: işaretliler yalnız haritadaki düzleme yakınsa (build_single_residual, 3σ) eklenir;
++  //            4: işaretliler aynı 0.2 m voxel'de 3 ardışık LIO güncellemesinde görülünce eklenir  // boş değilse işaretlilerin dept_err'i uzaklık kutusuna göre (0-10, 10-20, 20-40, 40+ m)
+ } VoxelMapConfig;
+ 
+ typedef struct PointToPlane
+@@ -64,6 +75,7 @@ typedef struct PointToPlane
+   double eigen_value_;
+   bool is_valid_;
+   float dis_to_plane_;
++  bool vc_isaretli_ = false;  // vc
+ } PointToPlane;
+ 
+ typedef struct VoxelPlane
+@@ -125,13 +137,24 @@ struct DS_POINT
+ };
+ 
+ void calcBodyCov(Eigen::Vector3d &pb, const float range_inc, const float degree_inc, Eigen::Matrix3d &cov);
++inline bool lvio_isaretli(float intensity) { return intensity < -500.f; }  // lvio teşhis
++inline bool vc_yalniz_harita(float intensity) { return intensity < -5e5f; }  // vc: preprocess/harita_maske'deki kaynaklar (yalnız haritaya eklenir)
++
++// vc: haritada saklanan nokta (pointWithVar 392 bayt; düzlem uydurma yalnız bunları kullanıyor, sonuç aynı)
++struct vcNokta
++{
++  Eigen::Vector3d point_w;
++  Eigen::Matrix3d var;
++  double lvio_w;
++  vcNokta(const pointWithVar &p) : point_w(p.point_w), var(p.var), lvio_w(p.lvio_w) {}
++};
+ 
+ class VoxelOctoTree
+ {
+ 
+ public:
+   VoxelOctoTree() = default;
+-  std::vector<pointWithVar> temp_points_;
++  std::vector<vcNokta> temp_points_;
+   VoxelPlane *plane_ptr_;
+   int layer_;
+   int octo_state_; // 0 is end of tree, 1 is not
+@@ -173,7 +196,8 @@ public:
+     }
+     delete plane_ptr_;
+   }
+-  void init_plane(const std::vector<pointWithVar> &points, VoxelPlane *plane);
++  void init_plane(const std::vector<vcNokta> &points, VoxelPlane *plane);
++  void init_plane_agirlikli(const std::vector<vcNokta> &points, VoxelPlane *plane);  // lvio arama
+   void init_octo_tree();
+   void cut_octo_tree();
+   void UpdateOctoTree(const pointWithVar &pv);
+@@ -215,7 +239,17 @@ public:
+   std::vector<M3D> cross_mat_list_;
+   std::vector<M3D> body_cov_list_;
+   std::vector<pointWithVar> pv_list_;
++  std::vector<char> isaretli_;      // lvio teşhis: feats_down_body_ ile aynı sıra; vc: 1 işaretli, 2 yalnız haritaya
++  bool vc_guncellemede_yok(size_t i) const  // vc: isaret_mod 2 (yalnız harita), 5 (hiçbir yerde) ya da harita_maske
++  { return isaretli_[i] == 2 || (isaretli_[i] && (config_setting_.lvio_isaret_mod_ == 2 || config_setting_.lvio_isaret_mod_ == 5)); }
++  long long lvio_eklenen_ = 0;      // lvio teşhis: UpdateVoxelMap'e verilen toplam nokta
++  void lvio_harita_istatistik(std::ostream &os, double t);
++  bool lvio_duzleme_yakin(pointWithVar &pv);  // lvio arama (isaret_mod 3)
++  bool lvio_gecikmeli(const pointWithVar &pv);  // lvio arama (isaret_mod 4)
++  std::unordered_map<VOXEL_LOCATION, std::pair<long long, int>> lvio_gecikme_;
++  long long lvio_kare_ = 0;
+   std::vector<PointToPlane> ptpl_list_;
++  std::string vc_ozet_;             // vc: son güncellemenin özet satırı
+ 
+   VoxelMapManager(VoxelMapConfig &config_setting, std::unordered_map<VOXEL_LOCATION, VoxelOctoTree *> &voxel_map)
+       : config_setting_(config_setting), voxel_map_(voxel_map)
+diff --git a/src/LIVMapper.cpp b/src/LIVMapper.cpp
+old mode 100755
+new mode 100644
+index 15af354..fdd0e9b
+--- a/src/LIVMapper.cpp
++++ b/src/LIVMapper.cpp
+@@ -11,6 +11,8 @@ which is included as part of this source code package.
+ */
+ 
+ #include "LIVMapper.h"
++#include <rosbag/bag.h>   // vc
++#include <rosbag/view.h>  // vc
+ 
+ LIVMapper::LIVMapper(ros::NodeHandle &nh)
+     : extT(0, 0, 0),
+@@ -64,6 +66,18 @@ void LIVMapper::readParameters(ros::NodeHandle &nh)
+   nh.param<bool>("vio/exposure_estimate_en", exposure_estimate_en, true);
+   nh.param<double>("vio/inv_expo_cov", inv_expo_cov, 0.2);
+   nh.param<int>("vio/grid_size", grid_size, 5);
++  nh.param<std::string>("vio/depth_image_topic", depth_topic, "");  // lvio
++  nh.param<int>("vio/depth_step", depth_step_, 4);  // lvio
++  nh.param<int>("lvio/harita_istatistik_adim", lvio_harita_adim_, 0);  // lvio teşhis
++  nh.param<double>("vio/depth_max", depth_max_, 0.0);  // lvio: 0 = sınırsız
++  nh.param<bool>("vc/ayri_voksel", vc_ayri_voksel_, false);        // vc: işaretli ve gerçek noktalar ayrı VoxelGrid
++  nh.param<double>("vc/isaretli_voksel", vc_isaretli_voksel_, 0.0);  // vc: işaretlilerin VoxelGrid boyutu (0 = filter_size_surf)
++  nh.param<int>("vc/isaret_vio", vc_isaret_vio_, 0);               // vc: 1 = işaretliler görsel kısma verilmez
++  nh.param<bool>("vc/deterministik", vc_deterministik_, false);    // vc: görsel hata toplamı sıradan bağımsız
++  nh.param<double>("vc/sure", vc_sure_, 0.0);                      // vc: çevrimdışı koşuda yalnız ilk bu kadar saniye (0 = hepsi)
++  nh.param<bool>("vc/gunluk", vc_gunluk_, true);                   // vc: false = mat_pre / mat_out yazılmaz (paralel koşu)
++  nh.param<double>("lio/dept_err", depth_dept_err_, 0.05);  // lvio: LiDAR noktalarıyla aynı kovaryans modeli (voxel_map ile aynı varsayılan)
++  nh.param<double>("lio/beam_err", depth_beam_err_, 0.02);  // lvio
+   nh.param<int>("vio/grid_n_height", grid_n_height, 17);
+   nh.param<int>("vio/patch_pyrimid_level", patch_pyrimid_level, 3);
+   nh.param<int>("vio/patch_size", patch_size, 8);
+@@ -92,6 +106,15 @@ void LIVMapper::readParameters(ros::NodeHandle &nh)
+   nh.param<int>("preprocess/scan_line", p_pre->N_SCANS, 6);
+   nh.param<int>("preprocess/point_filter_num", p_pre->point_filter_num, 3);
+   nh.param<bool>("preprocess/feature_extract_enabled", p_pre->feature_enabled, false);
++  nh.param<bool>("preprocess/zero_time_given", p_pre->zero_time_given, false);  // lvio
++  nh.param<double>("preprocess/vel_time_to_ms", p_pre->vel_time_to_ms, 0.001);  // lvio: saniye için 1000
++  nh.param<bool>("preprocess/ayri_seyreltme", p_pre->vc_ayri_seyreltme, false);   // vc
++  nh.param<int>("preprocess/seyreltme_faz", p_pre->vc_seyreltme_faz, 0);          // vc
++  nh.param<int>("preprocess/isaretli_filter_num", p_pre->vc_isaretli_filter_num, 0);  // vc
++  nh.param<int>("preprocess/kaynak_maske", p_pre->vc_kaynak_maske, -1);              // vc
++  nh.param<int>("preprocess/bayrak", p_pre->vc_bayrak, 0);                          // vc
++  nh.param<int>("preprocess/harita_maske", p_pre->vc_harita_maske, -1);              // vc
++  nh.param<double>("preprocess/isaretli_zaman_kaydir", p_pre->vc_isaretli_zaman_kaydir, 0.0);  // vc
+ 
+   nh.param<int>("pcd_save/interval", pcd_save_interval, -1);
+   nh.param<bool>("pcd_save/pcd_save_en", pcd_save_en, false);
+@@ -128,10 +151,16 @@ void LIVMapper::initializeComponents()
+   if (!vk::camera_loader::loadFromRosNs("laserMapping", vio_manager->cam)) throw std::runtime_error("Camera model not correctly specified.");
+ 
+   vio_manager->grid_size = grid_size;
++  vio_manager->depth_map_en = !depth_topic.empty();  // lvio
++  vio_manager->depth_step = depth_step_;
++  vio_manager->depth_max = depth_max_;
++  vio_manager->depth_dept_err = depth_dept_err_;
++  vio_manager->depth_beam_err = depth_beam_err_;
+   vio_manager->patch_size = patch_size;
+   vio_manager->outlier_threshold = outlier_threshold;
+   vio_manager->setImuToLidarExtrinsic(extT, extR);
+   vio_manager->setLidarToCameraExtrinsic(cameraextrinR, cameraextrinT);
++  vio_manager->vc_deterministik = vc_deterministik_;  // vc
+   vio_manager->state = &_state;
+   vio_manager->state_propagat = &state_propagat;
+   vio_manager->max_iterations = max_iterations;
+@@ -185,6 +214,7 @@ void LIVMapper::initializeFiles()
+   if(colmap_output_en) fout_points.open(std::string(ROOT_DIR) + "Log/Colmap/sparse/0/points3D.txt", std::ios::out);
+   if(pcd_save_en) fout_lidar_pos.open(std::string(ROOT_DIR) + "Log/pcd/lidar_poses.txt", std::ios::out);
+   if(img_save_en) fout_visual_pos.open(std::string(ROOT_DIR) + "Log/image/image_poses.txt", std::ios::out);
++  if (!vc_gunluk_) return;  // vc
+   fout_pre.open(DEBUG_FILE_DIR("mat_pre.txt"), std::ios::out);
+   fout_out.open(DEBUG_FILE_DIR("mat_out.txt"), std::ios::out);
+ }
+@@ -196,6 +226,7 @@ void LIVMapper::initializeSubscribersAndPublishers(ros::NodeHandle &nh, image_tr
+             nh.subscribe(lid_topic, 200000, &LIVMapper::standard_pcl_cbk, this);
+   sub_imu = nh.subscribe(imu_topic, 200000, &LIVMapper::imu_cbk, this);
+   sub_img = nh.subscribe(img_topic, 200000, &LIVMapper::img_cbk, this);
++  if (!depth_topic.empty()) sub_depth = nh.subscribe(depth_topic, 200000, &LIVMapper::depth_cbk, this);  // lvio
+   
+   pubLaserCloudFullRes = nh.advertise<sensor_msgs::PointCloud2>("/cloud_registered", 100);
+   pubNormal = nh.advertise<visualization_msgs::MarkerArray>("visualization_marker", 100);
+@@ -302,6 +333,17 @@ void LIVMapper::handleVIO()
+     vio_manager->plot_flag = false;
+   }
+ 
++  if (vio_manager->depth_map_en)  // lvio: görüntü damgasıyla eşleşen derinlik görüntüsü (<= 5 ms), yoksa bu karede yeni nokta yok
++  {
++    double t_img = LidarMeasures.measures.back().vio_time - exposure_time_init;
++    std::lock_guard<std::mutex> lock(mtx_depth);
++    vio_manager->depth_img = cv::Mat();
++    for (auto &d : depth_buffer)
++      if (fabs(d.first - t_img) <= 0.005) { vio_manager->depth_img = d.second; break; }
++    if (vio_manager->depth_img.empty()) depth_miss++; else depth_hit++;
++    while (!depth_buffer.empty() && depth_buffer.front().first < t_img - 1.0) depth_buffer.pop_front();
++    if ((depth_hit + depth_miss) % 500 == 0) ROS_WARN("lvio depth: hit %d miss %d", depth_hit, depth_miss);
++  }
+   vio_manager->processFrame(LidarMeasures.measures.back().img, _pv_list, voxelmap_manager->voxel_map_, LidarMeasures.last_lio_update_time - _first_lidar_time);
+ 
+   if (imu_prop_enable) 
+@@ -348,8 +390,33 @@ void LIVMapper::handleLIO()
+ 
+   double t0 = omp_get_wtime();
+ 
+-  downSizeFilterSurf.setInputCloud(feats_undistort);
+-  downSizeFilterSurf.filter(*feats_down_body);
++  if (vc_ayri_voksel_)  // vc: gerçek noktalar düz 16 kanaldakiyle aynı süzülür, işaretliler ayrı; işaretler karışmaz
++  {
++    PointCloudXYZI::Ptr g(new PointCloudXYZI()), i_(new PointCloudXYZI()), h_(new PointCloudXYZI());
++    for (const auto &p : feats_undistort->points) (!lvio_isaretli(p.intensity) ? g : vc_yalniz_harita(p.intensity) ? h_ : i_)->points.push_back(p);
++    g->width = g->points.size(); g->height = 1; i_->width = i_->points.size(); i_->height = 1; h_->width = h_->points.size(); h_->height = 1;
++    // Süzgeç çıktısının belleğini PCL ayırıyor (bu derlemeden farklı hizalama): bulutlar üye, burada hiç serbest bırakılmaz
++    vc_gs_->clear(); vc_is_->clear(); vc_hs_->clear();
++    if (!g->empty()) { downSizeFilterSurf.setInputCloud(g); downSizeFilterSurf.filter(*vc_gs_); }
++    if (!i_->empty())
++    {
++      const double b = vc_isaretli_voksel_ > 0 ? vc_isaretli_voksel_ : filter_size_surf_min;
++      vc_suzgec_.setLeafSize(b, b, b); vc_suzgec_.setInputCloud(i_); vc_suzgec_.filter(*vc_is_);
++    }
++    if (!h_->empty()) { downSizeFilterSurf.setInputCloud(h_); downSizeFilterSurf.filter(*vc_hs_); }
++    PointCloudXYZI::Ptr bir(new PointCloudXYZI());
++    bir->points.reserve(vc_gs_->size() + vc_is_->size() + vc_hs_->size());
++    for (const auto &p : vc_gs_->points) bir->points.push_back(p);
++    for (const auto &p : vc_is_->points) bir->points.push_back(p);
++    for (const auto &p : vc_hs_->points) bir->points.push_back(p);
++    bir->width = bir->points.size(); bir->height = 1;
++    feats_down_body = bir;
++  }
++  else
++  {
++    downSizeFilterSurf.setInputCloud(feats_undistort);
++    downSizeFilterSurf.filter(*feats_down_body);
++  }
+   
+   double t_down = omp_get_wtime();
+ 
+@@ -421,9 +488,45 @@ void LIVMapper::handleLIO()
+           (-point_crossmat) * _state.cov.block<3, 3>(0, 0) * (-point_crossmat).transpose() + _state.cov.block<3, 3>(3, 3);
+     voxelmap_manager->pv_list_[i].var = var;
+   }
+-  voxelmap_manager->UpdateVoxelMap(voxelmap_manager->pv_list_);
++  const int lvio_mod = voxelmap_manager->config_setting_.lvio_isaret_mod_;
++  if ((lvio_mod == 1 || lvio_mod >= 3) && voxelmap_manager->isaretli_.size() == voxelmap_manager->pv_list_.size())
++  {  // lvio teşhis/arama: işaretli noktalar haritaya eklenmez (1), düzleme yakınsa (3) ya da 3 ardışık karede görülünce (4) eklenir
++    std::vector<pointWithVar> secili;
++    secili.reserve(voxelmap_manager->pv_list_.size());
++    voxelmap_manager->lvio_kare_++;
++    for (size_t i = 0; i < voxelmap_manager->pv_list_.size(); i++)
++    {
++      if (!voxelmap_manager->isaretli_[i] || voxelmap_manager->isaretli_[i] == 2) { secili.push_back(voxelmap_manager->pv_list_[i]); continue; }
++      if (lvio_mod == 3 && voxelmap_manager->lvio_duzleme_yakin(voxelmap_manager->pv_list_[i])) secili.push_back(voxelmap_manager->pv_list_[i]);
++      if (lvio_mod == 4 && voxelmap_manager->lvio_gecikmeli(voxelmap_manager->pv_list_[i])) secili.push_back(voxelmap_manager->pv_list_[i]);
++    }
++    if (lvio_mod == 4 && voxelmap_manager->lvio_kare_ % 100 == 0)
++      for (auto it = voxelmap_manager->lvio_gecikme_.begin(); it != voxelmap_manager->lvio_gecikme_.end();)
++        it = (it->second.first < voxelmap_manager->lvio_kare_ - 1) ? voxelmap_manager->lvio_gecikme_.erase(it) : std::next(it);
++    voxelmap_manager->UpdateVoxelMap(secili);
++  }
++  else
++    voxelmap_manager->UpdateVoxelMap(voxelmap_manager->pv_list_);
++  if (lvio_harita_adim_ > 0 && (++lvio_lio_sayac_ % lvio_harita_adim_) == 0)  // lvio teşhis: harita istatistiği
++  {
++    std::ofstream f(std::string(ROOT_DIR) + "Log/result/" + seq_name + "_harita.txt", std::ios::app);
++    voxelmap_manager->lvio_harita_istatistik(f, LidarMeasures.last_lio_update_time);
++  }
+   std::cout << "[ LIO ] Update Voxel Map" << std::endl;
+   _pv_list = voxelmap_manager->pv_list_;
++  if (vc_isaret_vio_ == 1 && voxelmap_manager->isaretli_.size() == _pv_list.size())  // vc: işaretliler görsel haritaya aday olmaz
++  {
++    std::vector<pointWithVar> temiz;
++    temiz.reserve(_pv_list.size());
++    for (size_t i = 0; i < _pv_list.size(); i++) if (!voxelmap_manager->isaretli_[i]) temiz.push_back(_pv_list[i]);
++    _pv_list.swap(temiz);
++  }
++  if (voxelmap_manager->config_setting_.vc_istatistik_)
++  {
++    if (!vc_ozet_f_.is_open()) vc_ozet_f_.open(std::string(ROOT_DIR) + "Log/result/" + seq_name + "_lio.txt", std::ios::out);
++    vc_ozet_f_ << std::fixed << std::setprecision(6) << LidarMeasures.last_lio_update_time << std::defaultfloat << voxelmap_manager->vc_ozet_
++               << " " << t2 - t1 << " " << omp_get_wtime() - t0 << "\n";
++  }
+   
+   double t4 = omp_get_wtime();
+ 
+@@ -553,6 +656,34 @@ void LIVMapper::run()
+   savePCD();
+ }
+ 
++// vc: çevrimdışı koşu. Bag'ler zaman sırasıyla okunur, mesajlar abonelerle aynı geri çağrılara verilir; her mesajdan sonra
++// run() ile aynı işlem döngüsü. Senkron yalnız mesaj damgalarına baktığından sonuç işlemci yüküne bağlı değildir.
++void LIVMapper::runCevrimdisi(const std::vector<std::string> &yollar)
++{
++  std::vector<std::shared_ptr<rosbag::Bag>> b;
++  rosbag::View gor;
++  for (const auto &y : yollar)
++  {
++    b.push_back(std::make_shared<rosbag::Bag>(y, rosbag::bagmode::Read));
++    gor.addQuery(*b.back(), rosbag::TopicQuery(std::vector<std::string>{lid_topic, imu_topic, img_topic}));
++  }
++  for (const rosbag::MessageInstance &m : gor)
++  {
++    if (!ros::ok()) break;
++    if (vc_sure_ > 0 && (m.getTime() - gor.getBeginTime()).toSec() > vc_sure_) break;
++    if (m.getTopic() == imu_topic) { auto x = m.instantiate<sensor_msgs::Imu>(); if (x) imu_cbk(x); }
++    else if (m.getTopic() == img_topic) { auto x = m.instantiate<sensor_msgs::Image>(); if (x) img_cbk(x); }
++    else if (m.getTopic() == lid_topic) { auto x = m.instantiate<sensor_msgs::PointCloud2>(); if (x) standard_pcl_cbk(x); }
++    // sync_packages false dönerken bir görüntüyü atabilir (Throw one image frame): tampon değiştiği sürece yeniden dene
++    while (true)
++    {
++      const size_t once = img_buffer.size();
++      if (sync_packages(LidarMeasures)) { handleFirstFrame(); processImu(); stateEstimationAndMapping(); continue; }
++      if (img_buffer.size() == once) break;
++    }
++  }
++}
++
+ void LIVMapper::prop_imu_once(StatesGroup &imu_prop_state, const double dt, V3D acc_avr, V3D angvel_avr)
+ {
+   double mean_acc_norm = p_imu->IMU_mean_acc_norm;
+@@ -819,6 +950,19 @@ void LIVMapper::imu_cbk(const sensor_msgs::Imu::ConstPtr &msg_in)
+   sig_buffer.notify_all();
+ }
+ 
++// lvio: derinlik görüntüsü (16UC1 mm ya da 32FC1 m) -> CV_32F metre, damga görüntüyle aynı düzeltmeyle (img_time_offset)
++void LIVMapper::depth_cbk(const sensor_msgs::ImageConstPtr &msg)
++{
++  cv::Mat d;
++  if (msg->encoding == sensor_msgs::image_encodings::TYPE_16UC1 || msg->encoding == sensor_msgs::image_encodings::MONO16)
++    cv_bridge::toCvShare(msg)->image.convertTo(d, CV_32F, 0.001);
++  else
++    d = cv_bridge::toCvCopy(msg, sensor_msgs::image_encodings::TYPE_32FC1)->image;
++  std::lock_guard<std::mutex> lock(mtx_depth);
++  depth_buffer.emplace_back(msg->header.stamp.toSec() + img_time_offset, d);
++  while (depth_buffer.size() > 200) depth_buffer.pop_front();
++}
++
+ cv::Mat LIVMapper::getImageFromMsg(const sensor_msgs::ImageConstPtr &img_msg)
+ {
+   cv::Mat img;
+diff --git a/src/preprocess.cpp b/src/preprocess.cpp
+old mode 100755
+new mode 100644
+index afe3414..c33c630
+--- a/src/preprocess.cpp
++++ b/src/preprocess.cpp
+@@ -351,6 +351,27 @@ void Preprocess::velodyne_handler(const sensor_msgs::PointCloud2::ConstPtr &msg)
+ 
+   pcl::PointCloud<velodyne_ros::Point> pl_orig;
+   pcl::fromROSMsg(*msg, pl_orig);
++  if (vc_kaynak_maske >= 0 || vc_isaretli_zaman_kaydir != 0.0)  // vc: kaynak / bayrak seçimi ve zaman kaydırma
++  {
++    auto &P = pl_orig.points;
++    size_t k = 0;
++    for (size_t i = 0; i < P.size(); i++)
++    {
++      if (P[i].intensity < -500.f)
++      {
++        const int kay = P[i].ring >> 8, by = P[i].ring & 0xFF;
++        if (vc_kaynak_maske >= 0 && (!((vc_kaynak_maske >> kay) & 1) || (by & vc_bayrak) != vc_bayrak)) continue;
++        P[i].time += vc_isaretli_zaman_kaydir;
++        if (vc_harita_maske >= 0 && ((vc_harita_maske >> kay) & 1)) P[i].intensity = -1e6f;
++      }
++      if (k != i) P[k] = P[i];
++      k++;
++    }
++    P.resize(k);
++    if (vc_isaretli_zaman_kaydir != 0.0)
++      std::stable_sort(P.begin(), P.end(), [](const velodyne_ros::Point &a, const velodyne_ros::Point &b) { return a.time < b.time; });
++    pl_orig.width = k; pl_orig.height = 1;
++  }
+   int plsize = pl_orig.points.size();
+   if (plsize == 0) return;
+   pl_surf.reserve(plsize);
+@@ -361,7 +382,7 @@ void Preprocess::velodyne_handler(const sensor_msgs::PointCloud2::ConstPtr &msg)
+   float yaw_last[MAX_LINE_NUM] = {0.0};  // yaw of last scan point
+   float time_last[MAX_LINE_NUM] = {0.0}; // last offset time
+ 
+-  if (pl_orig.points[plsize - 1].time > 0) { given_offset_time = true; }
++  if (pl_orig.points[plsize - 1].time > 0 || zero_time_given) { given_offset_time = true; }  // lvio: zero_time_given
+   else
+   {
+     given_offset_time = false;
+@@ -399,7 +420,7 @@ void Preprocess::velodyne_handler(const sensor_msgs::PointCloud2::ConstPtr &msg)
+       added_pt.y = pl_orig.points[i].y;
+       added_pt.z = pl_orig.points[i].z;
+       added_pt.intensity = pl_orig.points[i].intensity;
+-      added_pt.curvature = pl_orig.points[i].time / 1000.0; // units: ms
++      added_pt.curvature = pl_orig.points[i].time * vel_time_to_ms; // units: ms (lvio: orijinal / 1000)
+ 
+       if (!given_offset_time)
+       {
+@@ -462,7 +483,7 @@ void Preprocess::velodyne_handler(const sensor_msgs::PointCloud2::ConstPtr &msg)
+       added_pt.y = pl_orig.points[i].y;
+       added_pt.z = pl_orig.points[i].z;
+       added_pt.intensity = pl_orig.points[i].intensity;
+-      added_pt.curvature = pl_orig.points[i].time / 1000.0;
++      added_pt.curvature = pl_orig.points[i].time * vel_time_to_ms;  // lvio: orijinal / 1000
+ 
+       if (!given_offset_time)
+       {
+@@ -495,7 +516,14 @@ void Preprocess::velodyne_handler(const sensor_msgs::PointCloud2::ConstPtr &msg)
+       // if(i==(plsize-1))  printf("index: %d layer: %d, yaw: %lf, offset-time:
+       // %lf, condition: %d\n", i, layer, yaw_angle, added_pt.curvature,
+       // prints);
+-      if (i % point_filter_num == 0)
++      bool vc_al = (i + vc_seyreltme_faz) % point_filter_num == 0;  // vc: faz 0 = orijinal
++      if (vc_ayri_seyreltme)
++      {
++        if (i == 0) { vc_ng = 0; vc_ns = 0; }
++        if (added_pt.intensity < -500.f) vc_al = (vc_ns++ + vc_seyreltme_faz) % (vc_isaretli_filter_num > 0 ? vc_isaretli_filter_num : point_filter_num) == 0;
++        else vc_al = (vc_ng++ + vc_seyreltme_faz) % point_filter_num == 0;
++      }
++      if (vc_al)
+       {
+         if (added_pt.x * added_pt.x + added_pt.y * added_pt.y + added_pt.z * added_pt.z > blind_sqr)
+         {
+diff --git a/src/vio.cpp b/src/vio.cpp
+index 2ff8fd0..6559681 100755
+--- a/src/vio.cpp
++++ b/src/vio.cpp
+@@ -805,6 +805,9 @@ void VIOManager::generateVisualMapPoints(cv::Mat img, vector<pointWithVar> &pg)
+ {
+   if (pg.size() <= 10) return;
+ 
++  // lvio: derinlik görüntüsü kipinde adaylar derinlik görüntüsünden; LiDAR taraması ve LiDAR voksel haritası adayları kullanılmaz
++  if (depth_map_en) depthCandidates(img);
++  else {
+   // double t0 = omp_get_wtime();
+   for (int i = 0; i < pg.size(); i++)
+   {
+@@ -853,6 +856,7 @@ void VIOManager::generateVisualMapPoints(cv::Mat img, vector<pointWithVar> &pg)
+     }
+   }
+ 
++  }  // lvio: depth_map_en değilse (orijinal adaylar)
+   // double t_b1 = omp_get_wtime() - t0;
+   // t0 = omp_get_wtime();
+ 
+@@ -905,6 +909,60 @@ void VIOManager::generateVisualMapPoints(cv::Mat img, vector<pointWithVar> &pg)
+   // printf("B2. : %.6lf \n", t_b2);
+ }
+ 
++// lvio: derinlik görüntüsünden aday görsel harita noktaları. Her ızgara hücresinde (TYPE_MAP olmayan) depth_step pikselde bir
++// örnek; geçerli derinliği olan ve görüntü kenarına border'dan yakın olmayan piksellerden Shi-Tomasi puanı en yüksek olan
++// (orijinal seçimle aynı ölçüt). Nokta: piksel ışını * derinlik (optik eksen boyunca), dünya çerçevesine çerçevenin pozuyla.
++// Normal: ±3 px komşuların geri izdüşümlerinden (komşu derinlik farkı 0.1 z + 0.05 m'yi aşarsa aday atlanır; orijinalde
++// normal LiDAR voksel düzleminden gelir, normalsiz nokta atlanır). Kovaryans: LiDAR noktalarıyla aynı model (calcBodyCov,
++// dept_err / beam_err), kamera çerçevesinde hesaplanıp dünyaya döndürülür.
++void VIOManager::depthCandidates(cv::Mat img)
++{
++  depth_added = 0;
++  if (depth_img.empty()) return;
++  SE3 T_w_f = new_frame_->T_f_w_.inverse();
++  M3D R_wf = T_w_f.rotation_matrix();
++  const int H = depth_img.rows, W = depth_img.cols, s = std::max(1, depth_step), k = 3;
++  auto geri = [&](int u, int v, V3D &p) -> bool {
++    if (u < 0 || v < 0 || u >= W || v >= H) return false;
++    float z = depth_img.at<float>(v, u);
++    if (!(z > 0.3f) || (depth_max > 0 && z > depth_max)) return false;
++    V3D f = cam->cam2world(V2D(u, v));
++    p = f / f.z() * z;
++    return true;
++  };
++  for (int index = 0; index < length; index++)
++  {
++    if (grid_num[index] == TYPE_MAP) continue;
++    int r = index / grid_n_width, c = index % grid_n_width;
++    for (int v = r * grid_size + s / 2; v < std::min((r + 1) * grid_size, H); v += s)
++      for (int u = c * grid_size + s / 2; u < std::min((c + 1) * grid_size, W); u += s)
++      {
++        if (!new_frame_->cam_->isInFrame(Vector2i(u, v), border)) continue;
++        V3D p;
++        if (!geri(u, v, p)) continue;
++        float score = vk::shiTomasiScore(img, u, v);
++        if (score <= scan_value[index]) continue;
++        V3D pl, pr, pu, pd;
++        if (!geri(u - k, v, pl) || !geri(u + k, v, pr) || !geri(u, v - k, pu) || !geri(u, v + k, pd)) continue;
++        double tol = 0.1 * p.z() + 0.05;
++        if (fabs(pl.z() - p.z()) > tol || fabs(pr.z() - p.z()) > tol || fabs(pu.z() - p.z()) > tol || fabs(pd.z() - p.z()) > tol) continue;
++        V3D n = (pr - pl).cross(pd - pu);
++        if (n.norm() < 1e-9) continue;
++        n.normalize();
++        pointWithVar pv;
++        pv.point_w = T_w_f * p;
++        pv.normal = R_wf * n;
++        M3D cov;
++        calcBodyCov(p, depth_dept_err, depth_beam_err, cov);
++        pv.var = R_wf * cov * R_wf.transpose();
++        scan_value[index] = score;
++        append_voxel_points[index] = pv;
++        grid_num[index] = TYPE_POINTCLOUD;
++      }
++    if (grid_num[index] == TYPE_POINTCLOUD) depth_added++;
++  }
++}
++
+ void VIOManager::updateVisualMapPoints(cv::Mat img)
+ {
+   if (total_points == 0) return;
+@@ -1052,6 +1110,7 @@ void VIOManager::updateReferencePatch(const unordered_map<VOXEL_LOCATION, VoxelO
+       // if(fabs(cos_angle) < 0.86) continue; // 20 degree
+ 
+       float ref_mean;
++      if (vc_deterministik) ref_mean = ref_patch_temp->mean_;  // vc: orijinalde ortalama önceden hesaplıysa başlatılmamış bellek okunuyor
+       if (abs(ref_patch_temp->mean_) < 1e-6)
+       {
+         float ref_sum = std::accumulate(patch_temp, patch_temp + patch_size_total, 0.0);
+@@ -1065,6 +1124,7 @@ void VIOManager::updateReferencePatch(const unordered_map<VOXEL_LOCATION, VoxelO
+         float *patch_cache = (*itm)->patch_;
+ 
+         float other_mean;
++        if (vc_deterministik) other_mean = (*itm)->mean_;  // vc
+         if (abs((*itm)->mean_) < 1e-6)
+         {
+           float other_sum = std::accumulate(patch_cache, patch_cache + patch_size_total, 0.0);
+@@ -1588,6 +1648,18 @@ void VIOManager::updateState(cv::Mat img, int level)
+       float w_ref_bl = (1.0 - subpix_u_ref) * subpix_v_ref;
+       float w_ref_br = subpix_u_ref * subpix_v_ref;
+ 
++      if (vc_deterministik)  // vc: yinelemede görüntü dışına taşan yama (orijinal, sınır dışı bellek okuyor) bu yinelemede kullanılmaz
++      {
++        const int a = (patch_size_half + 1) * scale, b = (patch_size - patch_size_half + 1) * scale;
++        if (u_ref_i - a < 0 || v_ref_i - a < 0 || u_ref_i + b >= width || v_ref_i + b >= height)
++        {
++          z.segment(i * patch_size_total, patch_size_total).setZero();
++          H_sub.block(i * patch_size_total, 0, patch_size_total, 7).setZero();
++          visual_submap->errors[i] = 0.0f;
++          continue;
++        }
++      }
++
+       vector<float> P = visual_submap->warp_patch[i];
+       double inv_ref_expo = visual_submap->inv_expo_list[i];
+       // ROS_ERROR("inv_ref_expo: %.3lf, state->inv_expo_time: %.3lf\n", inv_ref_expo, state->inv_expo_time);
+@@ -1633,6 +1705,11 @@ void VIOManager::updateState(cv::Mat img, int level)
+       error += patch_error;
+     }
+ 
++    if (vc_deterministik)  // vc: iş parçacığı sırasından bağımsız toplam
++    {
++      error = 0.0;
++      for (int i = 0; i < total_points; i++) if (visual_submap->voxel_points[i] != nullptr) error += visual_submap->errors[i];
++    }
+     error = error / n_meas;
+     
+     compute_jacobian_time += omp_get_wtime() - t1;
+diff --git a/src/voxel_map.cpp b/src/voxel_map.cpp
+index 01923cc..f5f4d27 100644
+--- a/src/voxel_map.cpp
++++ b/src/voxel_map.cpp
+@@ -11,6 +11,8 @@ which is included as part of this source code package.
+ */
+ 
+ #include "voxel_map.h"
++#include <iomanip>  // lvio teşhis
++#include <sstream>  // vc
+ 
+ void calcBodyCov(Eigen::Vector3d &pb, const float range_inc, const float degree_inc, Eigen::Matrix3d &cov)
+ {
+@@ -47,13 +49,22 @@ void loadVoxelConfig(ros::NodeHandle &nh, VoxelMapConfig &voxel_config)
+   nh.param<int>("lio/max_points_num", voxel_config.max_points_num_, 50);
+   nh.param<int>("lio/max_iterations", voxel_config.max_iterations_, 5);
+ 
++  nh.param<int>("lvio/isaret_mod", voxel_config.lvio_isaret_mod_, 0);  // lvio teşhis
++  nh.param<vector<double>>("lvio/isaretli_dept_err", voxel_config.lvio_isaretli_dept_, vector<double>{});  // lvio teşhis
++  nh.param<double>("lvio/isaretli_agirlik", voxel_config.lvio_isaretli_agirlik_, 1.0);  // lvio arama
++  nh.param<double>("vc/isaretli_bilgi", voxel_config.vc_isaretli_bilgi_, 1.0);
++  nh.param<double>("vc/isaretli_cauchy", voxel_config.vc_isaretli_cauchy_, 0.0);
++  nh.param<bool>("vc/sigma_yogunluk", voxel_config.vc_sigma_yogunluk_, false);
++  nh.param<bool>("vc/istatistik", voxel_config.vc_istatistik_, false);
+   nh.param<bool>("local_map/map_sliding_en", voxel_config.map_sliding_en, false);
+   nh.param<int>("local_map/half_map_size", voxel_config.half_map_size, 100);
+   nh.param<double>("local_map/sliding_thresh", voxel_config.sliding_thresh, 8);
+ }
+ 
+-void VoxelOctoTree::init_plane(const std::vector<pointWithVar> &points, VoxelPlane *plane)
++void VoxelOctoTree::init_plane(const std::vector<vcNokta> &points, VoxelPlane *plane)
+ {
++  for (const auto &pv_ : points)  // lvio arama: ağırlıklı noktalar varsa ağırlıklı uydurma
++    if (pv_.lvio_w != 1.0) { init_plane_agirlikli(points, plane); return; }
+   plane->plane_var_ = Eigen::Matrix<double, 6, 6>::Zero();
+   plane->covariance_ = Eigen::Matrix3d::Zero();
+   plane->center_ = Eigen::Vector3d::Zero();
+@@ -134,6 +145,91 @@ void VoxelOctoTree::init_plane(const std::vector<pointWithVar> &points, VoxelPla
+   }
+ }
+ 
++// lvio arama: init_plane'in ağırlıklı sürümü (ağırlık pointWithVar::lvio_w; hepsi 1 ise init_plane ile aynı formül)
++void VoxelOctoTree::init_plane_agirlikli(const std::vector<vcNokta> &points, VoxelPlane *plane)
++{
++  plane->plane_var_ = Eigen::Matrix<double, 6, 6>::Zero();
++  plane->covariance_ = Eigen::Matrix3d::Zero();
++  plane->center_ = Eigen::Vector3d::Zero();
++  plane->normal_ = Eigen::Vector3d::Zero();
++  plane->points_size_ = points.size();
++  plane->radius_ = 0;
++  double W = 0;
++  for (auto pv : points)
++  {
++    plane->covariance_ += pv.lvio_w * pv.point_w * pv.point_w.transpose();
++    plane->center_ += pv.lvio_w * pv.point_w;
++    W += pv.lvio_w;
++  }
++  plane->center_ = plane->center_ / W;
++  plane->covariance_ = plane->covariance_ / W - plane->center_ * plane->center_.transpose();
++  Eigen::EigenSolver<Eigen::Matrix3d> es(plane->covariance_);
++  Eigen::Matrix3cd evecs = es.eigenvectors();
++  Eigen::Vector3cd evals = es.eigenvalues();
++  Eigen::Vector3d evalsReal;
++  evalsReal = evals.real();
++  Eigen::Matrix3f::Index evalsMin, evalsMax;
++  evalsReal.rowwise().sum().minCoeff(&evalsMin);
++  evalsReal.rowwise().sum().maxCoeff(&evalsMax);
++  int evalsMid = 3 - evalsMin - evalsMax;
++  Eigen::Vector3d evecMin = evecs.real().col(evalsMin);
++  Eigen::Vector3d evecMid = evecs.real().col(evalsMid);
++  Eigen::Vector3d evecMax = evecs.real().col(evalsMax);
++  Eigen::Matrix3d J_Q;
++  Eigen::Matrix3d J_Q1 = Eigen::Matrix3d::Identity() / W;
++  // && evalsReal(evalsMid) > 0.05
++  //&& evalsReal(evalsMid) > 0.01
++  if (evalsReal(evalsMin) < planer_threshold_)
++  {
++    for (int i = 0; i < points.size(); i++)
++    {
++      Eigen::Matrix<double, 6, 3> J;
++      Eigen::Matrix3d F;
++      for (int m = 0; m < 3; m++)
++      {
++        if (m != (int)evalsMin)
++        {
++          Eigen::Matrix<double, 1, 3> F_m =
++              points[i].lvio_w * (points[i].point_w - plane->center_).transpose() / (W * (evalsReal[evalsMin] - evalsReal[m])) *
++              (evecs.real().col(m) * evecs.real().col(evalsMin).transpose() + evecs.real().col(evalsMin) * evecs.real().col(m).transpose());
++          F.row(m) = F_m;
++        }
++        else
++        {
++          Eigen::Matrix<double, 1, 3> F_m;
++          F_m << 0, 0, 0;
++          F.row(m) = F_m;
++        }
++      }
++      J.block<3, 3>(0, 0) = evecs.real() * F;
++      J.block<3, 3>(3, 0) = points[i].lvio_w * J_Q1;
++      plane->plane_var_ += J * points[i].var * J.transpose();
++    }
++
++    plane->normal_ << evecs.real()(0, evalsMin), evecs.real()(1, evalsMin), evecs.real()(2, evalsMin);
++    plane->y_normal_ << evecs.real()(0, evalsMid), evecs.real()(1, evalsMid), evecs.real()(2, evalsMid);
++    plane->x_normal_ << evecs.real()(0, evalsMax), evecs.real()(1, evalsMax), evecs.real()(2, evalsMax);
++    plane->min_eigen_value_ = evalsReal(evalsMin);
++    plane->mid_eigen_value_ = evalsReal(evalsMid);
++    plane->max_eigen_value_ = evalsReal(evalsMax);
++    plane->radius_ = sqrt(evalsReal(evalsMax));
++    plane->d_ = -(plane->normal_(0) * plane->center_(0) + plane->normal_(1) * plane->center_(1) + plane->normal_(2) * plane->center_(2));
++    plane->is_plane_ = true;
++    plane->is_update_ = true;
++    if (!plane->is_init_)
++    {
++      plane->id_ = voxel_plane_id;
++      voxel_plane_id++;
++      plane->is_init_ = true;
++    }
++  }
++  else
++  {
++    plane->is_update_ = true;
++    plane->is_plane_ = false;
++  }
++}
++
+ void VoxelOctoTree::init_octo_tree()
+ {
+   if (temp_points_.size() > points_size_threshold_)
+@@ -146,7 +242,7 @@ void VoxelOctoTree::init_octo_tree()
+       if (temp_points_.size() > max_points_num_)
+       {
+         update_enable_ = false;
+-        std::vector<pointWithVar>().swap(temp_points_);
++        std::vector<vcNokta>().swap(temp_points_);
+         new_points_ = 0;
+       }
+     }
+@@ -186,6 +282,7 @@ void VoxelOctoTree::cut_octo_tree()
+     leaves_[leafnum]->temp_points_.push_back(temp_points_[i]);
+     leaves_[leafnum]->new_points_++;
+   }
++  std::vector<vcNokta>().swap(temp_points_);  // vc: çocuklara dağıtıldı, bir daha okunmuyor (bellek)
+   for (uint i = 0; i < 8; i++)
+   {
+     if (leaves_[i] != nullptr)
+@@ -200,7 +297,7 @@ void VoxelOctoTree::cut_octo_tree()
+           if (leaves_[i]->temp_points_.size() > leaves_[i]->max_points_num_)
+           {
+             leaves_[i]->update_enable_ = false;
+-            std::vector<pointWithVar>().swap(leaves_[i]->temp_points_);
++            std::vector<vcNokta>().swap(leaves_[i]->temp_points_);
+             new_points_ = 0;
+           }
+         }
+@@ -240,7 +337,7 @@ void VoxelOctoTree::UpdateOctoTree(const pointWithVar &pv)
+         if (temp_points_.size() >= max_points_num_)
+         {
+           update_enable_ = false;
+-          std::vector<pointWithVar>().swap(temp_points_);
++          std::vector<vcNokta>().swap(temp_points_);
+           new_points_ = 0;
+         }
+       }
+@@ -280,7 +377,7 @@ void VoxelOctoTree::UpdateOctoTree(const pointWithVar &pv)
+           if (temp_points_.size() > max_points_num_)
+           {
+             update_enable_ = false;
+-            std::vector<pointWithVar>().swap(temp_points_);
++            std::vector<vcNokta>().swap(temp_points_);
+             new_points_ = 0;
+           }
+         }
+@@ -346,12 +443,26 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
+   // ekf_time = 0.0;
+   // double t0 = omp_get_wtime();
+ 
++  isaretli_.assign(feats_down_body_->size(), 0);  // lvio teşhis
+   for (size_t i = 0; i < feats_down_body_->size(); i++)
+   {
+     V3D point_this(feats_down_body_->points[i].x, feats_down_body_->points[i].y, feats_down_body_->points[i].z);
+     if (point_this[2] == 0) { point_this[2] = 0.001; }
+     M3D var;
+-    calcBodyCov(point_this, config_setting_.dept_err_, config_setting_.beam_err_, var);
++    double dept = config_setting_.dept_err_;
++    if (lvio_isaretli(feats_down_body_->points[i].intensity))  // lvio teşhis
++    {
++      isaretli_[i] = vc_yalniz_harita(feats_down_body_->points[i].intensity) ? 2 : 1;
++      const std::vector<double> &kd = config_setting_.lvio_isaretli_dept_;
++      if (kd.size() == 4)
++      {
++        double r = point_this.norm();
++        dept = kd[r < 10 ? 0 : r < 20 ? 1 : r < 40 ? 2 : 3];
++      }
++      if (config_setting_.vc_sigma_yogunluk_ && isaretli_[i] == 1)  // vc: noktanın kendi sigması
++        dept = std::max(config_setting_.dept_err_, (-1000.0 - feats_down_body_->points[i].intensity) / 100.0);
++    }
++    calcBodyCov(point_this, dept, config_setting_.beam_err_, var);
+     body_cov_list_.push_back(var);
+     point_this = extR_ * point_this + extT_;
+     M3D point_crossmat;
+@@ -361,6 +472,9 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
+ 
+   vector<pointWithVar>().swap(pv_list_);
+   pv_list_.resize(feats_down_size_);
++  if (config_setting_.lvio_isaretli_agirlik_ != 1.0)  // lvio arama: işaretlilerin düzlem ağırlığı
++    for (size_t i = 0; i < pv_list_.size() && i < isaretli_.size(); i++)
++      if (isaretli_[i]) pv_list_[i].lvio_w = config_setting_.lvio_isaretli_agirlik_;
+ 
+   int rematch_num = 0;
+   MD(DIM_STATE, DIM_STATE) G, H_T_H, I_STATE;
+@@ -379,6 +493,15 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
+     for (size_t i = 0; i < feats_down_body_->size(); i++)
+     {
+       pointWithVar &pv = pv_list_[i];
++      if (vc_guncellemede_yok(i))  // vc: güncellemeye girmeyen nokta (var ve point_w güncellemeden sonra LIVMapper'da hesaplanır)
++      {
++        if (iterCount == 0)
++        {
++          pv.point_b << feats_down_body_->points[i].x, feats_down_body_->points[i].y, feats_down_body_->points[i].z;
++          pv.body_var = body_cov_list_[i];
++        }
++        continue;
++      }
+       pv.point_b << feats_down_body_->points[i].x, feats_down_body_->points[i].y, feats_down_body_->points[i].z;
+       pv.point_w << world_lidar->points[i].x, world_lidar->points[i].y, world_lidar->points[i].z;
+ 
+@@ -448,6 +571,12 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
+ 
+       R_inv(i) = 1.0 / (0.001 + sigma_l + ptpl_list_[i].normal_.transpose() * var * ptpl_list_[i].normal_);
+       // R_inv(i) = 1.0 / (sigma_l + ptpl_list_[i].normal_.transpose() * var * ptpl_list_[i].normal_);
++      if (ptpl_list_[i].vc_isaretli_)  // vc: işaretlilerin bilgi çarpanı ve sağlam ağırlığı (varsayılan 1 / kapalı)
++      {
++        R_inv(i) *= config_setting_.vc_isaretli_bilgi_;
++        const double cc = config_setting_.vc_isaretli_cauchy_;
++        if (cc > 0) R_inv(i) /= 1.0 + ptpl_list_[i].dis_to_plane_ * ptpl_list_[i].dis_to_plane_ * R_inv(i) / (cc * cc);
++      }
+ 
+       /*** calculate the Measuremnt Jacobian matrix H ***/
+       V3D A(point_crossmat * state_.rot_end.transpose() * ptpl_list_[i].normal_);
+@@ -495,6 +624,24 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
+       // VD(DIM_STATE) K_sum  = K.rowwise().sum();
+       // VD(DIM_STATE) P_diag = _state.cov.diagonal();
+       EKF_stop_flg = true;
++      if (config_setting_.vc_istatistik_)
++      {
++        int n[2] = {0, 0}, ni[2] = {0, 0};
++        double top[2] = {0, 0}, mut[2] = {0, 0}, bil[2] = {0, 0};
++        for (size_t i = 0; i < isaretli_.size(); i++) ni[isaretli_[i] ? 1 : 0]++;
++        for (int i = 0; i < effct_feat_num_; i++)
++        {
++          const int k = ptpl_list_[i].vc_isaretli_ ? 1 : 0;
++          n[k]++; top[k] += ptpl_list_[i].dis_to_plane_; mut[k] += fabs(ptpl_list_[i].dis_to_plane_); bil[k] += R_inv(i);
++        }
++        std::ostringstream os;
++        os << std::setprecision(6);
++        for (int k = 0; k < 2; k++)
++          os << " " << ni[k] << " " << n[k] << " " << (n[k] ? top[k] / n[k] : 0) << " " << (n[k] ? mut[k] / n[k] : 0) << " " << bil[k];
++        V3D dp = state_.pos_end - state_propagat.pos_end;
++        os << " " << dp.norm() << " " << sqrt(state_.cov.block<3, 3>(3, 3).trace()) << " " << sqrt(state_.cov.block<3, 3>(0, 0).trace()) * 57.3;
++        vc_ozet_ = os.str();
++      }
+     }
+     if (EKF_stop_flg) break;
+   }
+@@ -541,6 +688,8 @@ void VoxelMapManager::BuildVoxelMap()
+ 
+   for (size_t i = 0; i < feats_down_world_->size(); i++)
+   {
++    if ((config_setting_.lvio_isaret_mod_ == 1 || config_setting_.lvio_isaret_mod_ >= 3) &&
++        lvio_isaretli(feats_down_body_->points[i].intensity) && !vc_yalniz_harita(feats_down_body_->points[i].intensity)) continue;  // lvio teşhis/arama: ilk haritada işaretli yok
+     pointWithVar pv;
+     pv.point_w << feats_down_world_->points[i].x, feats_down_world_->points[i].y, feats_down_world_->points[i].z;
+     V3D point_this(feats_down_body_->points[i].x, feats_down_body_->points[i].y, feats_down_body_->points[i].z);
+@@ -608,6 +757,7 @@ V3F VoxelMapManager::RGBFromVoxel(const V3D &input_point)
+ 
+ void VoxelMapManager::UpdateVoxelMap(const std::vector<pointWithVar> &input_points)
+ {
++  lvio_eklenen_ += input_points.size();  // lvio teşhis
+   float voxel_size = config_setting_.max_voxel_size_;
+   float planer_threshold = config_setting_.planner_threshold_;
+   int max_layer = config_setting_.max_layer_;
+@@ -655,12 +805,14 @@ void VoxelMapManager::BuildResidualListOMP(std::vector<pointWithVar> &pv_list, s
+     index[i] = i;
+     useful_ptpl[i] = false;
+   }
++  const bool vc_isr = isaretli_.size() == pv_list.size();
+   #ifdef MP_EN
+     omp_set_num_threads(MP_PROC_NUM);
+     #pragma omp parallel for
+   #endif
+   for (int i = 0; i < index.size(); i++)
+   {
++    if (vc_isr && vc_guncellemede_yok(i)) continue;  // lvio teşhis: işaretli nokta güncellemede yok (isaret_mod 2 / 5 ya da harita_maske)
+     pointWithVar &pv = pv_list[i];
+     float loc_xyz[3];
+     for (int j = 0; j < 3; j++)
+@@ -706,7 +858,7 @@ void VoxelMapManager::BuildResidualListOMP(std::vector<pointWithVar> &pv_list, s
+   }
+   for (size_t i = 0; i < useful_ptpl.size(); i++)
+   {
+-    if (useful_ptpl[i]) { ptpl_list.push_back(all_ptpl_list[i]); }
++    if (useful_ptpl[i]) { ptpl_list.push_back(all_ptpl_list[i]); if (vc_isr && isaretli_[i]) ptpl_list.back().vc_isaretli_ = true; }
+   }
+ }
+ 
+@@ -968,4 +1120,87 @@ void VoxelMapManager::clearMemOutOfMap(const int& x_max,const int& x_min,const i
+   }
+   std::cout<<RED<<"[DEBUG]: Delete "<<delete_voxel_cout<<" root voxels"<<RESET<<"\n";
+   // std::cout<<RED<<"[DEBUG]: Delete "<<delete_voxel_cout<<" voxels using "<<delete_time<<" s"<<RESET<<"\n";
+-}
+\ No newline at end of file
++}
++// lvio teşhis: harita istatistiği (bir satır): zaman, kök voxel, uç düğüm, saklanan nokta, düzlem, doymuş (update_enable_ false)
++// uç düğüm, eklenen toplam nokta, düzlemlerin min özdeğeri ve plane_var izinin %10/%50/%90 yüzdelikleri
++void VoxelMapManager::lvio_harita_istatistik(std::ostream &os, double t)
++{
++  long long n_uc = 0, n_nokta = 0, n_duzlem = 0, n_doymus = 0;
++  std::vector<float> ozd, iz;
++  std::vector<VoxelOctoTree *> yigin;
++  for (auto &kv : voxel_map_) yigin.push_back(kv.second);
++  while (!yigin.empty())
++  {
++    VoxelOctoTree *d = yigin.back();
++    yigin.pop_back();
++    if (d == nullptr) continue;
++    if (d->octo_state_ == 0)
++    {
++      n_uc++;
++      n_nokta += d->temp_points_.size();
++      if (!d->update_enable_) n_doymus++;
++      if (d->plane_ptr_ != nullptr && d->plane_ptr_->is_plane_)
++      {
++        n_duzlem++;
++        ozd.push_back(d->plane_ptr_->min_eigen_value_);
++        iz.push_back(d->plane_ptr_->plane_var_.trace());
++      }
++    }
++    else
++      for (int k = 0; k < 8; k++) yigin.push_back(d->leaves_[k]);
++  }
++  auto yuzde = [](std::vector<float> &v, double q) -> double {
++    if (v.empty()) return -1;
++    size_t k = std::min(v.size() - 1, (size_t)(q * v.size()));
++    std::nth_element(v.begin(), v.begin() + k, v.end());
++    return v[k];
++  };
++  os << std::fixed << std::setprecision(3) << t << " " << voxel_map_.size() << " " << n_uc << " " << n_nokta << " " << n_duzlem << " "
++     << n_doymus << " " << lvio_eklenen_ << std::setprecision(7) << " " << yuzde(ozd, 0.1) << " " << yuzde(ozd, 0.5) << " "
++     << yuzde(ozd, 0.9) << " " << yuzde(iz, 0.1) << " " << yuzde(iz, 0.5) << " " << yuzde(iz, 0.9) << std::endl;
++}
++
++// lvio arama (isaret_mod 3): nokta haritadaki düzleme BuildResidualListOMP'deki kuralla (build_single_residual, komşu voxel) eşleşiyor mu
++bool VoxelMapManager::lvio_duzleme_yakin(pointWithVar &pv)
++{
++  float voxel_size = config_setting_.max_voxel_size_;
++  float loc_xyz[3];
++  for (int j = 0; j < 3; j++)
++  {
++    loc_xyz[j] = pv.point_w[j] / voxel_size;
++    if (loc_xyz[j] < 0) { loc_xyz[j] -= 1.0; }
++  }
++  VOXEL_LOCATION position((int64_t)loc_xyz[0], (int64_t)loc_xyz[1], (int64_t)loc_xyz[2]);
++  auto iter = voxel_map_.find(position);
++  if (iter == voxel_map_.end()) return false;
++  VoxelOctoTree *current_octo = iter->second;
++  PointToPlane single_ptpl;
++  bool is_sucess = false;
++  double prob = 0;
++  build_single_residual(pv, current_octo, 0, is_sucess, prob, single_ptpl);
++  if (!is_sucess)
++  {
++    VOXEL_LOCATION near_position = position;
++    if (loc_xyz[0] > (current_octo->voxel_center_[0] + current_octo->quater_length_)) { near_position.x = near_position.x + 1; }
++    else if (loc_xyz[0] < (current_octo->voxel_center_[0] - current_octo->quater_length_)) { near_position.x = near_position.x - 1; }
++    if (loc_xyz[1] > (current_octo->voxel_center_[1] + current_octo->quater_length_)) { near_position.y = near_position.y + 1; }
++    else if (loc_xyz[1] < (current_octo->voxel_center_[1] - current_octo->quater_length_)) { near_position.y = near_position.y - 1; }
++    if (loc_xyz[2] > (current_octo->voxel_center_[2] + current_octo->quater_length_)) { near_position.z = near_position.z + 1; }
++    else if (loc_xyz[2] < (current_octo->voxel_center_[2] - current_octo->quater_length_)) { near_position.z = near_position.z - 1; }
++    auto iter_near = voxel_map_.find(near_position);
++    if (iter_near != voxel_map_.end()) { build_single_residual(pv, iter_near->second, 0, is_sucess, prob, single_ptpl); }
++  }
++  return is_sucess;
++}
++
++// lvio arama (isaret_mod 4): aynı 0.2 m voxel'de 3 ardışık LIO güncellemesinde görülen işaretli nokta (lvio_kare_ dışarıda artar)
++bool VoxelMapManager::lvio_gecikmeli(const pointWithVar &pv)
++{
++  const double v = 0.2;
++  VOXEL_LOCATION k((int64_t)std::floor(pv.point_w[0] / v), (int64_t)std::floor(pv.point_w[1] / v), (int64_t)std::floor(pv.point_w[2] / v));
++  auto &e = lvio_gecikme_[k];
++  if (e.first == lvio_kare_) return e.second >= 3;
++  e.second = (e.first == lvio_kare_ - 1) ? e.second + 1 : 1;
++  e.first = lvio_kare_;
++  return e.second >= 3;
++}
+diff --git a/src/main_cevrimdisi.cpp b/src/main_cevrimdisi.cpp
+new file mode 100644
+index 0000000..f63f6fb
+--- /dev/null
++++ b/src/main_cevrimdisi.cpp
+@@ -0,0 +1,17 @@
++// vc: FAST-LIVO2 çevrimdışı koşucu: fastlivo_cevrimdisi <bag> [<bag> ...] (parametreler aynı rosparam'lardan)
++#include "LIVMapper.h"
++
++int main(int argc, char **argv)
++{
++  ros::init(argc, argv, "laserMapping");
++  ros::NodeHandle nh;
++  image_transport::ImageTransport it(nh);
++  LIVMapper mapper(nh);
++  mapper.initializeSubscribersAndPublishers(nh, it);
++  std::vector<std::string> y;
++  for (int i = 1; i < argc; i++)
++    if (std::string(argv[i]).rfind("__", 0) != 0 && std::string(argv[i]).find(":=") == std::string::npos) y.push_back(argv[i]);
++  mapper.runCevrimdisi(y);
++  std::cerr << "BITTI" << std::endl;
++  _exit(0);  // büyük haritanın yıkımını bekleme
++}

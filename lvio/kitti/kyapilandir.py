@@ -18,12 +18,14 @@ KOK = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(KOK, "lvio", "kos"))
 import yapilandir as y  # noqa: E402
 
-ESLEME = {"05": "2011_09_30_drive_0018", "07": "2011_09_30_drive_0027", "09": "2011_09_30_drive_0033"}
+ESLEME = {"05": "2011_09_30_drive_0018", "07": "2011_09_30_drive_0027", "09": "2011_09_30_drive_0033",
+          "04": "2011_09_30_drive_0016", "06": "2011_09_30_drive_0020", "08": "2011_09_30_drive_0028", "10": "2011_09_30_drive_0034",
+          "00": "2011_10_03_drive_0027", "01": "2011_10_03_drive_0042", "02": "2011_10_03_drive_0034"}
 
 
 def kalibrasyon(dz):
     """k_ortak.kalibrasyon ile aynı (container'da k_ortak yok: tarih kalibrasyonu worktree'deki kopyadan, kal.json)."""
-    return json.load(open(f"{KOK}/results/lvio/kitti_kanal/bag/{dz}/kal.json"))
+    return json.load(open(f"{KOK}/veri/bag/{dz}/kal.json"))
 
 
 def main():

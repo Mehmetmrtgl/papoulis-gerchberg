@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Belge tabloları koşu çıktılarından: belge_tablo.py [--yaz docs/duzeltme_10tarama_pg.md] [--eski <eski canlı koşuların klasörü>]
+--yaz: belgede <!-- tablo:AD --> ile <!-- /tablo --> arasını yeniden üretir; seçenek yoksa ekrana basar.
+Hücre: ortanca [en küçük–en büyük] (koşu sayısı), ayrıca ıraksayan ya da başarısız koşu sayısı. Yörüngesi bit bit aynı koşular bir kez sayılır.
+Eski canlı koşular yalnız okunur."""
+import argparse, glob, hashlib, json, os, re
+import numpy as np
+V = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ap = argparse.ArgumentParser(); ap.add_argument("--yaz"); ap.add_argument("--eski", default="/home/mehmet/papoulis-gerchberg-lvio/results/lvio")
+a = ap.parse_args()
+vir = lambda x: f"{x:.2f}".replace(".", ",")
+
+
+def hucre(yollar, olcu="ape_yatay", kisa=False):
+    s, irak, yarim, gor = [], 0, 0, set()
+    for y in yollar:
+        d = os.path.dirname(y)
+        iz = next((p for p in (f"{d}/fastlivo2_poz.txt", f"{d}/tum.txt") if os.path.exists(p)), None)
+        if iz:
+            h = hashlib.sha1(open(iz, "rb").read()).hexdigest()
+            if h in gor: continue
+            gor.add(h)
+        o = json.load(open(y))
+        if o.get("iraksadi"): irak += 1
+        elif o.get("basarisiz") or o.get(olcu) is None: yarim += 1
+        else: s.append(o[olcu])
+    kotu = ", ".join([f"{irak} ıraksadı"] * (irak > 0) + [f"{yarim} yarıda kaldı"] * (yarim > 0))
+    if not s and not kotu: return "–"
+    if kisa: return vir(np.median(s)) if s else kotu
+    t = "" if not s else vir(np.median(s)) + (f" [{vir(min(s))}–{vir(max(s))}]" if len(s) > 1 else "") + f" ({len(s)})"
+    return ", ".join(x for x in (t, kotu) if x)
+
+
+def tablo(baslik, dz, satir, **k):
+    return "\n".join([f"| {baslik} | " + " | ".join(dz) + " |", "|---|" + "---|" * len(dz)] + [f"| {ad} | " + " | ".join(hucre(f(d[:2]), **k) for d in dz) + " |" for ad, f in satir])
+
+
+def yeni(tur, k): return lambda d: sorted(glob.glob(f"{V}/sonuc/{tur}/{k}_{d}_f[0-9]/olcu.json"))
+def eski(alg, k): return lambda d: sorted(p for q in ("kk", "kz") for r in ("kitti_kanal", "kitti_zengin") for p in glob.glob(f"{a.eski}/{r}/runs/{q}_{alg}_{k}_{d}_[0-9]*/olcu.json"))
+def iki(*f): return lambda d: [y for g in f for y in g(d)]
+fl, lv = (lambda k: yeni("fl", k)), (lambda k: yeni("lv", k))
+HEP, DORT = ["05", "07", "09", "10 (doğrulama)", "08 (doğrulama)"], ["05", "07", "09", "10"]
+T = {}
+T["fl_ana"] = tablo("FAST-LIVO2", HEP, [
+    ("düz 16 (eski, canlı)", eski("fl", "16")), ("düz 16", fl("k16")),
+    ("PG, eski (canlı)", eski("fl", "pg64")), ("PG, eski ayar, yeni düzen", fl("pg_eski")), ("**PG, yeni**", fl("p1")), ("**PG, yeni, sabit desen**", fl("pf")),
+    ("16 + 10 tarama, eski (canlı)", eski("fl", "z16x10")), ("**16 + 10 tarama, yeni**", fl("boz_m2")), ("**16 + 10 tarama + PG, yeni**", fl("bp")), ("16 + 3 tarama + PG, yeni", fl("b3p")),
+    ("gerçek 64 (eski, canlı)", eski("fl", "64")), ("gerçek 64", fl("k64"))])
+T["lv_ana"] = tablo("LVI-SAM", HEP, [
+    ("düz 16, eski", iki(eski("lv", "16"), lv("k16o"))), ("**düz 16, yeni**", lv("k16d")),
+    ("PG, eski", iki(eski("lv", "pg64"), lv("pgo"))), ("**PG, yeni**", lv("pgf")), ("**PG, yeni, sabit desen**", lv("isf")),
+    ("16 + 10 tarama, eski", eski("lv", "z16x10")), ("16 + 10 tarama, yeni", lv("z10d")),
+    ("gerçek 64, eski", eski("lv", "64")), ("gerçek 64, yeni", lv("k64d"))])
+OZ = [("FAST-LIVO2 düz 16", fl("k16")), ("FAST-LIVO2 PG, yeni", fl("p1")), ("FAST-LIVO2 16 + 10 tarama, yeni", fl("boz_m2")), ("FAST-LIVO2 16 + 10 tarama + PG, yeni", fl("bp")),
+      ("LVI-SAM düz 16, yeni", lv("k16d")), ("LVI-SAM PG, yeni", lv("pgf"))]
+T["olculer"] = "3B APE, m (ortanca):\n\n" + tablo("", HEP, OZ, olcu="ape_3b", kisa=True) + "\n\nKITTI göreli öteleme hatası, % (ortanca):\n\n" + tablo("", HEP, OZ, olcu="kitti_t_yuzde", kisa=True)
+T["fl_yer"] = tablo("10 taramanın kullanıldığı yer, poz", HEP, [
+    ("(düz 16)", fl("k16")), ("harita + güncelleme, EKF", fl("bekf_m0")), ("harita + güncelleme, GT (teşhis)", fl("bgt_m0")), ("harita + güncelleme, kendi pozu", fl("boz_m0")),
+    ("yalnız güncelleme, EKF", fl("bekf_m1")), ("yalnız güncelleme, kendi pozu", fl("boz_m1")),
+    ("yalnız harita, EKF", fl("bekf_m2")), ("**yalnız harita, kendi pozu**", fl("boz_m2")), ("yalnız harita, kendi pozu, son 3 tarama", fl("b3_m2"))])
+T["kaynak"] = tablo("FAST-LIVO2, aynı noktalar", DORT, [("PG", fl("kpg_p2")), ("aynı süzgeç, LiDAR'sız", fl("suz_p2")), ("ham stereo", fl("st_p2")), ("(düz 16)", fl("k16"))]) + "\n\n" + \
+    tablo("LVI-SAM, aynı yönler", DORT, [("PG", lv("pgf")), ("ham stereo", lv("istf")), ("(düz 16)", lv("k16d"))])
+T["oteki"] = tablo("FAST-LIVO2", DORT, [
+    ("PG, yeni", fl("p1")), ("PG, görsel haritaya da verilir", fl("p2")), ("PG'nin girdisi 16 + 10 tarama", fl("p1t")),
+    ("fark PG'si (LiDAR ile stereonun farkı yayılır)", fl("far")), ("halkalar arası ara değer, stereo onaylı", fl("arad")),
+    ("gizli halkaların gerçek derinliği (denetim)", fl("ger_m1")), ("PG yalnız haritada", fl("pg_m2")),
+    ("(düz 16)", fl("k16")), ("düz 16, 3 kat sık nokta", fl("k16y")), ("düz 16, dikey açı düzeltilmiş", fl("k16a"))])
+T["lv_secenek"] = tablo("LVI-SAM, PG", ["07"], [("yeni ayar", lv("pgf")), ("PG haritaya da yazılır", lv("pgf_haritali")), ("15 cm sınırı yok", lv("pgf_kapisiz")), ("PG'den köşe seçilebilir", lv("pgf_koseli")), ("ayrı seyreltme yok", lv("pgf_birlikte"))])
+
+
+def sure():
+    s = ["| girdi (09) | kare başına ortanca, ms | %95 |", "|---|---|---|"]
+    for ad, y in (("düz 16", "fl/k16_09_f0"), ("PG", "flc/p1_09_f0"), ("16 + 3 tarama + PG", "flc/b3p_09_f0"), ("16 + 10 tarama", "flc/boz_m2_09_f0"), ("16 + 10 tarama + PG", "fl/bp_09_f0")):
+        p = f"{V}/sonuc/{y}/lio.txt"
+        if os.path.exists(p):
+            R = [x.split() for x in open(p)]; n = max(map(len, R)); L = np.array([x for x in R if len(x) == n], float)
+            s.append(f"| {ad} | {1e3 * np.median(L[:, -1]):.0f} | {1e3 * np.percentile(L[:, -1], 95):.0f} |")
+    return "\n".join(s)
+
+
+T["sure"] = sure()
+if a.yaz:
+    s = open(a.yaz).read(); var = re.findall(r"<!-- tablo:(\w+) -->", s)
+    assert set(var) <= set(T), set(var) - set(T)
+    for ad in var:
+        s, n = re.subn(rf"(<!-- tablo:{ad} -->\n).*?(<!-- /tablo -->)", lambda m: m[1] + T[ad] + "\n" + m[2], s, flags=re.S); assert n == 1, (ad, n)
+    open(a.yaz, "w").write(s); print("yazıldı:", " ".join(var), "| belgede yok:", " ".join(set(T) - set(var)))
+else:
+    for ad, t in T.items(): print(f"\n### {ad}\n\n{t}")
