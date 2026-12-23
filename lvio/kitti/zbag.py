@@ -42,6 +42,18 @@ FAST-LIVO2 teşhis varyantları (varsayılan kapalı):
   --tekrar_say (z16x10): her ham noktanın kaç birikimli bulutta yer aldığı (bag'e yazılan bulut; ayrıca FAST-LIVO2'nin
     point_filter_num = 3 indis seyreltmesinin benzetimiyle), tam 10 pencereden geçmiş taramalar için histogram.
   Varyantlarda doğrulama (s − g) varyantın kendi sanal noktalarıyla hesaplanıp kayit_<ad>.json'a yazılır.
+FoundationStereo kolları (varsayılan kapalı):
+  --stereo_png KLASÖR (pg64): kamera derinliği SGBM konusu yerine KLASÖR/<kare:06d>.png (fark × 256, uint16, 0 geçersiz;
+    fs_kos.py), Z = fx · B / d; {D} dizi adıyla değişir. --pg_hesap ile PG bu derinlikten hesaplanır.
+  --pg_yok (pg64, --stereo_png ile): sanal noktaların uzaklığı doğrudan bu kamera derinliğinden (PG yok).
+  --gercek_kamera (pg64): sanal nokta yerine gizli halkaların (r % 4 != 0) gerçek 64 kanal noktalarından cam2 görüntüsüne
+    düşenlerin hepsi (seçim pg64'teki gibi deskew'li konumun izdüşümüyle); noktalar değişmez (ham konum, ham zaman, gerçek
+    halka 63 − r, intensity). Bulut K3 64 bag'i gibi: ham sıra, zamana göre kararlı sıralı. Kare başına sayı sayim_<ad>.npz
+    (gizli_kamera, gk_toplam64).
+--menzil_npy DOSYA (pg64; {D} dizi adıyla değişir): sanal noktalar uzaklık görüntüsü PG'sinden (menzil_pg.py --bulut;
+  (n, 64, 2008) float32, yayımlanan hücreler sonlu). Hücre (r, c), değer s: ışın köken (0, 0, h_r), yön yükselme
+  KACIK_THETA[r], azimut sütun ortası (c + 0.5) · 2π / 2008 − π; nokta o + d t, |o + d t| = s (ham çerçeve, deskew yok);
+  time = k_ortak.nokta_zamani(nokta) − başlık, halka 63 − r, intensity 0. Gerçek 16 kanal ham; zamana göre kararlı sıralı.
 Doğrulama (pg64): sanal noktanın uzaklığı s ile aynı ışındaki gerçek (deskew'li) uzaklık g; e = s − g. Kutular g'ye göre.
   Doldurma oranı: gizlenen halkaların kamera görüntüsüne düşen noktalarından sanal nokta olanların payı."""
 import argparse
@@ -156,8 +168,13 @@ def main():
     ap.add_argument("--pg_hesap", default="")
     ap.add_argument("--pg_n", type=int, default=10)
     ap.add_argument("--pg_denetle", action="store_true")
+    ap.add_argument("--stereo_png", default="")
+    ap.add_argument("--pg_yok", action="store_true")
+    ap.add_argument("--gercek_kamera", action="store_true")
+    ap.add_argument("--menzil_npy", default="")
     a = ap.parse_args()
     var = a.varyant
+    assert not a.pg_yok or (a.stereo_png and not a.pg_hesap)
     assert not var or a.tur in ("pg64", "z16x10")
     yap_pg = not var or a.tur == "pg64"
     yap_ac = not var or a.tur == "z16x10"
@@ -233,7 +250,9 @@ def main():
     sapma = np.array([float(x) for x in a.sapma_kutu.split(",")])
     tekrar = {}                                                    # kare -> (bulut sayısı, seyreltme benzetimiyle sayı)
     pg_it = pg_okuyucu(dz, a.pg_konu) if yap_pg else None
-    st_it = pg_okuyucu(dz, "stereo") if yap_pg and (a.stereo_gecerli or a.pg_hesap) else None
+    mz_ = np.load(a.menzil_npy.format(D=dz), mmap_mode="r") if a.menzil_npy else None
+    assert mz_ is None or mz_.shape == (D.n, 64, AZ_BINS)
+    st_it = pg_okuyucu(dz, "stereo") if yap_pg and (a.stereo_gecerli or a.pg_hesap) and not a.stereo_png else None
     say["pg_denetim_fark"], say["pg_denetim_gecerli_fark"] = [], []
     pg_gecmis = []                                                 # zamansal: (tetik, PG) son 3 kare
     for k_ in ("pg_lidar_px_atilan", "pg_stereo_atilan", "pg_duzlem_atilan", "pg_halka_arasi_atilan", "pg_halka_atilan",
@@ -246,12 +265,63 @@ def main():
             ts, PG = next(pg_it)
         assert abs(ts - tk) < 1e-4, f"kare {i}: pg damgası {ts} ≠ tetik {tk}"
         say["pg_damga_fark_ms"].append(1e3 * (ts - tk))
+        if a.gercek_kamera:
+            gk_ = np.flatnonzero(~m16)
+            Pc = L[gk_] @ Rc.T + tc
+            with np.errstate(divide="ignore", invalid="ignore"):
+                u = np.round(Pc[:, 0] * K[0, 0] / Pc[:, 2] + K[0, 2])
+                v = np.round(Pc[:, 1] * K[1, 1] / Pc[:, 2] + K[1, 2])
+            gk_ = gk_[(Pc[:, 2] > 0) & (u >= 0) & (u < W) & (v >= 0) & (v < H)]
+            m_ = m16.copy()
+            m_[gk_] = True
+            tt = tn - D.t_bas[i]
+            so = np.argsort(tt, kind="stable")
+            so = so[m_[so]]
+            bag_pg.yaz("/points_raw", o.bulut_msg(D.t_bas[i] + BAZ, "velodyne", p4[so, :3], p4[so, 3],
+                                                  (63 - r[so]).astype(np.uint16), tt[so], i),
+                       int(round((D.t_son[i] + BAZ) * 1e9)))
+            for k_, v_ in (("gizli_kamera", len(gk_)), ("gizli_dolu", len(gk_)), ("gizli_pg_yok", 0), ("gizli_s_negatif", 0),
+                           ("pg_nokta", int(m_.sum())), ("pg_sanal", len(gk_))):
+                say[k_].append(v_)
+            say.setdefault("gk_toplam64", []).append(len(p))
+            return p4[so, :3], p4[gk_, :3]
+        if mz_ is not None:                                        # uzaklık görüntüsü PG'si (menzil_pg.py --bulut)
+            M_ = np.asarray(mz_[i])
+            rr_, cc_ = np.nonzero(np.isfinite(M_))
+            s_ = M_[rr_, cc_].astype(np.float64)
+            th_ = np.radians(ko.KACIK_THETA[rr_])
+            az_ = (cc_ + 0.5) * (2 * np.pi / AZ_BINS) - np.pi
+            d_ = np.stack([np.cos(th_) * np.cos(az_), np.cos(th_) * np.sin(az_), np.sin(th_)], 1)
+            hk_ = np.radians(ko.KACIK_C[rr_])
+            od_ = hk_ * d_[:, 2]
+            t_ = -od_ + np.sqrt(np.maximum(od_ ** 2 - hk_ ** 2 + s_ ** 2, 0.0))
+            Xs = d_ * t_[:, None]
+            Xs[:, 2] += hk_
+            tv = ko.nokta_zamani(Xs, D.t_bas[i], D.t_son[i])
+            xyz = np.concatenate([p[i16], Xs]).astype(np.float32)
+            inten = np.concatenate([p4[i16, 3], np.zeros(len(Xs), np.float32)])
+            ring = np.concatenate([(63 - r[i16]).astype(np.uint16), (63 - rr_).astype(np.uint16)])
+            tt = np.concatenate([tn[i16] - D.t_bas[i], tv - D.t_bas[i]])
+            so = np.argsort(tt, kind="stable")
+            bag_pg.yaz("/points_raw", o.bulut_msg(D.t_bas[i] + BAZ, "velodyne", xyz[so], inten[so], ring[so], tt[so], i),
+                       int(round((D.t_son[i] + BAZ) * 1e9)))
+            for k_, v_ in (("gizli_kamera", 0), ("gizli_dolu", 0), ("gizli_pg_yok", 0), ("gizli_s_negatif", 0),
+                           ("pg_nokta", len(xyz)), ("pg_sanal", len(Xs))):
+                say[k_].append(v_)
+            return xyz, Xs
         ST = None
         if st_it is not None:
             ts2, ST = next(st_it)
             while ts2 < tk - 1e-4:
                 ts2, ST = next(st_it)
             assert abs(ts2 - tk) < 1e-4, f"kare {i}: stereo damgası {ts2} ≠ tetik {tk}"
+        if a.stereo_png:
+            fd_ = cv2.imread(f"{a.stereo_png.format(D=dz)}/{i:06d}.png", cv2.IMREAD_UNCHANGED)
+            assert fd_ is not None and fd_.shape == (H, W), f"kare {i}: {a.stereo_png} okunamadı"
+            fd_ = fd_.astype(np.float32) / 256.0
+            ST = np.where(fd_ > 0, kal["fx"] * kal["taban"] / np.maximum(fd_, 1e-6), np.nan).astype(np.float32)
+            if a.pg_yok:
+                PG = ST
         L16, r16 = L[i16], r[i16]
         if pgh is not None:
             hm = pgh["hm"]
