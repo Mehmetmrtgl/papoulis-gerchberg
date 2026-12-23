@@ -1,0 +1,254 @@
+tur,kosu,dizi,bulut,ayar,yatay_ape_m,ape_3b_m,t_err_yuzde,r_err_derece_m,kapsam,iraksadi,basarisiz,sure_s,bellek_gb
+fl,ara360_07_f0,07,s,fl_1 preprocess/kaynak_maske=48 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.416,0.711,0.902,0.00600,0.995,0,0,108.7,2.4
+fl,ara360_09_f0,09,s,fl_1 preprocess/kaynak_maske=48 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,4.347,4.850,1.526,0.00701,0.996,0,0,167.5,3.63
+fl,ara_07_f0,07,s,fl_1 preprocess/kaynak_maske=16 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.487,0.617,0.864,0.00658,0.995,0,0,143.6,2.14
+fl,ara_09_f0,09,s,fl_1 preprocess/kaynak_maske=16 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,4.621,5.211,1.806,0.00758,0.996,0,0,121.4,3.62
+fl,arad_07_f0,07,s,fl_1 preprocess/kaynak_maske=16 preprocess/bayrak=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.532,0.694,0.835,0.00642,0.995,0,0,85.6,2.08
+fl,arad_09_f0,09,s,fl_1 preprocess/kaynak_maske=16 preprocess/bayrak=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,5.097,5.652,1.781,0.00747,0.996,0,0,116.3,3.62
+fl,b3_m2_07_f0,07,boz,fl_2 preprocess/kaynak_maske=14 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=0,0.405,0.491,0.680,0.00504,0.995,0,0,119.3,2.28
+fl,b3_m2_09_f0,09,boz,fl_2 preprocess/kaynak_maske=14 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=0,3.547,4.101,1.540,0.00666,0.996,0,0,182.6,4.83
+fl,b3p_07_f0,07,bp,fl_3 preprocess/kaynak_maske=15 preprocess/bayrak=1 preprocess/harita_maske=14 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=0,0.300,0.417,0.648,0.00388,0.995,0,0,140.4,2.29
+fl,b3p_09_f0,09,bp,fl_3 preprocess/kaynak_maske=15 preprocess/bayrak=1 preprocess/harita_maske=14 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=0,0.890,1.938,1.302,0.00524,0.996,0,0,224.7,4.86
+fl,b3p_10_f0,10,bp,fl_3 preprocess/kaynak_maske=15 preprocess/bayrak=1 preprocess/harita_maske=14 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=0,1.085,2.701,1.627,0.00705,0.995,0,0,159.4,2.93
+fl,bekf_m0_07_f0,07,bekf,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=0,1.060,1.163,1.072,0.00806,0.995,0,0,320.1,5.7
+fl,bekf_m0_09_f0,09,bekf,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=0,9.561,9.894,2.326,0.01024,0.996,0,0,625.8,7.23
+fl,bekf_m1_07_f0,07,bekf,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=1 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=0,1.660,2.114,2.049,0.01386,0.995,0,0,272.8,2.23
+fl,bekf_m1_09_f0,09,bekf,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=1 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=0,21.965,22.386,4.077,0.01653,0.996,1,0,499.5,4.08
+fl,bekf_m2_07_f0,07,bekf,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=0,0.502,0.621,0.659,0.00434,0.995,0,0,251.7,3.47
+fl,bekf_m2_09_f0,09,bekf,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=0,3.090,4.490,1.148,0.00364,0.996,0,0,409.2,8.67
+fl,bgt_m0_07_f0,07,bgt,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=0,0.418,0.542,0.652,0.00459,0.995,0,0,264.9,5.61
+fl,bgt_m0_09_f0,09,bgt,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=0,3.304,3.690,1.287,0.00573,0.996,0,0,593.8,5.7
+fl,boz_m0_07_f0,07,boz,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=0,0.380,0.506,0.744,0.00569,0.995,0,0,259.8,2.49
+fl,boz_m0_09_f0,09,boz,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=0,3.697,4.252,1.606,0.00681,0.996,0,0,483.4,5.46
+fl,boz_m1_07_f0,07,boz,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=1 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=0,0.494,0.568,0.752,0.00670,0.995,0,0,232.7,5.51
+fl,boz_m1_09_f0,09,boz,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=1 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=0,5.345,5.828,1.746,0.00753,0.996,0,0,491.4,3.71
+fl,boz_m1_10_f0,10,boz,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=1 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=0,1.409,3.115,1.956,0.00819,0.995,0,0,328.9,2.44
+fl,boz_m2_05_f0,05,boz,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=0,2.446,3.049,1.027,0.00500,0.998,0,0,567.6,6.75
+fl,boz_m2_07_f0,07,boz,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=0,0.390,0.694,0.764,0.00510,0.995,0,0,232.7,2.44
+fl,boz_m2_07_f1,07,boz,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=1,0.448,0.591,0.653,0.00481,0.995,0,0,230.7,2.45
+fl,boz_m2_07_f2,07,boz,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=2,0.412,0.617,0.688,0.00465,0.995,0,0,225.7,2.45
+fl,boz_m2_08_f0,08,bp,fl_3 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=0,3.091,5.054,1.228,0.00530,0.999,0,0,761.3,12.24
+fl,boz_m2_09_f0,09,boz,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=0,2.465,3.121,1.406,0.00592,0.996,0,0,387.1,5.64
+fl,boz_m2_09_f1,09,boz,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=1,2.645,3.280,1.456,0.00612,0.996,0,0,393.1,5.65
+fl,boz_m2_09_f2,09,boz,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=2,2.750,3.375,1.387,0.00598,0.996,0,0,389.1,5.63
+fl,boz_m2_10_f0,10,boz,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=0,1.442,2.760,1.530,0.00762,0.995,0,0,250.7,3.35
+fl,boz_m2_10_f1,10,boz,fl_1 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=1,1.553,2.916,1.664,0.00765,0.995,0,0,252.7,3.38
+fl,bp_05_f0,05,bp,fl_2 preprocess/kaynak_maske=1023 preprocess/bayrak=1 preprocess/harita_maske=1022 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=0,0.395,1.433,0.735,0.00371,0.998,0,0,596.7,6.61
+fl,bp_05_f1,05,bp,fl_2 preprocess/kaynak_maske=1023 preprocess/bayrak=1 preprocess/harita_maske=1022 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=1,0.429,1.350,0.747,0.00377,0.998,0,0,580.8,6.56
+fl,bp_07_f0,07,bp,fl_2 preprocess/kaynak_maske=1023 preprocess/bayrak=1 preprocess/harita_maske=1022 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=0,0.301,0.382,0.565,0.00355,0.995,0,0,230.7,2.54
+fl,bp_07_f1,07,bp,fl_2 preprocess/kaynak_maske=1023 preprocess/bayrak=1 preprocess/harita_maske=1022 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=1,0.310,0.456,0.570,0.00320,0.995,0,0,227.7,2.52
+fl,bp_07_f2,07,bp,fl_2 preprocess/kaynak_maske=1023 preprocess/bayrak=1 preprocess/harita_maske=1022 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=2,0.276,0.404,0.545,0.00300,0.995,0,0,228.7,2.53
+fl,bp_08_f0,08,bp,fl_3 preprocess/kaynak_maske=1023 preprocess/bayrak=1 preprocess/harita_maske=1022 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=0,1.313,4.207,1.156,0.00415,0.999,0,0,872.7,12.46
+fl,bp_09_f0,09,bp,fl_2 preprocess/kaynak_maske=1023 preprocess/bayrak=1 preprocess/harita_maske=1022 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=0,0.916,1.807,1.160,0.00439,0.996,0,0,403.1,5.87
+fl,bp_09_f1,09,bp,fl_2 preprocess/kaynak_maske=1023 preprocess/bayrak=1 preprocess/harita_maske=1022 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=1,1.298,2.252,1.169,0.00459,0.996,0,0,402.1,5.93
+fl,bp_09_f2,09,bp,fl_2 preprocess/kaynak_maske=1023 preprocess/bayrak=1 preprocess/harita_maske=1022 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=2,1.107,2.194,1.199,0.00454,0.996,0,0,377.1,5.95
+fl,bp_10_f0,10,bp,fl_2 preprocess/kaynak_maske=1023 preprocess/bayrak=1 preprocess/harita_maske=1022 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=0,1.037,2.625,1.510,0.00677,0.995,0,0,250.7,3.44
+fl,bp_10_f1,10,bp,fl_2 preprocess/kaynak_maske=1023 preprocess/bayrak=1 preprocess/harita_maske=1022 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=1,1.018,2.777,1.477,0.00734,0.995,0,0,255.7,3.47
+fl,bp_10_f2,10,bp,fl_2 preprocess/kaynak_maske=1023 preprocess/bayrak=1 preprocess/harita_maske=1022 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=2,0.940,2.523,1.476,0.00648,0.995,0,0,253.7,3.47
+fl,bpf_07_f0,07,bpf,fl_3 preprocess/kaynak_maske=1023 preprocess/bayrak=1 preprocess/harita_maske=1022 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=0,0.298,0.495,0.598,0.00332,0.995,0,0,218.6,2.51
+fl,bpf_09_f0,09,bpf,fl_3 preprocess/kaynak_maske=1023 preprocess/bayrak=1 preprocess/harita_maske=1022 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/seyreltme_faz=0,0.832,1.815,1.191,0.00473,0.996,0,0,378.1,5.79
+fl,deneme_k16_07,07,lidar_16,,0.461,0.560,0.780,0.00638,0.995,0,0,34,
+fl,det_a_07,07,lidar_16,,0.510,0.588,0.774,0.00643,0.995,0,0,36.5803,
+fl,esit_boz_m2_07_f0,07,boz,fl_2 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1 preprocess/seyreltme_faz=0,0.390,0.694,0.764,0.00510,0.995,0,0,202.6,2.44
+fl,esit_k16_07_f0,07,lidar_16,fl_2 preprocess/seyreltme_faz=0,0.510,0.588,0.774,0.00643,0.995,0,0,49.1,1.87
+fl,esit_p1_07_f0,07,s,fl_2 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.352,0.463,0.737,0.00549,0.995,0,0,76.2,1.93
+fl,far_07_f0,07,s,fl_1 preprocess/kaynak_maske=8 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.566,0.732,0.811,0.00608,0.995,0,0,83.6,2.21
+fl,far_09_f0,09,s,fl_1 preprocess/kaynak_maske=8 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,4.262,4.832,1.795,0.00744,0.996,0,0,134.5,3.63
+fl,fard_07_f0,07,s,fl_1 preprocess/kaynak_maske=8 preprocess/bayrak=32 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.440,0.670,0.814,0.00621,0.995,0,0,83.5,2.06
+fl,fard_09_f0,09,s,fl_1 preprocess/kaynak_maske=8 preprocess/bayrak=32 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,4.228,4.757,1.700,0.00725,0.996,0,0,113.3,3.6
+fl,ger_eski_07_f0,07,s,preprocess/kaynak_maske=2 preprocess/seyreltme_faz=0,0.574,0.752,0.820,0.00595,0.995,0,0,64.1824,
+fl,ger_eski_09_f0,09,s,preprocess/kaynak_maske=2 preprocess/seyreltme_faz=0,3.432,4.012,1.578,0.00660,0.996,0,0,103.378,
+fl,ger_m1_05_f0,05,s,fl_1 preprocess/kaynak_maske=2 lvio/isaret_mod=1 preprocess/seyreltme_faz=0,2.418,3.309,1.200,0.00587,0.998,0,0,197.5,5.38
+fl,ger_m1_07_f0,07,s,preprocess/kaynak_maske=2 lvio/isaret_mod=1 preprocess/seyreltme_faz=0,0.457,0.520,0.702,0.00587,0.995,0,0,58.3823,
+fl,ger_m1_07_f1,07,s,fl_1 preprocess/kaynak_maske=2 lvio/isaret_mod=1 preprocess/seyreltme_faz=1,0.358,0.473,0.726,0.00533,0.995,0,0,84.3,1.95
+fl,ger_m1_07_f2,07,s,fl_1 preprocess/kaynak_maske=2 lvio/isaret_mod=1 preprocess/seyreltme_faz=2,0.376,0.449,0.667,0.00541,0.995,0,0,105.8,1.94
+fl,ger_m1_09_f0,09,s,preprocess/kaynak_maske=2 lvio/isaret_mod=1 preprocess/seyreltme_faz=0,3.314,4.059,1.697,0.00693,0.996,0,0,91.5965,
+fl,ger_m1_09_f1,09,s,fl_1 preprocess/kaynak_maske=2 lvio/isaret_mod=1 preprocess/seyreltme_faz=1,2.916,3.729,1.714,0.00706,0.996,0,0,103.3,3.63
+fl,ger_m1_09_f2,09,s,fl_1 preprocess/kaynak_maske=2 lvio/isaret_mod=1 preprocess/seyreltme_faz=2,3.079,3.877,1.717,0.00696,0.996,0,0,117.3,3.64
+fl,ger_m1_10_f0,10,s,fl_1 preprocess/kaynak_maske=2 lvio/isaret_mod=1 preprocess/seyreltme_faz=0,1.256,2.722,1.746,0.00765,0.995,0,0,93.3,2.35
+fl,k16_00_f0,00,lidar_16,fl_1 preprocess/seyreltme_faz=0,26.881,34.367,4.955,0.01554,0.999,1,0,185.5,8.72
+fl,k16_04_f0,04,lidar_16,fl_1 preprocess/seyreltme_faz=0,110.689,110.699,100.503,0.00893,0.978,1,0,16.1,0.68
+fl,k16_05_f0,05,lidar_16,preprocess/seyreltme_faz=0,3.550,4.599,1.386,0.00637,0.998,0,0,122.379,
+fl,k16_05_f1,05,lidar_16,fl_1 preprocess/seyreltme_faz=1,2.974,3.546,1.240,0.00631,0.998,0,0,134.4,5.15
+fl,k16_06_f0,06,lidar_16,fl_1 preprocess/seyreltme_faz=0,58.220,58.234,11.638,0.00530,0.995,1,0,58.2,2.31
+fl,k16_07_f0,07,lidar_16,,0.510,0.588,0.774,0.00643,0.995,0,0,36.2916,
+fl,k16_07_f1,07,lidar_16,fl_1 preprocess/seyreltme_faz=1,0.499,0.579,0.771,0.00616,0.995,0,0,62.2,1.89
+fl,k16_07_f2,07,lidar_16,fl_1 preprocess/seyreltme_faz=2,0.478,0.546,0.758,0.00624,0.995,0,0,62.2,1.9
+fl,k16_08_f0,08,lidar_16,fl_1 preprocess/seyreltme_faz=0,5.697,7.525,1.418,0.00636,0.999,0,0,179.5,8.01
+fl,k16_09_f0,09,lidar_16,,5.301,5.877,1.749,0.00743,0.996,0,0,53.4801,
+fl,k16_09_f1,09,lidar_16,fl_1 preprocess/seyreltme_faz=1,4.978,5.479,1.772,0.00755,0.996,0,0,74.2,3.57
+fl,k16_09_f2,09,lidar_16,fl_1 preprocess/seyreltme_faz=2,5.265,5.753,1.748,0.00742,0.996,0,0,77.2,3.56
+fl,k16_10_f0,10,lidar_16,fl_1 preprocess/seyreltme_faz=0,1.652,3.094,1.987,0.00852,0.995,0,0,63.2,2.33
+fl,k16_10_f1,10,lidar_16,fl_1 preprocess/seyreltme_faz=1,1.591,2.928,1.976,0.00832,0.995,0,0,85.8,2.31
+fl,k16a_05_f0,05,aci_16,fl_1 preprocess/seyreltme_faz=0,3.441,3.650,0.529,0.00306,0.998,0,0,135.4,5.25
+fl,k16a_07_f0,07,aci_16,fl_1 preprocess/seyreltme_faz=0,0.526,0.619,0.410,0.00304,0.995,0,0,52.2,1.86
+fl,k16a_09_f0,09,aci_16,fl_1 preprocess/seyreltme_faz=0,4.295,4.382,0.782,0.00300,0.996,0,0,75.2,3.57
+fl,k16a_10_f0,10,aci_16,fl_1 preprocess/seyreltme_faz=0,1.738,2.171,1.418,0.00546,0.995,0,0,57.2,2.28
+fl,k16y_07_f0,07,lidar_16,fl_1 preprocess/point_filter_num=1 preprocess/seyreltme_faz=0,0.474,0.640,0.717,0.00531,0.995,0,0,106.3,2.31
+fl,k16y_07_f1,07,lidar_16,fl_1 preprocess/point_filter_num=1 preprocess/seyreltme_faz=1,0.474,0.640,0.717,0.00531,0.995,0,0,112.4,2.3
+fl,k16y_07_f2,07,lidar_16,fl_1 preprocess/point_filter_num=1 preprocess/seyreltme_faz=2,0.474,0.640,0.717,0.00531,0.995,0,0,124.8,2.3
+fl,k16y_09_f0,09,lidar_16,fl_1 preprocess/point_filter_num=1 preprocess/seyreltme_faz=0,4.171,4.549,1.431,0.00629,0.996,0,0,162.5,4.78
+fl,k16y_09_f1,09,lidar_16,fl_1 preprocess/point_filter_num=1 preprocess/seyreltme_faz=1,4.171,4.549,1.431,0.00629,0.996,0,0,156.5,4.77
+fl,k16y_09_f2,09,lidar_16,fl_1 preprocess/point_filter_num=1 preprocess/seyreltme_faz=2,4.171,4.549,1.431,0.00629,0.996,0,0,148.4,4.77
+fl,k64_05_f0,05,lidar_64,fl_1 preprocess/seyreltme_faz=0,2.076,2.770,1.105,0.00570,0.998,0,0,461.3,7.53
+fl,k64_07_f0,07,lidar_64,preprocess/seyreltme_faz=0,0.295,0.458,0.778,0.00574,0.995,0,0,141.695,
+fl,k64_07_f1,07,lidar_64,fl_1 preprocess/seyreltme_faz=1,0.332,0.484,0.789,0.00592,0.995,0,0,195.6,2.64
+fl,k64_07_f2,07,lidar_64,fl_1 preprocess/seyreltme_faz=2,0.288,0.456,0.782,0.00576,0.995,0,0,232.7,2.65
+fl,k64_09_f0,09,lidar_64,preprocess/seyreltme_faz=0,3.451,4.102,1.700,0.00727,0.996,0,0,238.341,
+fl,k64_09_f1,09,lidar_64,fl_1 preprocess/seyreltme_faz=1,3.060,3.774,1.696,0.00723,0.996,0,0,267.8,5.6
+fl,k64_09_f2,09,lidar_64,fl_1 preprocess/seyreltme_faz=2,3.382,4.050,1.707,0.00728,0.996,0,0,284.8,5.6
+fl,k64_10_f0,10,lidar_64,fl_1 preprocess/seyreltme_faz=0,1.308,2.915,1.852,0.00789,0.995,0,0,211.7,3.31
+fl,kpg_p2_05_f0,05,k,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.826,1.917,1.011,0.00520,0.998,0,0,181.5,5.18
+fl,kpg_p2_07_f0,07,k,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.227,0.313,0.678,0.00510,0.995,0,0,70.2,1.93
+fl,kpg_p2_09_f0,09,k,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,2.784,3.429,1.531,0.00643,0.996,0,0,114.4,3.67
+fl,kpg_p2_10_f0,10,k,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,1.102,2.802,1.811,0.00752,0.995,0,0,85.3,2.37
+fl,p1_05_f0,05,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.862,2.199,1.024,0.00527,0.998,0,0,219.7,5.38
+fl,p1_05_f1,05,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=1,0.821,2.041,1.019,0.00524,0.998,0,0,206.6,5.15
+fl,p1_07_f0,07,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.352,0.463,0.737,0.00549,0.995,0,0,143.6,2.22
+fl,p1_07_f1,07,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=1,0.232,0.304,0.662,0.00530,0.995,0,0,78.2,1.91
+fl,p1_07_f2,07,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=2,0.210,0.334,0.654,0.00487,0.995,0,0,84.3,1.92
+fl,p1_08_f0,08,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,2.589,5.712,1.300,0.00552,0.999,0,0,247.7,8.17
+fl,p1_09_f0,09,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,3.013,3.650,1.540,0.00639,0.996,0,0,120.3,3.62
+fl,p1_09_f1,09,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=1,3.334,3.929,1.555,0.00649,0.996,0,0,128.4,3.63
+fl,p1_09_f2,09,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=2,3.124,3.715,1.522,0.00641,0.996,0,0,156.2,3.63
+fl,p1_10_f0,10,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,1.011,2.747,1.780,0.00743,0.995,0,0,91.3,2.34
+fl,p1_10_f1,10,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=1,1.026,2.711,1.792,0.00737,0.995,0,0,92.3,2.34
+fl,p1t_05_f0,05,t,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,1.104,2.111,1.023,0.00557,0.998,0,0,191.6,5.33
+fl,p1t_05_f1,05,t,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=1,1.222,2.273,1.091,0.00578,0.998,0,0,181.5,5.27
+fl,p1t_07_f0,07,t,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.216,0.333,0.678,0.00587,0.995,0,0,69.2,1.9
+fl,p1t_07_f1,07,t,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=1,0.177,0.316,0.657,0.00601,0.995,0,0,73.2,1.9
+fl,p1t_07_f2,07,t,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=2,0.212,0.320,0.648,0.00558,0.995,0,0,73.2,1.91
+fl,p1t_09_f0,09,t,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,3.685,4.270,1.598,0.00669,0.996,0,0,104.3,3.62
+fl,p1t_09_f1,09,t,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=1,3.839,4.306,1.569,0.00668,0.996,0,0,107.3,3.62
+fl,p1t_09_f2,09,t,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=2,3.090,3.741,1.576,0.00662,0.996,0,0,107.3,3.61
+fl,p1t_10_f0,10,t,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,1.149,2.778,1.821,0.00760,0.995,0,0,80.2,2.35
+fl,p1t_10_f1,10,t,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=1,1.138,2.708,1.787,0.00747,0.995,0,0,79.2,2.35
+fl,p1t_10_f2,10,t,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=2,1.215,2.838,1.872,0.00765,0.995,0,0,79.2,2.34
+fl,p2_05_f0,05,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.847,1.804,0.997,0.00498,0.998,0,0,237.8,5.13
+fl,p2_05_f1,05,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=1,0.932,1.924,0.999,0.00510,0.998,0,0,201.6,5.18
+fl,p2_07_f0,07,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=0 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.201,0.332,0.639,0.00516,0.995,0,0,143.7,2.2
+fl,p2_07_f1,07,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=1,0.180,0.303,0.651,0.00502,0.995,0,0,75.2,1.93
+fl,p2_07_f2,07,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=2,0.422,0.554,0.746,0.00514,0.995,0,0,83.3,1.94
+fl,p2_09_f0,09,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,3.055,3.726,1.572,0.00658,0.996,0,0,119.3,3.66
+fl,p2_09_f1,09,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=1,2.945,3.541,1.549,0.00657,0.996,0,0,105.3,3.68
+fl,p2_09_f2,09,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=2,3.158,3.771,1.562,0.00657,0.996,0,0,133.5,3.68
+fl,p2_10_f0,10,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,1.042,2.777,1.855,0.00746,0.995,0,0,93.3,2.38
+fl,p2_10_f1,10,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=1,1.090,2.726,1.793,0.00741,0.995,0,0,91.3,2.38
+fl,pf_05_f0,05,s,fl_3 preprocess/kaynak_maske=4 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.893,1.821,0.974,0.00518,0.998,0,0,164.5,5.37
+fl,pf_07_f0,07,s,fl_1 preprocess/kaynak_maske=4 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.228,0.360,0.757,0.00571,0.995,0,0,74.2,1.9
+fl,pf_07_f1,07,s,fl_1 preprocess/kaynak_maske=4 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=1,0.177,0.307,0.656,0.00543,0.995,0,0,80.2,1.91
+fl,pf_07_f2,07,s,fl_1 preprocess/kaynak_maske=4 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=2,0.169,0.504,0.715,0.00571,0.995,0,0,84.3,1.91
+fl,pf_08_f0,08,s,fl_3 preprocess/kaynak_maske=4 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,3.621,6.623,1.375,0.00596,0.999,0,0,228.7,8.12
+fl,pf_09_f0,09,s,fl_1 preprocess/kaynak_maske=4 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,3.663,4.483,1.669,0.00675,0.996,0,0,119.4,3.62
+fl,pf_09_f1,09,s,fl_1 preprocess/kaynak_maske=4 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=1,3.809,4.414,1.594,0.00666,0.996,0,0,159.3,3.61
+fl,pf_09_f2,09,s,fl_1 preprocess/kaynak_maske=4 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=2,3.622,4.218,1.686,0.00693,0.996,0,0,119.4,3.61
+fl,pf_10_f0,10,s,fl_1 preprocess/kaynak_maske=4 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.936,2.534,1.578,0.00697,0.995,0,0,85.2,2.34
+fl,pg_eski_05_f0,05,s,fl_1 preprocess/kaynak_maske=1 preprocess/seyreltme_faz=0,4.866,5.384,1.460,0.00741,0.998,0,0,231.7,7.1
+fl,pg_eski_06_f0,06,s,fl_1 preprocess/kaynak_maske=1 preprocess/seyreltme_faz=0,8.871,8.997,2.050,0.00625,0.995,0,0,93.3,2.93
+fl,pg_eski_07_f0,07,s,preprocess/kaynak_maske=1 preprocess/seyreltme_faz=0,1.403,1.689,1.274,0.00855,0.995,0,0,68.4967,
+fl,pg_eski_07_f1,07,s,fl_1 preprocess/kaynak_maske=1 preprocess/seyreltme_faz=1,1.429,1.642,1.240,0.00850,0.995,0,0,107.4,2.69
+fl,pg_eski_07_f2,07,s,fl_1 preprocess/kaynak_maske=1 preprocess/seyreltme_faz=2,1.220,1.449,1.196,0.00816,0.995,0,0,99.4,2.7
+fl,pg_eski_08_f0,08,s,fl_1 preprocess/kaynak_maske=1 preprocess/seyreltme_faz=0,6.627,9.057,1.766,0.00768,0.999,0,0,267.8,11.08
+fl,pg_eski_09_f0,09,s,preprocess/kaynak_maske=1 preprocess/seyreltme_faz=0,3.961,4.876,2.162,0.00862,0.996,0,0,107.403,
+fl,pg_eski_09_f1,09,s,fl_1 preprocess/kaynak_maske=1 preprocess/seyreltme_faz=1,4.083,4.974,2.128,0.00850,0.996,0,0,151.8,4.8
+fl,pg_eski_09_f2,09,s,fl_1 preprocess/kaynak_maske=1 preprocess/seyreltme_faz=2,4.530,5.243,2.113,0.00864,0.996,0,0,127.3,4.8
+fl,pg_eski_10_f0,10,s,fl_1 preprocess/kaynak_maske=1 preprocess/seyreltme_faz=0,1.896,3.682,2.236,0.00981,0.995,0,0,109.3,3.08
+fl,pg_eski_10_f1,10,s,fl_1 preprocess/kaynak_maske=1 preprocess/seyreltme_faz=1,1.809,3.655,2.236,0.00974,0.995,0,0,131.0,3.09
+fl,pg_m1_05_f0,05,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/seyreltme_faz=0,1.048,2.272,1.045,0.00518,0.998,0,0,222.7,5.46
+fl,pg_m1_06_f0,06,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/seyreltme_faz=0,74.744,74.755,15.748,0.00549,0.995,1,0,88.3,2.42
+fl,pg_m1_07_f0,07,s,preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/seyreltme_faz=0,0.383,0.449,0.717,0.00509,0.995,0,0,62.2812,
+fl,pg_m1_07_f1,07,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/seyreltme_faz=1,0.217,0.301,0.658,0.00529,0.995,0,0,94.3,1.93
+fl,pg_m1_07_f2,07,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/seyreltme_faz=2,0.192,0.286,0.665,0.00539,0.995,0,0,95.3,1.92
+fl,pg_m1_09_f0,09,s,preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/seyreltme_faz=0,2.905,3.561,1.558,0.00642,0.996,0,0,97.2229,
+fl,pg_m1_09_f1,09,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/seyreltme_faz=1,3.109,3.709,1.586,0.00660,0.996,0,0,111.3,3.64
+fl,pg_m1_09_f2,09,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/seyreltme_faz=2,2.823,3.502,1.559,0.00647,0.996,0,0,119.4,3.63
+fl,pg_m1_10_f0,10,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/seyreltme_faz=0,1.022,2.579,1.771,0.00727,0.995,0,0,94.3,2.37
+fl,pg_m1_10_f1,10,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 preprocess/seyreltme_faz=1,1.003,2.602,1.823,0.00758,0.995,0,0,104.4,2.37
+fl,pg_m2_05_f0,05,s,preprocess/kaynak_maske=1 lvio/isaret_mod=2 preprocess/seyreltme_faz=0,5.759,6.316,1.669,0.00830,0.998,0,0,295.528,
+fl,pg_m2_07_f0,07,s,preprocess/kaynak_maske=1 lvio/isaret_mod=2 preprocess/seyreltme_faz=0,1.031,1.327,1.260,0.00890,0.995,0,0,61.9834,
+fl,pg_m2_07_f1,07,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=2 preprocess/seyreltme_faz=1,1.074,1.356,1.285,0.00903,0.995,0,0,91.3,2.65
+fl,pg_m2_09_f0,09,s,preprocess/kaynak_maske=1 lvio/isaret_mod=2 preprocess/seyreltme_faz=0,6.682,7.241,2.158,0.00928,0.996,0,0,97.0362,
+fl,pg_m2_10_f0,10,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=2 preprocess/seyreltme_faz=0,2.370,3.651,2.231,0.00988,0.995,0,0,92.3,3.06
+fl,st_p2_05_f0,05,k,fl_1 preprocess/kaynak_maske=2 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.834,1.994,1.043,0.00554,0.998,0,0,180.5,5.12
+fl,st_p2_07_f0,07,k,fl_1 preprocess/kaynak_maske=2 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.175,0.455,0.762,0.00559,0.995,0,0,71.2,1.95
+fl,st_p2_07_f1,07,k,fl_1 preprocess/kaynak_maske=2 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=1,0.285,0.370,0.702,0.00511,0.995,0,0,75.2,1.93
+fl,st_p2_09_f0,09,k,fl_1 preprocess/kaynak_maske=2 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,3.146,4.039,1.668,0.00670,0.996,0,0,109.3,3.67
+fl,st_p2_09_f1,09,k,fl_1 preprocess/kaynak_maske=2 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=1,2.954,3.696,1.640,0.00671,0.996,0,0,111.3,3.68
+fl,st_p2_10_f0,10,k,fl_1 preprocess/kaynak_maske=2 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,1.042,2.830,1.895,0.00761,0.995,0,0,85.3,2.37
+fl,suz_p2_07_f0,07,k,fl_1 preprocess/kaynak_maske=4 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,0.226,0.319,0.670,0.00504,0.995,0,0,75.2,1.93
+fl,suz_p2_09_f0,09,k,fl_1 preprocess/kaynak_maske=4 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,3.480,4.138,1.623,0.00667,0.996,0,0,109.3,3.67
+fl,suz_p2_10_f0,10,k,fl_1 preprocess/kaynak_maske=4 lvio/isaret_mod=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true preprocess/seyreltme_faz=0,1.021,2.775,1.878,0.00755,0.995,0,0,84.3,2.36
+fl,yoksay2_07_f0,07,s,fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=5 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true,0.510,0.588,0.774,0.00643,0.995,0,0,141.7,2.1
+fl,z_eski_07_f0,07,z,fl_1 preprocess/zero_time_given=true preprocess/seyreltme_faz=0,2.004,3.393,2.791,0.01903,0.995,0,0,336.0,8.33
+fl,z_zaman_07_f0,07,z,fl_1 preprocess/zero_time_given=true time_offset/lidar_time_offset=-0.004 preprocess/seyreltme_faz=0,1.034,1.105,1.031,0.00800,0.994,0,0,337.2,4.12
+flc,b3p_07_f0,07,bp,canlı fl_3 preprocess/kaynak_maske=15 preprocess/bayrak=1 preprocess/harita_maske=14 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1,0.300,0.417,0.648,0.00388,0.995,0,0,148.2,2.6
+flc,b3p_09_f0,09,bp,canlı fl_3 preprocess/kaynak_maske=15 preprocess/bayrak=1 preprocess/harita_maske=14 lvio/isaret_mod=1 vc/isaret_vio=1 vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1,0.890,1.938,1.302,0.00524,0.996,0,0,229.8,5.06
+flc,boz_m2_07_f0,07,boz,canlı fl_3 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1,0.390,0.694,0.764,0.00510,0.995,0,0,198.4,4.36
+flc,boz_m2_09_f0,09,boz,canlı fl_3 preprocess/kaynak_maske=1022 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 lvio/isaret_mod=2 vc/ayri_voksel=true vc/isaret_vio=1,2.283,2.965,1.412,0.00595,0.996,0,0,343.2,8.01
+flc,k16_07_f0,07,lidar_16,canlı fl_3,0.510,0.588,0.774,0.00643,0.995,0,0,127.2,1.88
+flc,p1_07_f0,07,s,canlı fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true,0.352,0.463,0.737,0.00549,0.995,0,0,127.3,1.94
+flc,p1_09_f0,09,s,canlı fl_1 preprocess/kaynak_maske=1 lvio/isaret_mod=1 vc/isaret_vio=1 preprocess/ayri_seyreltme=true vc/ayri_voksel=true,3.252,3.875,1.600,0.00663,0.996,0,0,177.6,3.62
+lv,deneme_k16_05,05,lidar_16,sure=60 gorsel_denetim=3.0 oteleme_deskew=1,0.207,0.279,0.539,0.00472,0.206,0,1,72.1,
+lv,deneme_pg_acik_1,05,isr,sure=60 gorsel_denetim=3.0 oteleme_deskew=1,0.311,0.358,0.569,0.00349,0.206,0,1,71.7,
+lv,deneme_pg_acik_2,05,isr,sure=60 gorsel_denetim=3.0 oteleme_deskew=1,0.309,0.366,0.577,0.00374,0.206,0,1,71.7,
+lv,deneme_pg_denetim_1,05,isr,sure=60 lv_2 gorsel_denetim=3.0,0.429,0.466,0.654,0.00389,0.206,0,1,71.8,
+lv,deneme_pg_kapali_1,05,isr,sure=60,36.228,36.262,27.860,0.02543,0.206,1,1,71.8,
+lv,deneme_pg_kapali_2,05,isr,sure=60,35.393,35.431,27.582,0.02497,0.206,1,1,71.8,
+lv,deneme_pg_kapali_3,05,isr,sure=60,31.682,31.732,24.677,0.02608,0.206,1,1,71.7,
+lv,deneme_pg_oteleme_1,05,isr,sure=60 lv_2 oteleme_deskew=1,38.862,38.894,29.765,0.02658,0.206,1,1,71.7,
+lv,isf_07_f0,07,isf,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_ayri=1 isaret_kose=1 isaretli_kapi=0.15,0.252,0.522,0.428,0.00266,0.997,0,0,127.1,
+lv,isf_09_f0,09,isf,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_ayri=1 isaret_kose=1 isaretli_kapi=0.15,0.744,2.789,0.792,0.00351,0.998,0,0,177.8,
+lv,isf_10_f0,10,isf,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_ayri=1 isaret_kose=1 isaretli_kapi=0.15,0.833,1.157,0.679,0.00317,0.998,0,0,137.8,
+lv,istf_07_f0,07,ist,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_ayri=1 isaret_kose=1 isaretli_kapi=0.15,0.261,0.464,0.417,0.00259,0.997,0,0,127.2,
+lv,istf_09_f0,09,ist,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_ayri=1 isaret_kose=1 isaretli_kapi=0.15,0.690,2.723,0.806,0.00357,0.998,0,0,177.7,
+lv,istf_10_f0,10,ist,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_ayri=1 isaret_kose=1 isaretli_kapi=0.15,0.819,1.237,0.741,0.00316,0.998,0,0,137.8,
+lv,k16d_05_f0,05,lidar_16,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1,1.714,2.152,0.585,0.00381,0.999,0,0,300.3,
+lv,k16d_05_f1,05,lidar_16,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1,1.779,2.199,0.602,0.00396,0.999,0,0,300.2,
+lv,k16d_07_f0,07,lidar_16,sure=0 gorsel_denetim=3.0 oteleme_deskew=1,0.408,0.521,0.391,0.00293,0.997,0,0,127.2,
+lv,k16d_07_f1,07,lidar_16,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1,0.415,0.510,0.387,0.00295,0.997,0,0,127.1,
+lv,k16d_08_f0,08,lidar_16,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1,3.025,4.344,0.960,0.00385,0.999,0,0,436.9,
+lv,k16d_09_f0,09,lidar_16,sure=0 gorsel_denetim=3.0 oteleme_deskew=1,1.669,3.301,0.839,0.00385,0.998,0,0,177.7,
+lv,k16d_09_f1,09,lidar_16,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1,1.659,3.199,0.833,0.00385,0.998,0,0,177.6,
+lv,k16d_10_f0,10,lidar_16,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1,1.036,1.424,0.831,0.00355,0.998,0,0,137.8,
+lv,k16g_09_f0,09,lidar_16,sure=0 lv_2 gorsel_denetim=3.0,9.871,10.005,1.677,0.00534,0.998,0,0,177.6,
+lv,k16o_07_f0,07,lidar_16,sure=0 lv_2,0.577,0.697,0.746,0.00306,0.997,0,0,127.3,
+lv,k16o_10_f0,10,lidar_16,sure=0 lv_2,1.202,1.406,0.876,0.00374,0.998,0,0,137.7,
+lv,k16t_09_f0,09,lidar_16,sure=0 lv_2 oteleme_deskew=1,1.613,3.138,0.841,0.00378,0.998,0,0,177.6,
+lv,k64d_07_f0,07,lidar_64,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1,0.330,0.363,0.458,0.00343,0.997,0,0,127.3,
+lv,k64d_09_f0,09,lidar_64,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1,1.252,3.498,0.966,0.00408,0.975,0,0,178.8,
+lv,pgd_07_f0,07,isr,sure=0 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1,0.675,0.782,0.496,0.00525,0.997,0,0,127.3,
+lv,pgdm_07_f0,07,isr,sure=0 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1,0.493,0.860,0.633,0.00307,0.997,0,0,127.3,
+lv,pgf_05_f0,05,isr,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_ayri=1 isaret_kose=1 isaretli_kapi=0.15,0.797,1.270,0.560,0.00413,0.999,0,0,300.0,
+lv,pgf_05_f1,05,isr,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_ayri=1 isaret_kose=1 isaretli_kapi=0.15,0.761,1.207,0.576,0.00372,0.999,0,0,300.2,
+lv,pgf_07_f0,07,isr,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_ayri=1 isaret_kose=1 isaretli_kapi=0.15,0.246,0.501,0.421,0.00252,0.997,0,0,127.4,
+lv,pgf_07_f1,07,isr,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_ayri=1 isaret_kose=1 isaretli_kapi=0.15,0.256,0.517,0.419,0.00256,0.997,0,0,127.2,
+lv,pgf_08_f0,08,isr,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_ayri=1 isaret_kose=1 isaretli_kapi=0.15,1.339,3.437,0.948,0.00342,0.999,0,0,436.6,
+lv,pgf_09_f0,09,isr,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_ayri=1 isaret_kose=1 isaretli_kapi=0.15,0.700,2.684,0.802,0.00354,0.998,0,0,177.7,
+lv,pgf_09_f1,09,isr,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_ayri=1 isaret_kose=1 isaretli_kapi=0.15,0.696,2.560,0.785,0.00349,0.998,0,0,177.7,
+lv,pgf_10_f0,10,isr,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_ayri=1 isaret_kose=1 isaretli_kapi=0.15,0.814,1.134,0.672,0.00296,0.998,0,0,137.7,
+lv,pgf_birlikte_07_f0,07,isr,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_kose=1 isaretli_kapi=0.15,0.272,0.617,0.438,0.00250,0.997,0,0,127.2,
+lv,pgf_haritali_07_f0,07,isr,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_ayri=1 isaret_kose=1 isaretli_kapi=0.15,0.645,0.738,0.525,0.00371,0.997,0,0,127.3,
+lv,pgf_kapisiz_07_f0,07,isr,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_ayri=1 isaret_kose=1,0.501,0.707,0.590,0.00302,0.997,0,0,127.2,
+lv,pgf_koseli_07_f0,07,isr,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1 isaret_mod=1 isaret_ayri=1 isaretli_kapi=0.15,0.225,0.598,0.422,0.00254,0.997,0,0,127.1,
+lv,pgo_10_f0,10,isr,sure=0 lv_2,1.536,1.703,1.008,0.00539,0.998,0,0,137.8,
+lv,z10d_05_f0,05,loz,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1,1.729,2.089,0.589,0.00411,0.999,0,0,300.0,
+lv,z10d_07_f0,07,loz,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1,0.456,0.558,0.383,0.00288,0.998,0,0,127.2,
+lv,z10d_09_f0,09,loz,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1,2.057,3.510,0.840,0.00397,0.999,0,0,177.7,
+lv,z10d_10_f0,10,loz,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1,1.096,1.416,0.814,0.00421,0.998,0,0,137.6,
+lv_yuk,k64d_09_f0_1,09,lidar_64,sure=0 lv_2 gorsel_denetim=3.0 oteleme_deskew=1,1.222,3.493,0.965,0.00406,0.969,0,0,178.7,
+lv_yuk,pgd_09_f0_1,09,isr,sure=0 gorsel_denetim=3.0 oteleme_deskew=1 isaret_vio=1,1.688,3.150,0.916,0.00495,0.959,0,1,178.7,
+rtabmap,oz_1,09,pg_16_1,kendi pozuyla birikim,8.911,8.944,2.830,0.00453,0.987,0,0,,
+rtabmap,oz_1,09,pg_16_10,kendi pozuyla birikim,9.156,9.203,2.925,0.00445,0.987,0,0,,
+rtabmap,oz_1,09,stereo,kendi pozuyla birikim,8.701,8.732,2.577,0.00448,0.987,0,0,,
+rtabmap,oz_2,09,pg_16_1,kendi pozuyla birikim,9.030,9.057,2.788,0.00444,0.992,0,0,,
+rtabmap,oz_2,09,pg_16_10,kendi pozuyla birikim,9.222,9.265,2.884,0.00435,0.992,0,0,,
+rtabmap,oz_2,09,stereo,kendi pozuyla birikim,8.799,8.831,2.534,0.00436,0.992,0,0,,
+rtabmap,oz_3,09,pg_16_1,kendi pozuyla birikim,9.063,9.094,2.814,0.00450,0.992,0,0,,
+rtabmap,oz_3,09,pg_16_10,kendi pozuyla birikim,9.392,9.440,2.904,0.00437,0.992,0,0,,
+rtabmap,oz_3,09,stereo,kendi pozuyla birikim,8.835,8.863,2.547,0.00439,0.992,0,0,,
+rtabmap,oz_4,09,pg_16_1,kendi pozuyla birikim,9.063,9.091,2.792,0.00444,0.992,0,0,,
+rtabmap,oz_4,09,pg_16_10,kendi pozuyla birikim,9.205,9.255,2.879,0.00433,0.992,0,0,,
+rtabmap,oz_4,09,stereo,kendi pozuyla birikim,8.861,8.896,2.487,0.00428,0.994,0,0,,
+rtabmap,oz_5,09,pg_16_1,kendi pozuyla birikim,9.099,9.125,2.752,0.00437,0.994,0,0,,
+rtabmap,oz_5,09,pg_16_10,kendi pozuyla birikim,9.247,9.298,2.881,0.00435,0.992,0,0,,
+rtabmap,oz_5,09,stereo,kendi pozuyla birikim,8.989,9.026,2.494,0.00430,0.994,0,0,,

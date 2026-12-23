@@ -29,6 +29,7 @@ KOL = {
 }
 # ikisi birlikte (fl_2+): eski taramalar (kaynak 1-9) yalnız haritaya, PG (kaynak 0) yalnız güncellemeye (birlestir.py)
 KOL["bp"] = ("bp", 64, f"preprocess/kaynak_maske=1023 preprocess/bayrak=1 preprocess/harita_maske=1022 {M1} {VIO} vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1")
+KOL["bpf"] = ("bpf", *KOL["bp"][1:])                                         # bp'nin sabit desenli PG'lisi (birlestir.py 3:2)
 E16 = "preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1"
 for ad, bag in (("bekf", "bekf"), ("bgt", "bgt"), ("boz", "boz")):
     KOL[f"{ad}_m0"] = (bag, 16, f"preprocess/kaynak_maske=1022 preprocess/bayrak=1 {E16}")

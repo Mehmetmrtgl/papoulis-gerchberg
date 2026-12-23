@@ -11,7 +11,7 @@ a = ap.parse_args()
 vir = lambda x: f"{x:.2f}".replace(".", ",")
 
 
-def hucre(yollar, olcu="ape_yatay", kisa=False):
+def hucre(yollar, olcu="ape_yatay", kisa=False, kapsamsiz=False):
     s, irak, yarim, gor = [], 0, 0, set()
     for y in yollar:
         d = os.path.dirname(y)
@@ -22,7 +22,7 @@ def hucre(yollar, olcu="ape_yatay", kisa=False):
             gor.add(h)
         o = json.load(open(y))
         if o.get("iraksadi"): irak += 1
-        elif o.get("basarisiz") or o.get(olcu) is None: yarim += 1
+        elif (o.get("basarisiz") and not kapsamsiz) or o.get(olcu) is None: yarim += 1   # kapsamsiz: bilerek kısa koşu
         else: s.append(o[olcu])
     kotu = ", ".join([f"{irak} ıraksadı"] * (irak > 0) + [f"{yarim} yarıda kaldı"] * (yarim > 0))
     if not s and not kotu: return "–"
@@ -44,7 +44,7 @@ T = {}
 T["fl_ana"] = tablo("FAST-LIVO2", HEP, [
     ("düz 16 (eski, canlı)", eski("fl", "16")), ("düz 16", fl("k16")),
     ("PG, eski (canlı)", eski("fl", "pg64")), ("PG, eski ayar, yeni düzen", fl("pg_eski")), ("**PG, yeni**", fl("p1")), ("**PG, yeni, sabit desen**", fl("pf")),
-    ("16 + 10 tarama, eski (canlı)", eski("fl", "z16x10")), ("**16 + 10 tarama, yeni**", fl("boz_m2")), ("**16 + 10 tarama + PG, yeni**", fl("bp")), ("16 + 3 tarama + PG, yeni", fl("b3p")),
+    ("16 + 10 tarama, eski (canlı)", eski("fl", "z16x10")), ("**16 + 10 tarama, yeni**", fl("boz_m2")), ("**16 + 10 tarama + PG, yeni**", fl("bp")), ("**16 + 10 tarama + PG, yeni, sabit desen**", fl("bpf")), ("16 + 3 tarama + PG, yeni", fl("b3p")),
     ("gerçek 64 (eski, canlı)", eski("fl", "64")), ("gerçek 64", fl("k64"))])
 T["lv_ana"] = tablo("LVI-SAM", HEP, [
     ("düz 16, eski", iki(eski("lv", "16"), lv("k16o"))), ("**düz 16, yeni**", lv("k16d")),
@@ -63,8 +63,13 @@ T["kaynak"] = tablo("FAST-LIVO2, aynı noktalar", DORT, [("PG", fl("kpg_p2")), (
 T["oteki"] = tablo("FAST-LIVO2", DORT, [
     ("PG, yeni", fl("p1")), ("PG, görsel haritaya da verilir", fl("p2")), ("PG'nin girdisi 16 + 10 tarama", fl("p1t")),
     ("fark PG'si (LiDAR ile stereonun farkı yayılır)", fl("far")), ("halkalar arası ara değer, stereo onaylı", fl("arad")),
-    ("gizli halkaların gerçek derinliği (denetim)", fl("ger_m1")), ("PG yalnız haritada", fl("pg_m2")),
+    ("PG, ayrı seyreltme olmadan", fl("pg_m1")), ("bir üsttekinin aynısı, derinlik gizli halkaların gerçeği (denetim)", fl("ger_m1")), ("PG yalnız haritada", fl("pg_m2")),
     ("(düz 16)", fl("k16")), ("düz 16, 3 kat sık nokta", fl("k16y")), ("düz 16, dikey açı düzeltilmiş", fl("k16a"))])
+T["lv_ayri"] = tablo("LVI-SAM", ["09, düz 16, bütün dizi", "05, PG, ilk 60 s"], [
+    ("ikisi de kapalı (özgün)", lambda d: eski("lv", "16")(d) if d == "09" else sorted(glob.glob(f"{V}/sonuc/lv/deneme_pg_kapali_*/olcu.json"))),
+    ("yalnız görsel tahmin denetimi", lambda d: lv("k16g")(d) if d == "09" else [f"{V}/sonuc/lv/deneme_pg_denetim_1/olcu.json"]),
+    ("yalnız öteleme düzeltmesi", lambda d: lv("k16t")(d) if d == "09" else [f"{V}/sonuc/lv/deneme_pg_oteleme_1/olcu.json"]),
+    ("ikisi de açık", lambda d: lv("k16d")(d) if d == "09" else sorted(glob.glob(f"{V}/sonuc/lv/deneme_pg_acik_*/olcu.json")))], kapsamsiz=True)
 T["lv_secenek"] = tablo("LVI-SAM, PG", ["07"], [("yeni ayar", lv("pgf")), ("PG haritaya da yazılır", lv("pgf_haritali")), ("15 cm sınırı yok", lv("pgf_kapisiz")), ("PG'den köşe seçilebilir", lv("pgf_koseli")), ("ayrı seyreltme yok", lv("pgf_birlikte"))])
 
 
