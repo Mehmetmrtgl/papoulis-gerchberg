@@ -76,9 +76,10 @@ class PG:
         q = L16[kd.kapi(L16)].astype(np.float32)
         return kd.izdusum(xp.asarray(q), self.CI, (self.H, self.W), self.TX)
 
-    def pg(self, S, V):
+    def pg(self, S, V, **ek):
+        """ek: kd.PG_AYAR'ın yerine geçen ayarlar. zed_agirlik=0: kamera yalnız başlangıç görüntüsünde, yinelemelerde yalnız LiDAR geri konur."""
         Sx = xp.asarray(S)
-        return h.pg_calistir(Sx.copy(), pgm.zed_preproc(Sx.copy(), h.ZED_MAX), V.copy(), "B", "lidar", **kd.PG_AYAR)[0]
+        return h.pg_calistir(Sx.copy(), pgm.zed_preproc(Sx.copy(), h.ZED_MAX), V.copy(), "B", "lidar", **{**kd.PG_AYAR, **ek})[0]
 
     def pgt(self, S, V):
         x = 1.0 / xp.asarray(S)

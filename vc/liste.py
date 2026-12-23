@@ -30,6 +30,11 @@ KOL = {
 # ikisi birlikte (fl_2+): eski taramalar (kaynak 1-9) yalnız haritaya, PG (kaynak 0) yalnız güncellemeye (birlestir.py)
 KOL["bp"] = ("bp", 64, f"preprocess/kaynak_maske=1023 preprocess/bayrak=1 preprocess/harita_maske=1022 {M1} {VIO} vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1")
 KOL["bpf"] = ("bpf", *KOL["bp"][1:])                                         # bp'nin sabit desenli PG'lisi (birlestir.py 3:2)
+# kamera yalnız başlangıçta (bilesen.py --pg_ayar 0:5,0:20,0:50 --ek b): pb<yineleme> gerçek dönüş yönleri, pbf<yineleme> sabit desen; gerisi p1 / pf
+for j, n in enumerate((5, 20, 50)):
+    KOL[f"pb{n}"] = ("b", 64, f"preprocess/kaynak_maske={1 << 2 * j} {M1} {VIO} {T}")
+    KOL[f"pbf{n}"] = ("b", 64, f"preprocess/kaynak_maske={2 << 2 * j} {M1} {VIO} {T}")
+KOL["bpb"], KOL["bpbf"] = ("bpb", *KOL["bp"][1:]), ("bpbf", *KOL["bp"][1:])  # bp'nin bu PG'lisi (birlestir.py, kaynak 0 ve 1)
 E16 = "preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1"
 for ad, bag in (("bekf", "bekf"), ("bgt", "bgt"), ("boz", "boz")):
     KOL[f"{ad}_m0"] = (bag, 16, f"preprocess/kaynak_maske=1022 preprocess/bayrak=1 {E16}")

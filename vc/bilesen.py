@@ -56,7 +56,10 @@ def main():
     ap.add_argument("--lvisam", action="store_true", help="LVI-SAM biçimi (eski pg64 + işaret): yalnız kaynak 0; halka 63 - r (gizli halkanın kendisi), intensity -1000")
     ap.add_argument("--ham_stereo", action="store_true", help="--lvisam ile: uzaklık PG yerine ham stereodan (aynı yönler)")
     ap.add_argument("--kontrol", action="store_true", help="eski pg64 noktalarının aynısı, üç uzaklık kaynağı: 0 final PG, 1 ham stereo (SGBM), 2 LiDAR'sız PG (aynı süzgeç, yalnız stereo)")
+    ap.add_argument("--pg_ayar", default="", help="'a:n' listesi (virgülle): kameranın yineleme başına ağırlığı a, yineleme sayısı n. a = 0: kamera yalnız başlangıçta. "
+                    "Çıktıda j. ayar için kaynak 2j (gerçek dönüş yönleri) ve 2j + 1 (sabit desen); --lvisam ile yalnız ilk ayar, gerçek dönüş yönleri")
     a = ap.parse_args()
+    AY = [dict(zed_agirlik=float(x.split(":")[0]), iterasyon=int(x.split(":")[1])) for x in a.pg_ayar.split(",") if x]
     D = ko.Dizi(a.dizi)
     BAZ = 1317340800.0 if D.surus.startswith("2011_09_30") else 1317600000.0          # 2011-09-30 / 2011-10-03 00:00 UTC
     poz = None
@@ -71,7 +74,7 @@ def main():
     w = o.Bag1(yol)
     rr, kol, az, d, oz = isinlar()
     fB = P.fB
-    ist = dict(kare=0, atlanan=[], n={k: 0 for k in range(6)}, dogrulanan1=0, stereo=0)
+    ist = dict(kare=0, atlanan=[], n={k: 0 for k in range(max(6, 2 * len(AY)))}, dogrulanan1=0, stereo=0)
     t0 = time.time()
     gec = []                                                                          # --pg_tarama: önceki taramaların 16 kanalı, dünyada
     for i in range(max(0, b0 - a.pg_tarama + 1), b1):
@@ -116,7 +119,7 @@ def main():
             V = P.lidar(Lb[gor])
         else:
             V = P.lidar(L[m])
-        Zp = P.pg(S, V)
+        Zp = P.pg(S, V, **(AY[0] if AY else {}))
         hid = np.flatnonzero(~m)
         u, v, ic = P.piksel(L[hid])
         hid, u, v = hid[ic], u[ic], v[ic]
@@ -145,6 +148,31 @@ def main():
             k = np.isfinite(s) & np.isfinite(st) & np.isfinite(sz)                    # üç kaynakta da geçerli: aynı noktalar
             for kay, q_ in ((0, s), (1, st), (2, sz)):
                 ekle(kay, dh[k] * q_[k, None], q_[k], ta[k], st[k], gu[k], gl[k], tk)
+            X, I, R, T = (np.concatenate(z) for z in (X_, I_, R_, T_))
+            so = np.argsort(T, kind="stable")
+            w.yaz("/points_raw", o.bulut_msg(D.t_bas[i] + BAZ, "velodyne", X[so], I[so], R[so], T[so], i), int(round((D.t_son[i] + BAZ) * 1e9)))
+            ist["kare"] += 1
+            continue
+        if AY:                                                                        # --pg_ayar: yalnız istenen PG ayarları, iki yön kümesinde
+            for j, ay in enumerate(AY):
+                s = P.menzil(P.pg(S, V, **ay), u, v, dh)
+                k = np.isfinite(s)
+                ekle(2 * j, dh[k] * s[k, None], s[k], ta[k], st[k], gu[k], gl[k], tk)
+            L = ko.sensore(dw[m], P.poz, tr)
+            V = P.lidar(L)
+            iz = pgd.halka_iz(L, r[m])
+            G16 = np.linalg.norm(L, axis=1)
+            ta, ok, iu, il = pgd.ara_deger(L, iz, d, oz, rr, az)
+            gu, gl = np.where(iu >= 0, G16[np.maximum(iu, 0)], np.nan), np.where(il >= 0, G16[np.maximum(il, 0)], np.nan)
+            q = np.flatnonzero(np.abs(az) < 60)
+            st = np.full(len(d), np.nan)
+            st[q] = isin_kaynak(P, S, d[q], oz[q], ta[q])
+            for j, ay in enumerate(AY):
+                s = isin_kaynak(P, P.pg(S, V, **ay), d[q], oz[q], ta[q])
+                k = np.isfinite(s)
+                X = d[q][k] * s[k, None]
+                X[:, 2] += oz[q][k]
+                ekle(2 * j + 1, X, s[k], ta[q][k], st[q][k], gu[q][k], gl[q][k], tr)
             X, I, R, T = (np.concatenate(z) for z in (X_, I_, R_, T_))
             so = np.argsort(T, kind="stable")
             w.yaz("/points_raw", o.bulut_msg(D.t_bas[i] + BAZ, "velodyne", X[so], I[so], R[so], T[so], i), int(round((D.t_son[i] + BAZ) * 1e9)))

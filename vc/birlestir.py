@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """10 tarama (boz) + PG (s) tek bulutta (konteyner, noetic): birlestir.py <çıkış bag> <PG adım>[:<kaynak>] -- <boz bag'leri> -- <s bag'leri>
 Her karede boz iletisi (şimdiki tarama + yaşı 1–9 olan eski noktalar) aynen; ona s iletisindeki seçili kaynağın (0: son PG, 2: sabit desende son PG) her <adım>'da
-biri eklenir (p1'in faz 0 seyreltmesiyle aynı noktalar), ring = 0 << 8 | 1 (bayrak süzgecinden geçsin). Zamana göre kararlı sıralanır."""
+biri eklenir (p1'in faz 0 seyreltmesiyle aynı noktalar), ring = 0 << 8 | 1 (bayrak süzgecinden geçsin). Zamana göre kararlı sıralanır.
+boz yerine bp.bag da verilebilir: içindeki PG noktaları önce çıkarılır."""
 import sys
 import numpy as np
 import rosbag
@@ -24,6 +25,7 @@ with rosbag.Bag(cik, "w") as w:
     for m, t, H, dt in oku(boz):
         ms, ts, Hs, dts = next(S)
         assert m.header.stamp == ms.header.stamp and dt == dts, (n, m.header.stamp, ms.header.stamp)
+        kk = H.view(dt)[:, 0]; H = H[~((kk["intensity"] < -500) & (kk["ring"] >> 8 == 0))]   # girdi bp.bag ise içindeki PG çıkar (boz'da yok)
         k = Hs.view(dts)[:, 0]
         pg = np.flatnonzero((k["intensity"] < -500) & (k["ring"] >> 8 == kay))[::adim]
         P = Hs[pg]; v = P.view(dts)[:, 0]; v["ring"] = 1
