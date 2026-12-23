@@ -22,7 +22,7 @@ import bolum_degerlendir as bd  # noqa: E402
 import cozunurluk_ozet as co  # noqa: E402
 import rpe_ozet as ro  # noqa: E402
 
-ANA = "/home/mehmet/papoulis-gerchberg/results"           # makale koşuları (salt okunur)
+ANA = "/home/mehmet/papoulis-gerchberg-version-claude/results"           # makale koşuları (salt okunur)
 D = json.load(open(os.path.join(KOK, "results/lvio/disparam.json")))
 T_BV = np.eye(4); T_BV[:3, 3] = [0.04, 0.0, 0.3787]          # base_link -> velodyne (citrusfarm_tf)
 T_VI = np.eye(4); T_VI[:3, :3], T_VI[:3, 3] = np.array(D["T_velo_imu"]["R"]), np.array(D["T_velo_imu"]["t"])

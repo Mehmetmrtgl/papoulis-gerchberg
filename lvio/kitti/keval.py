@@ -19,7 +19,7 @@ import numpy as np
 
 KOK = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(KOK, "scripts"))
-sys.path.insert(0, "/home/mehmet/papoulis-gerchberg/scripts/kitti")
+sys.path.insert(0, "/home/mehmet/papoulis-gerchberg-version-claude/scripts/kitti")
 import k_ortak as ko  # noqa: E402
 import k_odom_degerlendir as kd  # noqa: E402
 

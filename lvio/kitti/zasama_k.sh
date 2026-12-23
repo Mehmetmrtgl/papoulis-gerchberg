@@ -5,7 +5,7 @@
 # Bellek: bellek_bekci.sh seri boyunca çalışır (5 s'de bir; düğümlerin RSS toplamı > 50 GiB ise düğüm durdurulur).
 # Duraklatma: results/lvio/kitti_zengin/DURDUR varken yeni koşu başlamaz, seri çıkar.
 set -u
-KOK=/home/mehmet/papoulis-gerchberg-lvio
+KOK=/home/mehmet/papoulis-gerchberg-version-claude
 Z=$KOK/results/lvio/kitti_zengin
 N=$2; BAS=${3:-1}
 "$KOK/lvio/kitti/bellek_bekci.sh" "$Z/bellek_$1.log" &

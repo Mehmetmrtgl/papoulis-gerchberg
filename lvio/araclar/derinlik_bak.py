@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bir karenin görüntü / stereo / birleşik derinliği ve birikmiş bulutun izdüşümü yan yana (lvio_noetic).
+"""Bir karenin görüntü / stereo / birleşik derinliği ve birikmiş bulutun izdüşümü yan yana (lvio_claude).
 derinlik_bak.py <temel.bag> <onhesap.bag> <disparam.json> <çıktı.png> [kare sırası]"""
 import json
 import sys

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Temel ROS1 bag (A0 ve bütün kolların ortak konuları). lvio_pg container'ında:
+"""Temel ROS1 bag (A0 ve bütün kolların ortak konuları). pg_claude container'ında:
   python3 temel_bag.py <04|01> [--son S]
 Çıktı results/lvio/bag/<D>/temel.bag:
   /points_raw          ham VLP-16 taraması: sonlu noktalar, ring, nokta başına zaman. Zaman final yöntemin ideal_lidar

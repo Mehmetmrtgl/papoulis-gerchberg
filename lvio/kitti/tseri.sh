@@ -2,7 +2,7 @@
 # FAST-LIVO2 teşhis serisi. Kullanım: tseri.sh <günlük adı> <liste dosyası>; liste satırı: tkos.sh argümanları.
 # Bellek: bellek_bekci.sh (50 GiB sınırı). DURDUR dosyası varken yeni koşu başlamaz. Her koşudan sonra zeval.py.
 set -u
-KOK=/home/mehmet/papoulis-gerchberg-lvio
+KOK=/home/mehmet/papoulis-gerchberg-version-claude
 Z=$KOK/results/lvio/kitti_zengin
 "$KOK/lvio/kitti/bellek_bekci.sh" "$Z/bellek_$1.log" &
 BK=$!

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CitrusFarm arama (docs/lvio_arama.md, Bölüm E): VLP-16 + sabit desenli sanal halkalar -> ROS1 bag (lvio_pg container'ı):
+"""CitrusFarm arama (docs/lvio_arama.md, Bölüm E): VLP-16 + sabit desenli sanal halkalar -> ROS1 bag (pg_claude container'ı):
   python3 csanal.py <04|01> --kol AD [--fused onhesap.bag] [süzgeçler] [--son S]
   python3 csanal.py <04|01> --dogrulama --fused onhesap_gizli3.bag --gizli 3 [süzgeçler]   (bag yazmaz; saklı halka testi)
 Sanal halkalar: VLP-16'nın komşu iki halkası arasına eşit aralıklı 3 halka (yükselme −15 + 2r + 0.5k°, k = 1..3; toplam 61 halka,

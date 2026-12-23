@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tek LVIO koşusu, lvio_noetic container'ının içinde. kos.sh çağırır: ic_kos.sh <lvisam|fastlivo2> <ad> <koşu klasörü> <bag klasörü>
+# Tek LVIO koşusu, lvio_claude container'ının içinde. kos.sh çağırır: ic_kos.sh <lvisam|fastlivo2> <ad> <koşu klasörü> <bag klasörü>
 set -u
 ALG=$1; AD=$2; RD=$3; BD=$4
 source /opt/ros/noetic/setup.bash

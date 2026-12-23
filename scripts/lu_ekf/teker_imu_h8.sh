@@ -8,7 +8,7 @@
 # Kullanım: teker_imu_h8.sh <01|04> [çıktı adı] [girdiler] [faz1'e ek seçenekler]
 #   ör. teker_imu_h8.sh 04 h8g_04 H5s,H5@ti,H5@ref,H10s,H10@ti,H10@ref --gorunurluk 0.2   (ızgara, görünürlük denetimli)
 set -u
-KOK=/home/mehmet/papoulis-gerchberg
+KOK=/home/mehmet/papoulis-gerchberg-version-claude
 D=$1
 case $D in 01) BAG=/citrus/01_13B_Jackal; SURE=1287;; 04) BAG=/citrus/04_13D_Jackal; SURE=770;; *) echo "dizi?"; exit 1;; esac
 O=results/microstrain/${2:-h8_$D}
@@ -18,7 +18,7 @@ mkdir -p "$KOK/$O"
 echo "$(date '+%F %T') başladı: $O"
 for k in 0 1 2 3; do
   b=$(python3 -c "print($k * $SURE / 4)"); s=$(python3 -c "print(($k + 1) * $SURE / 4)")
-  docker exec -e HARNESS_GPU=1 -e OMP_NUM_THREADS=1 -e PG_BAG=$BAG pg_ros2 bash -lc \
+  docker exec -e HARNESS_GPU=1 -e OMP_NUM_THREADS=1 -e PG_BAG=$BAG pg_claude bash -lc \
     "cd /app/scripts/pg_harness && nice -n 10 python3 faz1.py /app/$O/p$k.npz --varyant M_a25_i5 \
      --girdi $GI $EK --poz ti=/app/results/microstrain/ekf/$D.tum --poz ref=/app/results/ref_poz/$D/ref_C.tum \
      --kare_ek --bas $b --son $s" > "$KOK/$O/p$k.log" 2>&1 &

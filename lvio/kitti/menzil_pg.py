@@ -39,7 +39,7 @@ import cv2
 import numpy as np
 from scipy.spatial import cKDTree
 
-sys.path.insert(0, "/home/mehmet/papoulis-gerchberg/scripts/kitti")
+sys.path.insert(0, "/home/mehmet/papoulis-gerchberg-version-claude/scripts/kitti")
 import k_ortak as ko  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hata_turu import kenar_bayragi  # noqa: E402

@@ -50,12 +50,12 @@ def olaylar(rd):
 
 
 def duvar_veri(rd):
-    """cikti.bag: kayıt zamanı (duvar) ve başlık damgası (veri, BAZ çıkarılmış) çiftleri; lvio_noetic içinde okunur."""
+    """cikti.bag: kayıt zamanı (duvar) ve başlık damgası (veri, BAZ çıkarılmış) çiftleri; lvio_claude içinde okunur."""
     kod = ("import rosbag,sys\n"
            "for _,m,t in rosbag.Bag(sys.argv[1]).read_messages(['/lvi_sam/lidar/mapping/odometry']):\n"
            "    print(t.to_sec(), m.header.stamp.to_sec())\n")
     yol = "/lvio" + rd[len(keval.KOK):] + "/cikti.bag"
-    r = subprocess.run(["docker", "exec", "lvio_noetic", "bash", "-lc",
+    r = subprocess.run(["docker", "exec", "lvio_claude", "bash", "-lc",
                         f"source /opt/ros/noetic/setup.bash; python3 -c \"{kod}\" {yol}"], capture_output=True, text=True)
     a = np.array([list(map(float, l.split())) for l in r.stdout.strip().splitlines()])
     a[:, 1] -= keval.BAZ

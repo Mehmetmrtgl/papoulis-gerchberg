@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kamera derinliğinin hatası, gerçek 64 kanala göre (koşusuz). pg_ros2 imajında:
+"""Kamera derinliğinin hatası, gerçek 64 kanala göre (koşusuz). pg_claude imajında:
   python3 kamera_derinlik.py <dizi> [--kare_sayisi N]
 Derinlikler (~/veri/kitti/bag/<dizi>, damga = tetik): stereo (/kitti/derinlik/stereo, SGBM), pg_16_1 (PG, 16 kanal + SGBM, tek tarama).
 Başvuru: 64 kanal taramasının r % 4 != 0 halkalarındaki noktalar, EKF (~/veri/kitti/ekf/<dizi>.tum) ile tetik zamanına
@@ -16,7 +16,7 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, "/home/mehmet/papoulis-gerchberg/scripts/kitti")
+sys.path.insert(0, "/home/mehmet/papoulis-gerchberg-version-claude/scripts/kitti")
 import k_ortak as ko  # noqa: E402
 import rosbag2_py  # noqa: E402
 from rclpy.serialization import deserialize_message  # noqa: E402

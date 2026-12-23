@@ -7,7 +7,7 @@
 # BAG_RATE (ortamdan, 1.0), BAG_DURATION (ortamdan; kuru başlatma için). Her koşudan önce ros2 daemon durdurulur ve
 # fastdds shm temizlenir; koşular arasında 60 s.
 set -u
-KOK=/home/mehmet/papoulis-gerchberg
+KOK=/home/mehmet/papoulis-gerchberg-version-claude
 cd "$KOK"
 DIZI=$1; shift
 case $DIZI in 04) BAG=/citrus/04_13D_Jackal;; 01) BAG=/citrus/01_13B_Jackal;; *) echo "dizi?"; exit 1;; esac
@@ -18,9 +18,9 @@ unset LU_HISTORY LU_MAX_NOKTA PG_ITER PG_FILTER PG_NCUTOFF PG_CROP_TOP PG_CROP_B
 GD="pg_ideal_teker pg_ideal_ti pg_ideal pg_ideal_teker10 pg_ideal_ti10 pg_ideal10"
 for AD in "$@"; do
   if [ -s "results/$AD/degerlendirme/ozet.txt" ]; then echo "$AD zaten ölçülmüş, atlanıyor"; continue; fi
-  if ! docker exec pg_ros2 nvidia-smi -L > /dev/null 2>&1; then echo "$(date '+%F %T') container GPU'yu görmüyor, durdu"; exit 1; fi
-  docker exec pg_ros2 tmux has-session 2>/dev/null && { echo "hat çalışıyor, durdu"; exit 1; }
-  docker exec pg_ros2 bash -lc 'source /etc/profile.d/sfitc.sh >/dev/null 2>&1; ros2 daemon stop; fastdds shm clean' > /dev/null 2>&1
+  if ! docker exec pg_claude nvidia-smi -L > /dev/null 2>&1; then echo "$(date '+%F %T') container GPU'yu görmüyor, durdu"; exit 1; fi
+  docker exec pg_claude tmux has-session 2>/dev/null && { echo "hat çalışıyor, durdu"; exit 1; }
+  docker exec pg_claude bash -lc 'source /etc/profile.d/sfitc.sh >/dev/null 2>&1; ros2 daemon stop; fastdds shm clean' > /dev/null 2>&1
   ( while true; do echo "$(date '+%F %T') $(cut -d' ' -f1-3 /proc/loadavg) $(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader)"; sleep 20; done ) >> "results/$AD.yuk.log" &
   YUK=$!
   echo "$(date '+%F %T') başladı: $AD ($DIZI, BAG_DURATION=${BAG_DURATION:-bütün kayıt}, hız ${BAG_RATE:-1.0})"
@@ -43,7 +43,7 @@ for AD in "$@"; do
     echo "  görünürlük $z: $(grep -h 'karede noktaların' results/$AD.$z.pg.log 2>/dev/null | tail -1 | sed 's/.*\] //')"
   done
   cat "results/$AD/degerlendirme/ozet.txt" 2>/dev/null
-  docker exec pg_ros2 bash -lc 'source /etc/profile.d/sfitc.sh >/dev/null 2>&1; ros2 daemon stop' > /dev/null 2>&1
+  docker exec pg_claude bash -lc 'source /etc/profile.d/sfitc.sh >/dev/null 2>&1; ros2 daemon stop' > /dev/null 2>&1
   sleep 60
 done
 echo "$(date '+%F %T') seri bitti"

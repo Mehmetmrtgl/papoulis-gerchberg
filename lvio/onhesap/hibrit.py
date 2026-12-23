@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hibrit LiDAR bulutları (A2, A3) -> ROS1 bag (lvio_pg container'ında, CPU):
+"""Hibrit LiDAR bulutları (A2, A3) -> ROS1 bag (pg_claude container'ında, CPU):
   python3 hibrit.py <04|01> [--kap 15] [--son S]
 Girdi: results/lvio/bag/<D>/temel.bag (/points_raw, /camera/camera_info), onhesap.bag (/points_acc10, /depth/fused).
 Kamera görüş alanı içi (LiDAR çerçevesinde |azimut| < 51°): birleşik derinlik görüntüsünden geri izdüşürülen noktalar.

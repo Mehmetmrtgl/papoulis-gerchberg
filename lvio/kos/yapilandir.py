@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kol başına LVI-SAM / FAST-LIVO2 yapılandırması (lvio_noetic'te ya da ana makinede, yalnız numpy).
+"""Kol başına LVI-SAM / FAST-LIVO2 yapılandırması (lvio_claude'te ya da ana makinede, yalnız numpy).
   yapilandir.py <lvisam|fastlivo2> <A0|A1|A2|A3|V1|V2> <çıktı klasörü> [--kap 15]
 Dış kalibrasyon results/lvio/disparam.json'dan (resmi citrusfarm_tf zinciri). Kollar arasında yalnız LiDAR girdisi, N_SCAN,
 zaman kipi ve derinlik görüntüsü konusu değişir; geri kalan her ayar aynı. Yazılanlar: params_lidar.yaml + params_camera.yaml

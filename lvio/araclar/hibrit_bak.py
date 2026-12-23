@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hibrit bulutların kuşbakışı ve yandan görünüşü (lvio_noetic): hibrit_bak.py <hibrit.bag> <çıktı.png> [sıra]
+"""Hibrit bulutların kuşbakışı ve yandan görünüşü (lvio_claude): hibrit_bak.py <hibrit.bag> <çıktı.png> [sıra]
 Kırmızı: birleşik derinlikten gelen noktalar (halka >= 16), mavi: arka bölüm (ham ya da birikim)."""
 import sys
 

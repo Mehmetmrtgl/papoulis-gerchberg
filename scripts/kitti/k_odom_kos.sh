@@ -11,7 +11,7 @@ for AD in "$@"; do
   ( while true; do echo "$(date '+%F %T') $(cut -d' ' -f1-3 /proc/loadavg) $(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader)"; sleep 20; done ) >> "/home/mehmet/veri/kitti/odom/$AD.yuk.log" &
   YUK=$!
   echo "$(date '+%F %T') başladı: $AD ($D, hız $HIZ)"
-  timeout 3600 docker exec ${KITTI_BAG:+-e KITTI_BAG=$KITTI_BAG} pg_ros2 bash /app/scripts/kitti/k_odom_ic.sh "$D" "$AD" "$HIZ" $KOLLAR > "/home/mehmet/veri/kitti/odom/$AD.log" 2>&1
+  timeout 3600 docker exec ${KITTI_BAG:+-e KITTI_BAG=$KITTI_BAG} pg_claude bash /app/scripts/kitti/k_odom_ic.sh "$D" "$AD" "$HIZ" $KOLLAR > "/home/mehmet/veri/kitti/odom/$AD.log" 2>&1
   echo "$(date '+%F %T') bitti: $AD (çıkış $?)"; tail -1 "/home/mehmet/veri/kitti/odom/$AD.log"
   kill $YUK 2>/dev/null
   sleep 30

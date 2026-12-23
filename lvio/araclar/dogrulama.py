@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ROS1 temel bag'inin kısa bölüm denetimi (lvio_noetic container'ında, python3 rosbag):
+"""ROS1 temel bag'inin kısa bölüm denetimi (lvio_claude container'ında, python3 rosbag):
   1) LiDAR -> görüntü izdüşümü (T_velo_cam, disparam.json), 4 kare, PNG; kenar hizası için LiDAR derinliği ile ZED derinliği
      arasındaki medyan oran ve |fark| (ortak piksellerde);
   2) IMU yerçekimi: Microstrain ivmesinin ilk durağan saniyelerdeki ortalaması, LiDAR çerçevesine çevrilmiş, LiDAR'ın yer

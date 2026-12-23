@@ -4,7 +4,7 @@
 # Kullanım (ana makinede): scripts/kitti/k_ekf_kos.sh <dizi> [hız=4] [ara_hz=100; 0 = eşzamanlı 10 Hz] [çıktı]
 set -u
 D=$1; HIZ=${2:-4}; ARA=${3:-100}; CIK=${4:-/kitti/ekf/$D.tum}
-docker exec -e ROS_DOMAIN_ID=78 pg_ros2 bash -lc "
+docker exec -e ROS_DOMAIN_ID=78 pg_claude bash -lc "
 if pgrep -f \"^/opt/ros/humble/lib/robot_localization/ekf_node.*ekf_kitti\" > /dev/null; then echo \"önceki EKF düğümü hâlâ açık, durdu\"; exit 1; fi
 source /opt/ros/humble/setup.bash; source /app/ros_ws/install/setup.bash
 mkdir -p /kitti/ekf

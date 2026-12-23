@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KITTI kanal deneyi (LVI-SAM / FAST-LIVO2) için ROS1 bag'leri. Tek seferlik container'da çalışır (pg_ros2 imajı: numpy,
+"""KITTI kanal deneyi (LVI-SAM / FAST-LIVO2) için ROS1 bag'leri. Tek seferlik container'da çalışır (pg_claude imajı: numpy,
 cv2, /opt/arac'taki rosbags 0.11.2; bkz. kbag_hepsi.sh):
   kbag.py <05|07|09>  ->  results/lvio/kitti_kanal/bag/<D>/{imu.bag, kamera.bag, lidar_64.bag, lidar_48.bag, lidar_32.bag,
                           lidar_24.bag, lidar_16.bag, kayit.json}
@@ -31,7 +31,7 @@ sys.path.append("/opt/arac/lib/python3.10/site-packages")
 KOK = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(KOK, "lvio", "onhesap"))
 sys.path.insert(0, os.path.join(KOK, "lvio", "kos"))
-sys.path.insert(0, "/home/mehmet/papoulis-gerchberg/scripts/kitti")
+sys.path.insert(0, os.path.join(KOK, "scripts", "kitti"))
 import k_ortak as ko  # noqa: E402
 import ortak as o  # noqa: E402
 from yapilandir import quat  # noqa: E402

@@ -4,7 +4,7 @@
 # Sıra: dizi > koşu > algoritma > kol (yarıda kesilirse kollar dengeli kalır). Koşu adı <önek>_<lv|fl>_<kol>_<dizi>_<k>.
 # Dizinin bag'leri hazır olana kadar bekler (results/lvio/bag/<D>/hazir.txt ya da ön hesap günlüğü). Koşular arası 10 s.
 set -u
-KOK=/home/mehmet/papoulis-gerchberg-lvio
+KOK=/home/mehmet/papoulis-gerchberg-version-claude
 ON=$1; DIZILER=$2; KOLLAR=$3; N=$4; BAS=${5:-1}
 hazir() {
   local D=$1

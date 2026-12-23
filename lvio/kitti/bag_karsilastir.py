@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""İki ROS1 bag'in ilk N mesajını (bag zamanı ve ham bayt) karşılaştırır (lvio_noetic'te). bag_karsilastir.py a.bag b.bag N"""
+"""İki ROS1 bag'in ilk N mesajını (bag zamanı ve ham bayt) karşılaştırır (lvio_claude'te). bag_karsilastir.py a.bag b.bag N"""
 import sys
 import rosbag
 def oku(y, n):

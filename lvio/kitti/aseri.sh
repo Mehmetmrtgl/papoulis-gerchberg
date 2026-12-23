@@ -6,7 +6,7 @@
 # Bellek: bellek_bekci.sh (50 GiB). DURDUR dosyası varken yeni koşu başlamaz. Disk kullanımı (df Use%) > 90 ise ya da 3 koşu
 # üst üste başlatılamazsa seri durur (DUR_NEDEN). Her koşudan sonra aeval.py.
 set -u
-KOK=/home/mehmet/papoulis-gerchberg-lvio
+KOK=/home/mehmet/papoulis-gerchberg-version-claude
 Z=$KOK/results/lvio/kitti_arama
 Z=$Z "$KOK/lvio/kitti/bellek_bekci.sh" "$Z/bellek_$1.log" &
 BK=$!

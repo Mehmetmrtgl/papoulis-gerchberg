@@ -6,7 +6,7 @@ services:
       context: .
       dockerfile: Dockerfile
     image: pg_ros2:latest
-    container_name: pg_ros2
+    container_name: pg_claude
     init: true
     # Host kullanıcısıyla çalışır; üretilen dosyalar (build, results) senin sahipliğinde kalır.
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"

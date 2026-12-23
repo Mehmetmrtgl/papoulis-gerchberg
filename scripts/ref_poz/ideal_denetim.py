@@ -9,7 +9,7 @@
          aynı olduğu için yalnız kaynaklar arası fark anlamlı.
 
 Kullanım:
-  docker exec pg_ros2 bash -lc 'python3 -I /app/scripts/ref_poz/ideal_denetim.py cikar --bag /citrus/04_13D_Jackal \
+  docker exec pg_claude bash -lc 'python3 -I /app/scripts/ref_poz/ideal_denetim.py cikar --bag /citrus/04_13D_Jackal \
       --pencereler 100 300 500 --sure 20 --cikti /app/results/ref_poz/04/taramalar.npz'
   python3 scripts/ref_poz/ideal_denetim.py denetle --taramalar results/ref_poz/04/taramalar.npz --dizin results/ref_poz/04
 """

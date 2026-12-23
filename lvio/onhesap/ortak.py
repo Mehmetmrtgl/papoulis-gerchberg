@@ -1,4 +1,4 @@
-"""LVIO ön hesabının ortak parçaları (lvio_pg container'ında, sistem python3 + rclpy; ROS1 bag yazımı /opt/arac'taki rosbags 0.11.2).
+"""LVIO ön hesabının ortak parçaları (pg_claude container'ında, sistem python3 + rclpy; ROS1 bag yazımı /opt/arac'taki rosbags 0.11.2).
 Bag zaman damgası her mesajın ROS2 kaydındaki alış zamanı; başlık damgası mesajın kendi damgası (taramada aşağıya bakın)."""
 import sys
 

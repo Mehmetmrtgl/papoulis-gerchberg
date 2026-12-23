@@ -14,11 +14,11 @@ KOK="$(cd "$(dirname "$0")/.." && pwd)"
 AD=lu_kontrol_$(date +%Y%m%d_%H%M%S)
 cd "$KOK/docker"
 docker compose up -d >/dev/null 2>&1
-if docker exec pg_ros2 tmux has-session 2>/dev/null; then
+if docker exec pg_claude tmux has-session 2>/dev/null; then
     echo "Container'da bir hat çalışıyor; LU kontrolü onunla karışır. Önce durdur: ./scripts/stop.sh" >&2
     exit 1
 fi
-docker exec pg_ros2 bash -lc 'mkdir -p /app/results && cd /app/ros_ws && colcon build --symlink-install \
+docker exec pg_claude bash -lc 'mkdir -p /app/results && cd /app/ros_ws && colcon build --symlink-install \
     --cmake-args -DCMAKE_BUILD_TYPE=Release > /app/results/colcon_son.log 2>&1 \
     || { tail -30 /app/results/colcon_son.log; exit 1; }'
 { echo "dal=$(git -C "$KOK" rev-parse --abbrev-ref HEAD) commit=$(git -C "$KOK" rev-parse --short HEAD)"
@@ -26,7 +26,7 @@ docker exec pg_ros2 bash -lc 'mkdir -p /app/results && cd /app/ros_ws && colcon 
 
 docker exec -e AD="$AD" -e BAS="$BAS" -e SURE="$SURE" -e H="$H" \
     -e CITRUS_BAG="${CITRUS_BAG:-/citrus/01_13B_Jackal}" -e LU="${LU:-cpp}" \
-    -e LU_LIDAR_OFFSET="${LU_LIDAR_OFFSET:-false}" pg_ros2 bash -lc '
+    -e LU_LIDAR_OFFSET="${LU_LIDAR_OFFSET:-false}" pg_claude bash -lc '
 set -u
 K=/app/results/$AD; mkdir -p $K; mv /app/results/$AD.bilgi $K/bilgi.txt
 if [ "$LU_LIDAR_OFFSET" = true ]; then OX=0.04; OY=0.0; OZ=0.3787; else OX=0.0; OY=0.0; OZ=0.0; fi

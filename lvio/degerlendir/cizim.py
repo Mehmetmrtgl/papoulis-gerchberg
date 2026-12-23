@@ -41,7 +41,7 @@ def main():
             g = bd.tum_oku(f"{KOK}/results/lvio/deg/{S[0]['ad']}/degerlendirme/gps_fix_odometry.tum")
             paneller = [(o["kol"], f"{KOK}/results/lvio/deg/{o['ad']}/degerlendirme/rtabmap_{alg}_{o['kol']}_odom.tum", o["ape_yatay"])
                         for o in S]
-            y = f"/home/mehmet/papoulis-gerchberg/results/son{dz}_{k}/degerlendirme/rtabmap_pg_ideal_ti10_odom.tum"
+            y = f"/home/mehmet/papoulis-gerchberg-version-claude/results/son{dz}_{k}/degerlendirme/rtabmap_pg_ideal_ti10_odom.tum"
             if os.path.exists(y):
                 paneller.append(("yontem", y, None))
             n = len(paneller)

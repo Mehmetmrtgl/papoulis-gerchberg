@@ -4,7 +4,7 @@
 # Sıra: koşu > dizi > algoritma > kol. Koşu adı kz_<lv|fl>_<kol>_<dizi>_<k>; var olan koşu atlanır. Her koşudan sonra zeval.py.
 # Duraklatma: results/lvio/kitti_zengin/DURDUR varken yeni koşu başlamaz, seri çıkar.
 set -u
-KOK=/home/mehmet/papoulis-gerchberg-lvio
+KOK=/home/mehmet/papoulis-gerchberg-version-claude
 N=$2; BAS=${3:-1}
 for k in $(seq $BAS $N); do
   for D in 05 07 09; do

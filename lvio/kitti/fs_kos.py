@@ -18,7 +18,7 @@ import torch
 
 FS = "/home/mehmet/foundationstereo/repo"
 sys.path.insert(0, FS)
-sys.path.insert(0, "/home/mehmet/papoulis-gerchberg/scripts/kitti")
+sys.path.insert(0, "/home/mehmet/papoulis-gerchberg-version-claude/scripts/kitti")
 from omegaconf import OmegaConf  # noqa: E402
 from core.foundation_stereo import FoundationStereo  # noqa: E402
 from core.utils.utils import InputPadder  # noqa: E402

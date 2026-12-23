@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""İki ROS1 LiDAR bag'inin ilk N bulutunu nokta kümesi olarak karşılaştırır (lvio_noetic'te): başlık, nokta sayısı, sıra
+"""İki ROS1 LiDAR bag'inin ilk N bulutunu nokta kümesi olarak karşılaştırır (lvio_claude'te): başlık, nokta sayısı, sıra
 eşitliği, (ring, time) ile eşlenen noktalarda en büyük konum farkı. bulut_karsilastir.py a.bag b.bag N"""
 import sys
 import numpy as np

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FoundationStereo derinliği ve PG (16 kanal + FoundationStereo) için kamera_derinlik.py --dok eşi (koşusuz; pg_ros2, GPU):
+"""FoundationStereo derinliği ve PG (16 kanal + FoundationStereo) için kamera_derinlik.py --dok eşi (koşusuz; pg_claude, GPU):
   python3 fs_pg.py <dizi> --fs <FS fark klasörü> [--kare_sayisi N]
   python3 fs_pg.py <dizi> --denetim N    (girdi SGBM = /kitti/derinlik/stereo; çıkan PG'yi pg_16_1 konusuyla karşılaştırır)
 FS: <klasör>/<kare:06d>.png, fark × 256 (uint16; 0 geçersiz). Z = fx · B / d (k_derinlik.py'deki SGBM ile aynı fx, B).
@@ -18,8 +18,8 @@ from types import SimpleNamespace
 import cv2
 import numpy as np
 
-sys.path.insert(0, "/home/mehmet/papoulis-gerchberg/scripts/pg_harness")
-sys.path.insert(0, "/home/mehmet/papoulis-gerchberg/scripts/kitti")
+sys.path.insert(0, "/home/mehmet/papoulis-gerchberg-version-claude/scripts/pg_harness")
+sys.path.insert(0, "/home/mehmet/papoulis-gerchberg-version-claude/scripts/kitti")
 import pg_harness as h  # noqa: E402
 import k_ortak as ko  # noqa: E402
 import k_derinlik as kd  # noqa: E402

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Microstrain jiroskobunun (LiDAR çerçevesinde z) teker odometrisi açısal hızına göre zaman kayması: çapraz ilinti,
-bütün kayıt, |w| > 0.05 rad/s örneklerinde. lvio_pg container'ında: zaman_kaymasi.py <04|01>"""
+bütün kayıt, |w| > 0.05 rad/s örneklerinde. pg_claude container'ında: zaman_kaymasi.py <04|01>"""
 import json
 import sys
 

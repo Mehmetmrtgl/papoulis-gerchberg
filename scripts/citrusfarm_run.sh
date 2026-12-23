@@ -74,18 +74,18 @@ DEGISKENLER=(RUN_NAME LU_HISTORY LU_MAX_NOKTA PG_ITER PG_FILTER PG_NCUTOFF PG_CR
 
 docker compose up -d
 # Değişen dosyalar için hızlı (artımlı) derleme.
-docker exec pg_ros2 bash -lc 'mkdir -p /app/results && cd /app/ros_ws && colcon build --symlink-install \
+docker exec pg_claude bash -lc 'mkdir -p /app/results && cd /app/ros_ws && colcon build --symlink-install \
     --cmake-args -DCMAKE_BUILD_TYPE=Release > /app/results/colcon_son.log 2>&1 \
     || { tail -30 /app/results/colcon_son.log; exit 1; }'
 
-if docker exec pg_ros2 tmux has-session 2>/dev/null; then
+if docker exec pg_claude tmux has-session 2>/dev/null; then
     echo "Container'da bir hat zaten çalışıyor. Önce durdur: ./scripts/stop.sh" >&2
     exit 1
 fi
 
 ENV_ARGS=()
 for k in "${DEGISKENLER[@]}"; do ENV_ARGS+=(-e "$k=${!k:-}"); done
-AD=$(docker exec "${ENV_ARGS[@]}" pg_ros2 bash -lc '
+AD=$(docker exec "${ENV_ARGS[@]}" pg_claude bash -lc '
   python3 - <<EOF
 import os, yaml
 cfg = yaml.safe_load(open("/app/citrusfarm.yaml"))
@@ -125,15 +125,15 @@ fi
 } >> "$KOK/results/$AD/parametreler.txt"
 cat "$KOK/results/$AD/parametreler.txt"
 
-docker exec pg_ros2 bash -lc 'tmuxp load -d -y /tmp/citrusfarm_run.yaml' >/dev/null
+docker exec pg_claude bash -lc 'tmuxp load -d -y /tmp/citrusfarm_run.yaml' >/dev/null
 echo
 echo "Hat başladı: results/$AD/"
-echo "İzlemek için:  docker exec -it pg_ros2 tmux attach -t citrus"
+echo "İzlemek için:  docker exec -it pg_claude tmux attach -t citrus"
 echo "(pencere değiştirme: Ctrl-b n / Ctrl-b p, ayrılma: Ctrl-b d)"
 echo "Kayıt bitince hat kendiliğinden durur. Elle durdurmak için:  ./scripts/stop.sh"
 echo "Sonra değerlendirme:  ./scripts/citrusfarm_degerlendir.sh $AD"
 
 if [ "${BEKLE:-0}" = "1" ]; then
-    while docker exec pg_ros2 tmux has-session 2>/dev/null; do sleep 15; done
+    while docker exec pg_claude tmux has-session 2>/dev/null; do sleep 15; done
     echo "Hat durdu: $(cat "$KOK/results/$AD/oynatma_bitti.txt" 2>/dev/null || echo 'oynatma bitmeden durdu')"
 fi

@@ -20,7 +20,7 @@ import cozunurluk_ozet as co  # noqa: E402
 from faz2_ozet import isaret_p, permutasyon_p  # noqa: E402
 from final_ozet import iki_orneklem_p  # noqa: E402
 
-ANA = "/home/mehmet/papoulis-gerchberg/results"
+ANA = "/home/mehmet/papoulis-gerchberg-version-claude/results"
 ALG = {"lvisam": "LVI-SAM", "fastlivo2": "FAST-LIVO2"}
 KOL_AD = {"A0": "A0 ham tarama", "A1": "A1 10 tarama birikimi", "A2": "A2 hibrit (ön birleşik, arka ham)",
           "A3": "A3 hibrit (ön birleşik, arka birikim)", "V1": "V1 görsel derinlik stereo", "V2": "V2 görsel derinlik birleşik"}

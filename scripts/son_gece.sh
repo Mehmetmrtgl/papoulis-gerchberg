@@ -3,7 +3,7 @@
 # ile. Kullanım: nohup scripts/son_gece.sh [N=10] > results/son_gece.log 2>&1 &
 # Seri bitince results/son_gece_sonrasi.sh varsa onu çalıştırır (KITTI hazırlığı ve odometrisi; gitignored).
 set -u
-cd /home/mehmet/papoulis-gerchberg
+cd /home/mehmet/papoulis-gerchberg-version-claude
 N=${1:-10}
 echo "$(date '+%F %T') gece serisi başladı: $N x (04, 01)"
 for i in $(seq 1 "$N"); do

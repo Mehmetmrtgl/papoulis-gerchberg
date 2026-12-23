@@ -5,7 +5,7 @@
 # Sıra: koşu > dizi > algoritma > kanal (yarıda kalırsa kanallar dengeli). Koşu adı kk_<lv|fl>_<kanal>_<dizi>_<k>;
 # var olan koşu atlanır (kkos.sh). Her koşudan sonra keval.py.
 set -u
-KOK=/home/mehmet/papoulis-gerchberg-lvio
+KOK=/home/mehmet/papoulis-gerchberg-version-claude
 KANALLAR=$2; N=$3; BAS=${4:-1}; ALGLAR=${5:-"lvisam fastlivo2"}
 for k in $(seq $BAS $N); do
   for D in 05 07 09; do

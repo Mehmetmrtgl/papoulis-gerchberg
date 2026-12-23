@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """IMU-LiDAR zaman kayması: ardışık ham taramalar arasındaki sapma açısı (2B nokta-nokta ICP, yer üstü noktalar, 30 m içi),
 tarama damgaları arası süreye bölünerek LiDAR sapma hızı; Microstrain jiroskobu (LiDAR çerçevesinde z) aynı aralıkta
-ortalanır; kayma taraması. lvio_noetic container'ında (rosbags + scipy): lidar_imu_kayma.py <04|01> <bas s> <son s>"""
+ortalanır; kayma taraması. lvio_claude container'ında (rosbags + scipy): lidar_imu_kayma.py <04|01> <bas s> <son s>"""
 import json
 import sys
 

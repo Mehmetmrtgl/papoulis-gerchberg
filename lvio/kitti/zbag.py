@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """KITTI zenginleştirilmiş 16 kanal deneyi: LiDAR bag'leri, derinlik doğrulaması ve örnek kareler.
-Tek seferlik container'da (pg_ros2 imajı, GPU; ROS 2 humble kaynaklı; bkz. zbag_hepsi.sh):
+Tek seferlik container'da (pg_claude imajı, GPU; ROS 2 humble kaynaklı; bkz. zbag_hepsi.sh):
   zbag.py <05|07|09> [--kare_sayisi N] [--ornek <kare>]
   -> results/lvio/kitti_zengin/bag/<D>/{pg64.bag, z16x10.bag, kayit.json, dogrulama.npz, ornek_<kare>.npz}
      ve kpg64/, kz16x10/ klasörleri (imu.bag, kamera.bag: K3'ün bag'lerine bağ; temel.bag: kolun LiDAR bag'i).
@@ -64,8 +64,8 @@ import time
 
 import cv2
 
-sys.path.insert(0, "/home/mehmet/papoulis-gerchberg/scripts/pg_harness")
-sys.path.insert(0, "/home/mehmet/papoulis-gerchberg/scripts/kitti")
+sys.path.insert(0, "/home/mehmet/papoulis-gerchberg-version-claude/scripts/pg_harness")
+sys.path.insert(0, "/home/mehmet/papoulis-gerchberg-version-claude/scripts/kitti")
 import pg_harness as h  # noqa: E402  (HARNESS_GPU=1: cupy)
 import k_ortak as ko  # noqa: E402
 import numpy as np  # noqa: E402

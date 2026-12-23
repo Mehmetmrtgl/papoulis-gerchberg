@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Final yöntemin offline ön hesabı -> ROS1 bag (lvio_pg container'ında, GPU):
+"""Final yöntemin offline ön hesabı -> ROS1 bag (pg_claude container'ında, GPU):
   HARNESS_GPU=1 PG_BAG=/citrus/04_13D_Jackal python3 pg_onhesap.py <04|01> [--son S]
 Kod ve ayarlar final yöntemin saklı halka derinlik testiyle aynı (scripts/pg_harness/final_h8.sh: faz1.py --varyant M_a25_i5
 --girdi H10@ti --poz ti=<EKF TUM> --deskew ti --gorunurluk 0.2), halka saklanmadan:

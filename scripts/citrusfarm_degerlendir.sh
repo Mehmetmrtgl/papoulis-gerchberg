@@ -18,7 +18,7 @@
 set -euo pipefail
 [ $# -ge 1 ] || { echo "Kullanım: $0 <RUN_NAME> [...]" >&2; exit 1; }
 for ad in "$@"; do
-  docker exec -e AD="$ad" -e GPS_CERCEVESI="${GPS_CERCEVESI:-false}" -e MPLBACKEND=Agg pg_ros2 \
+  docker exec -e AD="$ad" -e GPS_CERCEVESI="${GPS_CERCEVESI:-false}" -e MPLBACKEND=Agg pg_claude \
     nice -n "${DEG_NICE:-0}" bash -c '
 set -euo pipefail
 export PATH=/opt/arac/bin:$PATH

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SGBM derinliğini (/kitti/derinlik/stereo, k_derinlik.py) FoundationStereo çıktısıyla aynı biçimde dışa aktarır (pg_ros2):
+"""SGBM derinliğini (/kitti/derinlik/stereo, k_derinlik.py) FoundationStereo çıktısıyla aynı biçimde dışa aktarır (pg_claude):
   python3 sgbm_png.py <dizi>  -> results/lvio/kitti_arama/sgbm_png/<dizi>/<kare:06d>.png, fark × 256 (uint16, 0 geçersiz),
   d = fx · B / Z. Sonda her karede geri dönüşün (Z' = fx · B / d') en büyük bağıl farkı yazılır."""
 import os
@@ -8,7 +8,7 @@ import sys
 import cv2
 import numpy as np
 
-sys.path.insert(0, "/home/mehmet/papoulis-gerchberg/scripts/kitti")
+sys.path.insert(0, "/home/mehmet/papoulis-gerchberg-version-claude/scripts/kitti")
 import k_ortak as ko  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kamera_derinlik import okuyucu, sonraki  # noqa: E402
