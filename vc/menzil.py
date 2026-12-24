@@ -2,6 +2,7 @@
   menzil.py <D> <parça> <parça sayısı> [--poz <tum, IMU çerçevesi>] [--yalniz_ozet]    -> veri/bag/<D>/m<parça>.bag, ima<parça>.bag, imb<parça>.bag
   ... --poz ekf                                                                         -> e<parça>.bag, iea<parça>.bag, ieb<parça>.bag: hareket düzeltmesi ve birikim EKF ile
                                                                                            (OXTS ileri hızı + jiroskop, docs/kitti_kanal.md §2e; hız GPS destekli)
+  ... --poz ekf --ekf_tum <tum> --ek ed                                                 -> ed<parça>.bag, ieda, iedb: başka (ör. eğimi düzeltilmiş) EKF yörüngesiyle
   ... --ters                                                                            -> n<parça>.bag, ina<parça>.bag, inb<parça>.bag: süzgeç 1/uzaklık üzerinde, kaynak 10 ve 11
 Her yinelemede ölçümler geri konur, kamera yalnız başlangıçta girer. Ölçümler: 16 kanal ("t": yalnız şimdiki tarama; "o": buna ek önceki 9 taramadan,
 şimdiki taramanın girmediği her 0.5 m hücreye en yeni ölçüm). Hareket düzeltmesi ve birikim --poz ile (varsayılan: düz 16 FAST-LIVO2'nin
@@ -25,7 +26,6 @@ import ortak as o  # noqa: E402
 AYAR = {0: ("t", 0.16), 10: ("o", 0.16), 11: ("o", 0.48), 12: ("t", 0.48)}            # kaynak: (ölçüm girdisi, düşey σ); yatay σ 0.16
 LV = {"ima": 10, "imb": 11}
 AYAR_TERS, LV_TERS = {k: AYAR[k] for k in (10, 11)}, {"ina": 10, "inb": 11}
-LV_EKF = {"iea": 10, "ieb": 11}
 YIN, N = 5, 10
 
 
@@ -34,15 +34,16 @@ def main():
     ap.add_argument("dizi"); ap.add_argument("parca", type=int); ap.add_argument("n", type=int)
     ap.add_argument("--poz", default=""); ap.add_argument("--yalniz_ozet", action="store_true", help="bag yazmaz; pay ve gizli halka denetimi (her 20. kare)")
     ap.add_argument("--ters", action="store_true", help="süzgeç 1/uzaklık üzerinde")
+    ap.add_argument("--ekf_tum", default="", help="--poz ekf için başka bir EKF yörüngesi (vc/ekf_duzelt.py)"); ap.add_argument("--ek", default="e", help="--poz ekf bag'lerinin adı")
     a = ap.parse_args()
     AY, LVB, ANA = (AYAR_TERS, LV_TERS, "n") if a.ters else (AYAR, LV, "m")
     if a.poz == "ekf":
         assert not a.ters
-        AY, LVB, ANA = AYAR_TERS, LV_EKF, "e"
+        AY, LVB, ANA = AYAR_TERS, {f"i{a.ek}a": 10, f"i{a.ek}b": 11}, a.ek
     D = ko.Dizi(a.dizi); kal = D.kal
     BAZ = 1317340800.0 if D.surus.startswith("2011_09_30") else 1317600000.0
     if a.poz == "ekf":
-        poz = ko.PozTablosu.tum(f"{ko.CIKTI}/ekf/{a.dizi}.tum", T_ek=np.linalg.inv(kal["T_velo_imu"]))
+        poz = ko.PozTablosu.tum(a.ekf_tum or f"{ko.CIKTI}/ekf/{a.dizi}.tum", T_ek=np.linalg.inv(kal["T_velo_imu"]))
     else:
         q = np.loadtxt(a.poz or f"{pgd.KOK}/sonuc/fl/k16_{a.dizi}_f0/fastlivo2_poz.txt").reshape(-1, 8)
         q = q[np.argsort(q[:, 0], kind="stable")]

@@ -53,6 +53,8 @@ for ad, bag in (("bekf", "bekf"), ("bgt", "bgt"), ("boz", "boz")):
 # yalnız son 3 eski tarama (yaş 1-3): her taramanın her noktası haritaya bir kez girer (üç seyreltme fazı), 10 taramanın üçte biri kadar nokta
 KOL["b3_m2"] = ("boz", 16, f"preprocess/kaynak_maske=14 preprocess/bayrak=1 {E16} lvio/isaret_mod=2 vc/ayri_voksel=true {VIO}")
 KOL["mboz"] = ("m", *KOL["boz_m2"][1:])                                      # denetim: m bag'indeki eski taramalar boz ile aynı mı (boz_m2 ile aynı sonuç)
+for x in ("ed", "es", "ef", "eg"):                                                       # ed: eğimi düzeltilmiş EKF (vc/ekf_duzelt.py 0,69°); es: aynısı, hız %2 bozuk (denetim); ef: eğim + gecikme + sapma düzeltilmiş; eg: ef, hız %2 bozuk
+    KOL[f"{x}o16"], KOL[f"b{x}o16"], KOL[f"{x}boz"] = (x, *KOL["mo16"][1:]), (x, *KOL["bmo16"][1:]), (x, *KOL["boz_m2"][1:])
 KOL["eboz"] = ("e", *KOL["boz_m2"][1:])                                      # mboz'un EKF pozlusu (e bag'indeki eski taramalar, PG yok)
 KOL["b3p"] = ("bp", 64, f"preprocess/kaynak_maske=15 preprocess/bayrak=1 preprocess/harita_maske=14 {M1} {VIO} vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1")   # bp'nin 3 taramalı hali
 if __name__ == "__main__":
