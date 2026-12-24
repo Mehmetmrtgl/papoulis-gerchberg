@@ -43,6 +43,8 @@ for ad, kay in (("mt16", 0), ("mo16", 10), ("mo48", 11), ("mt48", 12)):
     KOL[ad + "v"], KOL["b" + ad + "v"] = (("m", 64, KOL[x][2].replace(VIO + " ", "")) for x in (ad, "b" + ad))   # PG görsel takibe de aday (Codex'in düzenindeki gibi)
 for ad in ("mo16", "mo48", "bmo16", "bmo48"):                                 # aynısı, süzgeç 1/uzaklık üzerinde (menzil.py --ters, bag n)
     KOL[ad.replace("m", "n")] = ("n", *KOL[ad][1:])
+for ad in ("mo16", "mo48", "bmo16", "bmo48"):                                 # aynısı, hareket düzeltmesi ve birikim EKF pozuyla (menzil.py --poz ekf, bag e)
+    KOL[ad.replace("m", "e")] = ("e", *KOL[ad][1:])
 E16 = "preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1"
 for ad, bag in (("bekf", "bekf"), ("bgt", "bgt"), ("boz", "boz")):
     KOL[f"{ad}_m0"] = (bag, 16, f"preprocess/kaynak_maske=1022 preprocess/bayrak=1 {E16}")
@@ -51,6 +53,7 @@ for ad, bag in (("bekf", "bekf"), ("bgt", "bgt"), ("boz", "boz")):
 # yalnız son 3 eski tarama (yaş 1-3): her taramanın her noktası haritaya bir kez girer (üç seyreltme fazı), 10 taramanın üçte biri kadar nokta
 KOL["b3_m2"] = ("boz", 16, f"preprocess/kaynak_maske=14 preprocess/bayrak=1 {E16} lvio/isaret_mod=2 vc/ayri_voksel=true {VIO}")
 KOL["mboz"] = ("m", *KOL["boz_m2"][1:])                                      # denetim: m bag'indeki eski taramalar boz ile aynı mı (boz_m2 ile aynı sonuç)
+KOL["eboz"] = ("e", *KOL["boz_m2"][1:])                                      # mboz'un EKF pozlusu (e bag'indeki eski taramalar, PG yok)
 KOL["b3p"] = ("bp", 64, f"preprocess/kaynak_maske=15 preprocess/bayrak=1 preprocess/harita_maske=14 {M1} {VIO} vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1")   # bp'nin 3 taramalı hali
 if __name__ == "__main__":
     s, dz, fz, kl = sys.argv[1:5]

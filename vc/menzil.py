@@ -1,9 +1,11 @@
 """LiDAR uzaklık görüntüsünde PG bulutları (container, GPU; yöntem: menzil_ortak.py).
   menzil.py <D> <parça> <parça sayısı> [--poz <tum, IMU çerçevesi>] [--yalniz_ozet]    -> veri/bag/<D>/m<parça>.bag, ima<parça>.bag, imb<parça>.bag
+  ... --poz ekf                                                                         -> e<parça>.bag, iea<parça>.bag, ieb<parça>.bag: hareket düzeltmesi ve birikim EKF ile
+                                                                                           (OXTS ileri hızı + jiroskop, docs/kitti_kanal.md §2e; hız GPS destekli)
   ... --ters                                                                            -> n<parça>.bag, ina<parça>.bag, inb<parça>.bag: süzgeç 1/uzaklık üzerinde, kaynak 10 ve 11
 Her yinelemede ölçümler geri konur, kamera yalnız başlangıçta girer. Ölçümler: 16 kanal ("t": yalnız şimdiki tarama; "o": buna ek önceki 9 taramadan,
 şimdiki taramanın girmediği her 0.5 m hücreye en yeni ölçüm). Hareket düzeltmesi ve birikim --poz ile (varsayılan: düz 16 FAST-LIVO2'nin
-kendi pozu; GPS destekli EKF kullanılmaz). Başvuru anı: görüntü anı − 0.5 ms. PG noktası: ölçümsüz ve kamera başlangıcı olan hücre, hücre merkezinin yönünde.
+kendi pozu). Başvuru anı: görüntü anı − 0.5 ms. PG noktası: ölçümsüz ve kamera başlangıcı olan hücre, hücre merkezinin yönünde.
 m bag'i (FAST-LIVO2): gerçek 16 (ham) + eski taramalar (birikim.py ile aynı: ring = yaş << 8 | görünür) + PG (ring = kaynak << 8 | bayrak; bayrak 1:
   her üçüncü nokta, bayrak süzgeci açıkken seçilir). PG kaynakları: AYAR.
 ima / imb (LVI-SAM): gerçek 16 + PG (kaynak 10 / 11), halka 63 - r, intensity -1000."""
@@ -23,6 +25,7 @@ import ortak as o  # noqa: E402
 AYAR = {0: ("t", 0.16), 10: ("o", 0.16), 11: ("o", 0.48), 12: ("t", 0.48)}            # kaynak: (ölçüm girdisi, düşey σ); yatay σ 0.16
 LV = {"ima": 10, "imb": 11}
 AYAR_TERS, LV_TERS = {k: AYAR[k] for k in (10, 11)}, {"ina": 10, "inb": 11}
+LV_EKF = {"iea": 10, "ieb": 11}
 YIN, N = 5, 10
 
 
@@ -33,11 +36,17 @@ def main():
     ap.add_argument("--ters", action="store_true", help="süzgeç 1/uzaklık üzerinde")
     a = ap.parse_args()
     AY, LVB, ANA = (AYAR_TERS, LV_TERS, "n") if a.ters else (AYAR, LV, "m")
+    if a.poz == "ekf":
+        assert not a.ters
+        AY, LVB, ANA = AYAR_TERS, LV_EKF, "e"
     D = ko.Dizi(a.dizi); kal = D.kal
     BAZ = 1317340800.0 if D.surus.startswith("2011_09_30") else 1317600000.0
-    q = np.loadtxt(a.poz or f"{pgd.KOK}/sonuc/fl/k16_{a.dizi}_f0/fastlivo2_poz.txt").reshape(-1, 8)
-    q = q[np.argsort(q[:, 0], kind="stable")]
-    poz = ko.PozTablosu(q[:, 0] - BAZ, q[:, 1:4], q[:, 4:8], T_ek=np.linalg.inv(kal["T_velo_imu"]))
+    if a.poz == "ekf":
+        poz = ko.PozTablosu.tum(f"{ko.CIKTI}/ekf/{a.dizi}.tum", T_ek=np.linalg.inv(kal["T_velo_imu"]))
+    else:
+        q = np.loadtxt(a.poz or f"{pgd.KOK}/sonuc/fl/k16_{a.dizi}_f0/fastlivo2_poz.txt").reshape(-1, 8)
+        q = q[np.argsort(q[:, 0], kind="stable")]
+        poz = ko.PozTablosu(q[:, 0] - BAZ, q[:, 1:4], q[:, 4:8], T_ek=np.linalg.inv(kal["T_velo_imu"]))
     P = pgd.PG(D, poz)
     M = {k: xp.asarray(mo.maske(sv)) for k, (_, sv) in AY.items()}
     b0, b1 = D.n * a.parca // a.n, D.n * (a.parca + 1) // a.n
