@@ -8,7 +8,7 @@ Veri: KITTI 05, 07, 09 (toplam 5453 kare). Odometri: FAST-LIVO2. Doğru kabul ed
 
 - **Doğruluk:** PG'nin ürettiği noktaların ortanca hatası 15–16 cm. Noktaların %55'inin hatası 20 cm'den, %83'ününki 1 m'den küçük. Yakında (10 m'ye kadar) 7–8 cm, 40 m'den uzakta 2–3 m.
 - **Yörüngeler:** Üç dizide de kopma, sıçrama ya da ölçek hatası yok; yol referansla örtüşüyor.
-- **APE neden gerçek 64'ten iyi:** İki koşu aynı bilgiyi kullanmıyor. PG yalnız 16 kanalı kullanınca gerçek 64 kanalı geçemiyor. Algoritma buna stereo kameranın derinliğini ve OXTS'nin hızıyla (konumuyla değil) yerleştirilmiş önceki 9 taramayı ekliyor. 05'te kazanç esas olarak kameradan, 09'da ön tarafın dolmasından ve OXTS hızıyla yapılan hizalamadan geliyor; 07'de fark yok.
+- **APE neden gerçek 64'ten iyi:** İki hata birbirini kısmen götürüyor. LiDAR'ın yatay açısındaki küçük düzenli hata aracın yönünü sağa, PG noktaları sola kaydırıyor. Açı hatası düzeltilince 05 ve 09'da gerçek 64 kanal algoritmayı geçiyor; 07'de fark yok.
 - **PG'nin APE'deki payı:** Aynı hücreler PG'siz, yalnız kamera derinliğiyle dolunca APE üç dizide de aynı ya da daha düşük. PG büyük derinlik hatalarını azaltıyor, APE'yi değil.
 - **Çakışan ölçümler:** Aynı hücreye iki ölçüm düşerse sensöre yakın olan yazılıyor. Kuralı değiştirmek PG'nin ortanca hatasını en çok 0,3 cm oynatıyor.
 - **evo:** Aynı pozlar verilince sonuç birebir aynı; ham çıktılarla en büyük fark 2 cm.
@@ -86,11 +86,52 @@ Ardışık pozlar arasında boşluk yok (en çok 0,105 s). Yol uzunluğunun refe
 
 ## 3. APE nasıl gerçek 64 kanaldan iyi çıkıyor?
 
-İki koşu aynı bilgiyi kullanmıyor. Gerçek 64 kanal koşusu tek taramayla çalışıyor. Algoritma 16 kanala iki bilgi daha ekliyor: stereo kameranın derinliği ve OXTS hızıyla yerleştirilmiş önceki 9 tarama. OXTS'den yalnız ileri hız ve dönüş hızları alınır, GPS konumu alınmaz; hız OXTS'nin GPS ile ataletli ölçümü birleştiren çıktısıdır. Stereo her karede yalnız PG'nin başlangıç değeridir, ama 5 yinelemeden sonra PG noktalarındaki ağırlığı hâlâ %62–64'tür (100 yinelemede %1; `vc/hoca_unut.py`, 12 kare).
+**Kısa cevap: iki hata birbirini kısmen götürüyor.** LiDAR'ın yatay açısında çok küçük ama düzenli bir hata var. Bu hata aracın hesaplanan yönünü yol boyunca sağa kaydırıyor. PG noktaları ise yönü sola kaydırıyor. Algoritmada ikisi bir arada olduğu için APE düşük çıkıyor. LiDAR'ın açı hatası düzeltilince 05 ve 09'da gerçek 64 kanal algoritmayı geçiyor.
 
-PG yalnız 16 kanalı kullandığında sonuç beklendiği gibi: APE gerçek 64 kanaldan kötü (tablonun ikinci satırı).
+### İki koşu arasındaki fark yalnız yön hatası
 
-Hangi bilginin ne kattığını görmek için girdi sabit tutuldu (16 kanal + önceki 9 tarama), yalnız öndeki boş hücrelere konan değer değiştirildi. Parantez içi, taramanın farklı üçte biriyle yapılan tekrarların en küçüğü ve en büyüğü; parantez yoksa tek koşu var. Bu koşular bağımsız tekrar olduğu için sayılar bölüm 2'dekilerden biraz farklı; 09'da algoritmanın tekrarları (2,07–2,72 m) oradaki tek koşudan (1,93 m) kötü.
+APE noktaların doğruluğunu değil, yol boyunca biriken konum hatasını ölçer. Koşuların hesapladığı yön referansınkiyle değiştirilip yol yeniden toplanınca ikisi hemen hemen eşit çıkıyor:
+
+<!-- tablo:yonsuz -->
+| Yatay APE (m) | KITTI 05 | KITTI 07 | KITTI 09 |
+| --- | --- | --- | --- |
+| Gerçek 64 kanal, olduğu gibi | 2,12 | 0,29 | 3,38 |
+| Algoritma, olduğu gibi | 0,92 | 0,29 | 2,45 |
+| Gerçek 64 kanal, yön hatası çıkarılınca | 0,52 | 0,26 | 1,02 |
+| Algoritma, yön hatası çıkarılınca | 0,63 | 0,25 | 1,06 |
+<!-- /tablo -->
+
+Tek noktadaki 15 cm'lik dağınık hata, her karede binlerce nokta birlikte kullanıldığı için ortalanır. Hep aynı yöne olan küçük bir hata ortalanmaz, birikir: 100 m'de 0,1° sapma 2 km sonunda metreler eder.
+
+### Gerçek 64 kanalın yönü neden kayıyor
+
+FAST-LIVO2 hiç kullanılmadan, aynı yeri gören ham tarama çiftleri karşılaştırıldı. LiDAR'ın yatay açısı, baktığı yöne göre en çok 0,07° sapıyor (20 m'de 2,4 cm); ayrıca her kanalın kendi sapması var. Aynı desen üç sürüşte de çıkıyor (benzerlik: yönlerde 0,62–0,93, kanallarda 0,85–0,90). Bölüm 1'de bu hata görünmez, çünkü orada gerçek 64 kanal doğru kabul ediliyor.
+
+### Hata düzeltilince ne oluyor
+
+Her dizinin düzeltmesi yalnız öteki iki diziden öğrenildi ([lidar_aci_duzeltmesi.csv](lidar_aci_duzeltmesi.csv)); sınanan dizi hiç kullanılmadı. Uzaklıklar ve düşey açılar ham bırakıldı.
+
+<!-- tablo:neden -->
+| Yatay APE (m): açı hatası dururken → düzeltilince | KITTI 05 | KITTI 07 | KITTI 09 |
+| --- | --- | --- | --- |
+| Gerçek 64 kanal | 2,12 (2,08–2,34) → 0,19 (0,17–0,21) | 0,29 (0,29–0,33) → 0,41 (0,41–0,42) | 3,38 (3,06–3,45) → 1,63 (1,55–1,65) |
+| 16 kanal | 3,55 (2,97–3,63) → 0,22 | 0,50 (0,48–0,51) → 0,40 | 5,26 (4,98–5,30) → 1,05 |
+| 16 kanal + önceki 9 tarama, PG yok | 1,86 (1,69–1,89) → 0,38 | 0,39 (0,33–0,50) → 0,47 | 4,22 (3,94–4,62) → 1,03 |
+| Algoritma (PG ile) | 0,92 (0,70–1,01) → 2,58 | 0,29 (0,23–0,34) → 0,38 | 2,45 (2,07–2,72) → 2,59 |
+<!-- /tablo -->
+
+![Yön hatası, düzeltmeden önce ve sonra](neden.png)
+
+- **05 ve 09'da sıra tersine dönüyor:** gerçek 64 kanal çok iyileşiyor, algoritma iyileşmiyor. LiDAR'ın sağa kaydırması gidince PG'nin sola kaydırması tek başına kalıyor.
+- **Sade 16 kanal da gerçek 64 kanalın düzeyine iniyor.** APE'yi sınırlayan kanal sayısı değil, bu açı hatasıymış.
+- **PG'nin itmesi iki durumda da aynı yönde:** PG eklenince yön, eklenmemiş haline göre 100 m'de 0,05–0,10° daha sola kayıyor (üç dizi, düzeltmeden önce ve sonra; altı karşılaştırmanın hepsinde).
+- **07'de düzeltme işe yaramıyor:** yol kısa (694 m), bütün farklar 10–20 cm düzeyinde.
+
+Bilinmeyenler: PG noktalarının yönü neden sola ittiği henüz bulunmadı. Açı düzeltmesi yayımlanmış bir kalibrasyon değil; öteki sürüşlerin referans yönünden hesaplandı. Parantezsiz sayılar tek koşudur.
+
+### Kontrol koşuları (açı hatası dururken)
+
+Girdi sabit tutuldu (16 kanal + önceki 9 tarama), yalnız öndeki boş hücrelere konan değer değiştirildi. Parantez içi, taramanın farklı üçte biriyle yapılan tekrarların en küçüğü ve en büyüğü. Bu koşular bağımsız tekrar olduğu için sayılar bölüm 2'dekilerden biraz farklı; 09'da algoritmanın tekrarları (2,07–2,72 m) oradaki tek koşudan (1,93 m) kötü.
 
 <!-- tablo:kontrol -->
 | Yatay APE (m) | KITTI 05 | KITTI 07 | KITTI 09 |
@@ -109,22 +150,10 @@ Hangi bilginin ne kattığını görmek için girdi sabit tutuldu (16 kanal + ö
 
 ![Kontrol koşuları](kontrol.png)
 
-- **05: kazanç esas olarak kameradan.** Öndeki boş hücreler gerçek 64 kanalın ölçümüyle dolunca APE 1,86 m'den 1,62 m'ye, kamera derinliğiyle dolunca 0,80 m'ye iniyor. Eski taramaları OXTS hızıyla hizalamanın da payı var (16 kanallı koşunun kendi pozuyla 1,36 m).
-- **07: fark yok.** Algoritma ile gerçek 64 kanal arasındaki fark, tekrarlar arasındaki oynamadan küçük.
-- **09: kazanç ön tarafın dolmasından ve OXTS hızıyla yapılan hizalamadan.** Hücreler hangi kaynakla dolarsa dolsun APE belirgin düşüyor; en iyi sonuç gerçek ölçüm ve kamera derinliğiyle, algoritma onlardan biraz kötü. Eski taramalar GPS'siz konumla yerleştirilince kazancın çoğu gidiyor.
-- **PG'nin kendisi APE'yi düşürmüyor.** Aynı hücreler PG'siz, yalnız kamera derinliğiyle dolunca APE üç dizide de aynı ya da daha düşük. PG'nin katkısı büyük derinlik hatalarını azaltmak (bölüm 1, RMSE).
-
-APE noktaların doğruluğunu değil, yol boyunca biriken konum hatasını ölçer. 05 ve 09'da bu hatanın neredeyse tamamı yavaş biriken yön kaymasıdır:
-
-<!-- tablo:yon -->
-| Biriken yön kayması (100 m'de derece) | KITTI 05 | KITTI 07 | KITTI 09 |
-| --- | --- | --- | --- |
-| 16 kanal | 0,24 | 0,19 | 0,26 |
-| Gerçek 64 kanal | 0,12 | 0,09 | 0,16 |
-| Algoritma | 0,05 | 0,12 | 0,10 |
-<!-- /tablo -->
-
-Tek noktadaki 15 cm'lik hata, her karede binlerce nokta birlikte kullanıldığı için ortalanır. 100 m'de 0,1°'lik yön kayması ise ortalanmaz, 2 km'de metrelere çıkar. Olası açıklama: LiDAR kanalını artırmak aynı sensörün aynı hatasını taşır, kameranın hatası bundan bağımsızdır; bu yüzden kamera kaymayı daha çok azaltıyor.
+- **PG'nin kendisi APE'yi düşürmüyor.** Aynı hücreler PG'siz, yalnız kamera derinliğiyle dolunca APE üç dizide de aynı ya da daha düşük. Stereo her karede yalnız başlangıç değeridir, ama 5 yinelemeden sonra PG noktalarındaki ağırlığı hâlâ %62–64'tür (`vc/hoca_unut.py`, 12 kare). PG'nin katkısı büyük derinlik hatalarını azaltmak (bölüm 1, RMSE).
+- **Anlamsız noktalar kazandırmıyor.** Eklenen noktaların uzaklıkları kendi aralarında karıştırılınca kazancın çoğu yok oluyor (05'te 1,75 m, 09'da 4,28 m).
+- **Gerçek 64'te öne ağırlık vermek de APE'yi düşürüyor.** Hiç nokta eklenmeden, öndeki gerçek noktaların ağırlığı 0, 1, 2, 3 ve 6 kat yapılınca 09'da APE 4,69 / 3,06 / 2,41 / 1,96 / 1,54 m; 05'te 1, 2 ve 6 katta 2,12 / 2,06 / 1,98 m. Öndeki noktalar yönü sola, yanlardakiler sağa çektiği için denge değişiyor.
+- **Eski taramaların yerleştirilmesi de etkili.** OXTS'den yalnız ileri hız ve dönüş hızları alınır, GPS konumu alınmaz. Eski taramalar 16 kanallı koşunun kendi pozuyla yerleştirilince APE 05'te 0,92'den 1,36 m'ye, 09'da 2,45'ten 3,27 m'ye çıkıyor.
 
 ## 4. Rastgele 5 kare
 
@@ -203,6 +232,9 @@ $P vc/hoca_yorunge.py                 # yörüngeler -> yorunge_*.png
 $P vc/hoca_kare.py                    # rastgele 5 kare -> kareler/
 $P vc/hoca_cakisma.py                 # çakışan ölçümler -> cakisma.json
 $P vc/hoca_kayma.py                   # yön kayması -> kayma.json
+vc/neden/kalib_zincir.sh 09 05 07     # LiDAR'ın yatay açı hatası, sınanan dizi dışındaki iki diziden
+vc/neden/uret.sh "kalyat:09 kalk16:09"; vc/neden/duz_uret.sh 09 24 2   # açısı düzeltilmiş girdiler; koşu: vc/neden_sira2.sh
+$P vc/hoca_neden.py                   # yön hatası, düzeltmeden önce ve sonra -> neden.png, neden.json
 $P vc/hoca_evo.py                     # evo (vc/evo.sh ile Docker'da) -> evo/
 $P vc/hoca_tablo.py --yaz             # bu belgedeki tablolar
 ```

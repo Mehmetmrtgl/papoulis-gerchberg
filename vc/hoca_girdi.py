@@ -9,7 +9,8 @@ Bulutlar (veri/bag/<dizi>/h<kol><faz><parça>.bag), hepsinde aynı 16 + 10 taram
 --kol mnr (ölçüm yapmadan yalnız bu bulutlar): gerçek ölçüm nereye ve nasıl girerse ne olur; hepsi 16 + 10 tarama üstüne, tetik anına taşınmış gizli 48 halka
   m  g'nin noktaları, işaretsiz (haritaya da yazılır)   n  bütün çevre, işaretli (yalnız güncelleme)   r  bütün çevre, işaretsiz (harita + güncelleme)
 --kol c: p'nin noktaları, uzaklık yalnız kameradan (stereo başlangıç değeri, PG yok)
---oz: birikim EKF yerine düz 16 kanallı FAST-LIVO2 koşusunun kendi pozuyla (GPS hiç girmez): o PG yok, q PG. Birikim kodu önce EKF ile Codex'in kaydına karşı denenir (--oz_dene)."""
+--oz: birikim EKF yerine düz 16 kanallı FAST-LIVO2 koşusunun kendi pozuyla (GPS hiç girmez): o PG yok, q PG. Birikim kodu önce EKF ile Codex'in kaydına karşı denenir (--oz_dene).
+--duzelt --kol ...: aynı kollar, LiDAR'ın yatay açı hatası düzeltilmiş ham taramalarla; çıktı d<kol><faz><parça>.bag."""
 import argparse
 import json
 import os
@@ -111,10 +112,22 @@ def secilen(ek, f):
 def araligi(x): x["intensity"] = -1000; return x[mo.araligi(x["xyz"])]
 
 
+def duzeltmeyi_ac(dizi):
+    """--duzelt: ham taramaların yatay açısı, LiDAR'ın öteki iki sürüşten öğrenilen açı hatasıyla düzeltilir (veri/neden/kaldis<dizi>_4.npz; bkz. vc/neden/kalib.py). Birikim EKF pozuyla, aynı kodla yeniden kurulur."""
+    sys.path.insert(0, f"{V}/vc/neden"); import kalib; c = np.load(f"{V}/veri/neden/kaldis{dizi}_4.npz")["c"]; c[:, 1:] = 0; ham = globals()["akis"]
+
+    def duz(yol, b0, b1):
+        for m, t, x in ham(yol, b0, b1):
+            if "/lidar_" in yol: x = x.copy(); r = x["ring"].astype(int); x["xyz"] = kalib.uygula(x["xyz"], 3 + 4 * r if "lidar_16" in yol else r, c)
+            yield m, t, x
+    globals()["akis"] = duz
+
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("dizi"); ap.add_argument("parca", type=int); ap.add_argument("n", type=int); ap.add_argument("--faz", default="0"); ap.add_argument("--adim", type=int, default=1); ap.add_argument("--yalniz_olc", action="store_true"); ap.add_argument("--oz", action="store_true"); ap.add_argument("--kol", default=""); ap.add_argument("--oz_dene", action="store_true"); a = ap.parse_args()
-    D = ko.Dizi(a.dizi); ekf, M = hazirla(D, a.oz); KOL = a.kol or ("oq" if a.oz else "tpiegk"); OLC = not a.kol; b0, b1 = D.n * a.parca // a.n, D.n * (a.parca + 1) // a.n; fz = [int(x) for x in a.faz.split(",")]; Y = YOL[a.dizi]; sy = np.load(Y[1]); at, top = sy["ac_yeni_atilan"], sy["ac_nokta"]
-    KY = f"{V}/veri/bag/{a.dizi}"; W = {} if a.yalniz_olc or a.oz_dene else {(k, f): o.Bag1(f"{KY}/h{k}{'abc'[f]}{a.parca}.bag.yarim") for f in fz for k in KOL}; L, U, P, O, say, t0 = [], [], [], [], dict(kare=0, esit=0, gizli=0, gizli_kamera=0, dolu=0, pg=0), time.time()
+    ap = argparse.ArgumentParser(); ap.add_argument("dizi"); ap.add_argument("parca", type=int); ap.add_argument("n", type=int); ap.add_argument("--faz", default="0"); ap.add_argument("--adim", type=int, default=1); ap.add_argument("--yalniz_olc", action="store_true"); ap.add_argument("--duzelt", action="store_true"); ap.add_argument("--oz", action="store_true"); ap.add_argument("--kol", default=""); ap.add_argument("--oz_dene", action="store_true"); a = ap.parse_args()
+    if a.duzelt: duzeltmeyi_ac(a.dizi); a.oz = True
+    D = ko.Dizi(a.dizi); ekf, M = hazirla(D, a.oz and not a.duzelt); KOL = a.kol or ("oq" if a.oz else "tpiegk"); OLC = not a.kol; b0, b1 = D.n * a.parca // a.n, D.n * (a.parca + 1) // a.n; fz = [int(x) for x in a.faz.split(",")]; Y = YOL[a.dizi]; sy = np.load(Y[1]); at, top = sy["ac_yeni_atilan"], sy["ac_nokta"]
+    on = "d" if a.duzelt else "h"; KY = f"{V}/veri/bag/{a.dizi}"; W = {} if a.yalniz_olc or a.oz_dene else {(k, f): o.Bag1(f"{KY}/{on}{k}{'abc'[f]}{a.parca}.bag.yarim") for f in fz for k in KOL}; L, U, P, O, say, t0 = [], [], [], [], dict(kare=0, esit=0, gizli=0, gizli_kamera=0, dolu=0, pg=0), time.time()
     B = f"{V}/veri/bag/{a.dizi}"
     if a.oz_dene:                                                                     # birikim kodunun denetimi: EKF ile Codex'in kaydı aynen çıkmalı
         e = [(np.abs(c["xyz"] - x["xyz"]).max() if len(c) == len(x) else np.inf, np.array_equal(c["ring"], x["ring"]), n == len_ - at[i]) for i, ((c, n), (_, _, x), len_) in enumerate(zip(biriktir(D, ekf, f"{B}/lidar_16.bag", b0, b1), akis(Y[0], b0, b1), [len(q[2]) for q in akis(f"{B}/lidar_16.bag", b0, b1)]), b0)]
@@ -147,7 +160,7 @@ def main():
                 z = np.concatenate([bas, ee]); z = z[np.argsort(z["time"], kind="stable")]; z = np.concatenate([z, son]); z = z[np.argsort(z["time"], kind="stable")]; assert np.isfinite(z["xyz"]).all()
                 if k == "p" and f == 0: assert np.array_equal(z, cx), f"Codex'in kaydından farklı: {a.dizi} kare {i}"; say["esit"] += 1
                 m.width = len(z); m.row_step = m.width * m.point_step; m.data = z.view(np.uint8); W[k, f].yaz("/points_raw", m, t)
-    for (k, f), w in W.items(): w.kapat(); y = f"{KY}/h{k}{'abc'[f]}{a.parca}.bag"; os.replace(y + ".yarim", y)
+    for (k, f), w in W.items(): w.kapat(); y = f"{KY}/{on}{k}{'abc'[f]}{a.parca}.bag"; os.replace(y + ".yarim", y)
     if OLC: np.savez(f"{V}/veri/hoca/olcum{'_oz' * a.oz}_{a.dizi}_{a.parca}.npz", L=np.concatenate(L), O=np.concatenate(O), **{f"U{j}": np.concatenate([q[j] for q in U]).astype(np.float32) for j in range(7) if U}, P=np.array(P), say=json.dumps(say, default=int))
     print(a.dizi, a.parca, say, f"{time.time() - t0:.0f} s", flush=True)
 

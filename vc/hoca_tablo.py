@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Esas yapının (PG yalnız kameranın gördüğü yerde) rapor tabloları, Markdown, ondalık virgül: hoca_tablo.py [dogruluk uzaklik kapsam yontem ape kontrol yon cakisma kural evo] | --yaz: docs/hoca/README.md'deki tabloları yeniler"""
+"""Esas yapının (PG yalnız kameranın gördüğü yerde) rapor tabloları, Markdown, ondalık virgül: hoca_tablo.py [dogruluk uzaklik kapsam yontem ape kontrol yonsuz neden cakisma kural evo] | --yaz: docs/hoca/README.md'deki tabloları yeniler"""
 import csv
 import json
 import os
@@ -58,8 +58,12 @@ def kontrol():
     return tablo(["Yatay APE (m)", *K3], [[a, *(hucre(degerler(k, d)) for d in DZ)] for k, a in KOL])
 
 
-def yon():
-    J = oku(f"{H}/kayma.json"); return tablo(["Biriken yön kayması (100 m'de derece)", *K3], [[ad, *(vg(abs(float(np.median([x["yon_ort"] for x in J[d][k]]))), 2) for d in DZ)] for ad, k in (("16 kanal", "16 kanal"), ("Gerçek 64 kanal", "gerçek 64"), ("Algoritma", "PG (Codex)"))])
+def neden():
+    N = oku(f"{H}/neden.json"); return tablo(["Yatay APE (m): açı hatası dururken → düzeltilince", *K3], [[ad, *(f"{hucre(N[d][a]['ape'])} → {hucre(N[d][b]['ape'])}" for d in DZ)] for ad, a, b in (("Gerçek 64 kanal", "k64", "nk64kalyat"), ("16 kanal", "k16", "nk16kal"), ("16 kanal + önceki 9 tarama, PG yok", "ht", "ndt"), ("Algoritma (PG ile)", "hp", "ndp"))])
+
+
+def yonsuz():
+    N = oku(f"{H}/neden.json"); return tablo(["Yatay APE (m)", *K3], [[ad, *(vg(float(np.median(N[d][k][q])), 2) for d in DZ)] for ad, k, q in (("Gerçek 64 kanal, olduğu gibi", "k64", "ape"), ("Algoritma, olduğu gibi", "hp", "ape"), ("Gerçek 64 kanal, yön hatası çıkarılınca", "k64", "yonsuz"), ("Algoritma, yön hatası çıkarılınca", "hp", "yonsuz"))])
 
 
 def cakisma():
@@ -86,7 +90,7 @@ def evo():
     return tablo(["Dizi", "Koşu", "Bizim yatay APE (m)", "evo yatay APE (m)", "Bizim 3B APE (m)", "evo 3B APE (m)", "evo RPE, 100 m'de (%)"], s) + f"\n\nKarşılaştırılan {len(f)} koşuda en büyük fark: yatay {vg(f[:, 0].max(), 1)} cm, 3B {vg(f[:, 1].max(), 1)} cm."
 
 
-HEPSI = ("dogruluk", "uzaklik", "kapsam", "yontem", "ape", "kontrol", "yon", "cakisma", "kural", "evo")
+HEPSI = ("dogruluk", "uzaklik", "kapsam", "yontem", "ape", "kontrol", "yonsuz", "neden", "cakisma", "kural", "evo")
 
 
 def yaz(y, T):
