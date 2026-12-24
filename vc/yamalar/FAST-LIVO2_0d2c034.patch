@@ -453,6 +453,29 @@ index 15af354..fdd0e9b
  cv::Mat LIVMapper::getImageFromMsg(const sensor_msgs::ImageConstPtr &img_msg)
  {
    cv::Mat img;
+diff --git a/src/main_cevrimdisi.cpp b/src/main_cevrimdisi.cpp
+new file mode 100644
+index 0000000..f63f6fb
+--- /dev/null
++++ b/src/main_cevrimdisi.cpp
+@@ -0,0 +1,17 @@
++// vc: FAST-LIVO2 çevrimdışı koşucu: fastlivo_cevrimdisi <bag> [<bag> ...] (parametreler aynı rosparam'lardan)
++#include "LIVMapper.h"
++
++int main(int argc, char **argv)
++{
++  ros::init(argc, argv, "laserMapping");
++  ros::NodeHandle nh;
++  image_transport::ImageTransport it(nh);
++  LIVMapper mapper(nh);
++  mapper.initializeSubscribersAndPublishers(nh, it);
++  std::vector<std::string> y;
++  for (int i = 1; i < argc; i++)
++    if (std::string(argv[i]).rfind("__", 0) != 0 && std::string(argv[i]).find(":=") == std::string::npos) y.push_back(argv[i]);
++  mapper.runCevrimdisi(y);
++  std::cerr << "BITTI" << std::endl;
++  _exit(0);  // büyük haritanın yıkımını bekleme
++}
 diff --git a/src/preprocess.cpp b/src/preprocess.cpp
 old mode 100755
 new mode 100644
