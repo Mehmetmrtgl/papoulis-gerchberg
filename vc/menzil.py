@@ -1,5 +1,6 @@
 """LiDAR uzaklık görüntüsünde PG bulutları (container, GPU; yöntem: menzil_ortak.py).
   menzil.py <D> <parça> <parça sayısı> [--poz <tum, IMU çerçevesi>] [--yalniz_ozet]    -> veri/bag/<D>/m<parça>.bag, ima<parça>.bag, imb<parça>.bag
+  ... --ters                                                                            -> n<parça>.bag, ina<parça>.bag, inb<parça>.bag: süzgeç 1/uzaklık üzerinde, kaynak 10 ve 11
 Her yinelemede ölçümler geri konur, kamera yalnız başlangıçta girer. Ölçümler: 16 kanal ("t": yalnız şimdiki tarama; "o": buna ek önceki 9 taramadan,
 şimdiki taramanın girmediği her 0.5 m hücreye en yeni ölçüm). Hareket düzeltmesi ve birikim --poz ile (varsayılan: düz 16 FAST-LIVO2'nin
 kendi pozu; GPS destekli EKF kullanılmaz). Başvuru anı: görüntü anı − 0.5 ms. PG noktası: ölçümsüz ve kamera başlangıcı olan hücre, hücre merkezinin yönünde.
@@ -21,6 +22,7 @@ import ortak as o  # noqa: E402
 
 AYAR = {0: ("t", 0.16), 10: ("o", 0.16), 11: ("o", 0.48), 12: ("t", 0.48)}            # kaynak: (ölçüm girdisi, düşey σ); yatay σ 0.16
 LV = {"ima": 10, "imb": 11}
+AYAR_TERS, LV_TERS = {k: AYAR[k] for k in (10, 11)}, {"ina": 10, "inb": 11}
 YIN, N = 5, 10
 
 
@@ -28,24 +30,26 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dizi"); ap.add_argument("parca", type=int); ap.add_argument("n", type=int)
     ap.add_argument("--poz", default=""); ap.add_argument("--yalniz_ozet", action="store_true", help="bag yazmaz; pay ve gizli halka denetimi (her 20. kare)")
+    ap.add_argument("--ters", action="store_true", help="süzgeç 1/uzaklık üzerinde")
     a = ap.parse_args()
+    AY, LVB, ANA = (AYAR_TERS, LV_TERS, "n") if a.ters else (AYAR, LV, "m")
     D = ko.Dizi(a.dizi); kal = D.kal
     BAZ = 1317340800.0 if D.surus.startswith("2011_09_30") else 1317600000.0
     q = np.loadtxt(a.poz or f"{pgd.KOK}/sonuc/fl/k16_{a.dizi}_f0/fastlivo2_poz.txt").reshape(-1, 8)
     q = q[np.argsort(q[:, 0], kind="stable")]
     poz = ko.PozTablosu(q[:, 0] - BAZ, q[:, 1:4], q[:, 4:8], T_ek=np.linalg.inv(kal["T_velo_imu"]))
     P = pgd.PG(D, poz)
-    M = {k: xp.asarray(mo.maske(sv)) for k, (_, sv) in AYAR.items()}
+    M = {k: xp.asarray(mo.maske(sv)) for k, (_, sv) in AY.items()}
     b0, b1 = D.n * a.parca // a.n, D.n * (a.parca + 1) // a.n
     W = {}
     if not a.yalniz_ozet:
-        for ad in ("m", *LV):
+        for ad in (ANA, *LVB):
             y = f"{pgd.KOK}/veri/bag/{a.dizi}/{ad}{a.parca}.bag"
             if os.path.exists(y):
                 os.remove(y)
             W[ad] = o.Bag1(y)
-    gec, say, t0 = [], dict(kare=0, eski=0, girdi_t=0, girdi_o=0, pg={k: 0 for k in AYAR}), time.time()
-    pay, hata = {k: [] for k in AYAR}, {k: [] for k in AYAR}
+    gec, say, t0 = [], dict(kare=0, eski=0, girdi_t=0, girdi_o=0, pg={k: 0 for k in AY}), time.time()
+    pay, hata = {k: [] for k in AY}, {k: [] for k in AY}
     for i in range(max(0, b0 - N + 1), b1):
         p4 = np.fromfile(f"{D.kok}/velodyne_points/data/{D.bas + i:010d}.bin", np.float32).reshape(-1, 4)
         p = p4[:, :3].astype(np.float64)
@@ -71,10 +75,10 @@ def main():
         S[S > 80] = np.nan
         G = {"t": mo.Kare(L[0], S, kal), "o": mo.Kare(np.concatenate([L[0], Y[mo.bos_voxel(Y, n0)]]), S, kal)}
         say["girdi_t"] += int(G["t"].olc.sum()); say["girdi_o"] += int(G["o"].olc.sum())
-        C = {k: G[g].coz(M[k], YIN, xp) for k, (g, _) in AYAR.items()}
+        C = {k: G[g].coz(M[k], YIN, xp, a.ters) for k, (g, _) in AY.items()}
         if den:                                                                       # teşhis: girdilerin payı; gizli halkaların aynı hücredeki uzaklığı
             gz, _, _ = mo.izgara(ko.sensore(ko.dunyaya(p[r % 4 != 0], tn[r % 4 != 0], poz), poz, tr))
-            for k, (g, _) in AYAR.items():
+            for k, (g, _) in AY.items():
                 x, s, _ = C[k]
                 pay[k].append(np.stack([w[s] for w in G[g].paylar(M[k], YIN, xp)]))
                 f = s & np.isfinite(gz)
@@ -98,8 +102,8 @@ def main():
         t = int(round((D.t_son[i] + BAZ) * 1e9))
         XX, II, RR, TT = (np.concatenate(z) for z in (XX, II, RR, TT))
         so = np.argsort(TT, kind="stable")
-        W["m"].yaz("/points_raw", o.bulut_msg(D.t_bas[i] + BAZ, "velodyne", XX[so], II[so], RR[so], TT[so], i), t)
-        for ad, kay in LV.items():
+        W[ANA].yaz("/points_raw", o.bulut_msg(D.t_bas[i] + BAZ, "velodyne", XX[so], II[so], RR[so], TT[so], i), t)
+        for ad, kay in LVB.items():
             x, s, _ = C[kay]
             hal = np.nonzero(s)[0][mo.araligi(C[kay][2])]
             X1 = np.concatenate([p4[m, :3], PGN[kay]]); I1 = np.concatenate([p4[m, 3], np.full(len(hal), -1000.0, np.float32)])

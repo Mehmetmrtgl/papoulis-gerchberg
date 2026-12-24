@@ -41,6 +41,8 @@ for ad, kay in (("mt16", 0), ("mo16", 10), ("mo48", 11), ("mt48", 12)):
     KOL[ad] = ("m", 64, f"preprocess/kaynak_maske={1 << kay} {M1} {VIO} {T}")
     KOL["b" + ad] = ("m", 64, f"preprocess/kaynak_maske={1022 | 1 << kay} " + KOL["bp"][2].split(" ", 1)[1])
     KOL[ad + "v"], KOL["b" + ad + "v"] = (("m", 64, KOL[x][2].replace(VIO + " ", "")) for x in (ad, "b" + ad))   # PG görsel takibe de aday (Codex'in düzenindeki gibi)
+for ad in ("mo16", "mo48", "bmo16", "bmo48"):                                 # aynısı, süzgeç 1/uzaklık üzerinde (menzil.py --ters, bag n)
+    KOL[ad.replace("m", "n")] = ("n", *KOL[ad][1:])
 E16 = "preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1"
 for ad, bag in (("bekf", "bekf"), ("bgt", "bgt"), ("boz", "boz")):
     KOL[f"{ad}_m0"] = (bag, 16, f"preprocess/kaynak_maske=1022 preprocess/bayrak=1 {E16}")

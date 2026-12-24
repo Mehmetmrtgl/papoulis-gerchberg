@@ -129,10 +129,10 @@ index d5600b1..c078bd9 100755
    Matrix<double, DIM_STATE, DIM_STATE> G, H_T_H;
    MatrixXd K, H_sub_inv;
 diff --git a/include/voxel_map.h b/include/voxel_map.h
-index 21afaa3..825ca1f 100644
+index 21afaa3..d120863 100644
 --- a/include/voxel_map.h
 +++ b/include/voxel_map.h
-@@ -49,6 +49,17 @@ typedef struct VoxelMapConfig
+@@ -49,6 +49,18 @@ typedef struct VoxelMapConfig
    double sliding_thresh;
    bool map_sliding_en;
    int half_map_size;
@@ -145,12 +145,13 @@ index 21afaa3..825ca1f 100644
 +  double vc_isaretli_cauchy_ = 0.0;        // vc: > 0 ise işaretlilere Cauchy ağırlığı (sigma cinsinden ölçek)
 +  bool vc_sigma_yogunluk_ = false;         // vc: işaretlinin uzaklık std'si yoğunlukta: I = -1000 - 100 * sigma(m)
 +  bool vc_istatistik_ = false;             // vc: her LIO güncellemesinin özeti
++  bool vc_istatistik_yon_ = false;    // vc: gerçek ve işaretli noktaların tek başına isteyeceği ileri düzeltme, _lio.txt'ye 4 sütun ekler
 +  // isaret_mod 3: işaretliler yalnız haritadaki düzleme yakınsa (build_single_residual, 3σ) eklenir;
 +  //            4: işaretliler aynı 0.2 m voxel'de 3 ardışık LIO güncellemesinde görülünce eklenir  // boş değilse işaretlilerin dept_err'i uzaklık kutusuna göre (0-10, 10-20, 20-40, 40+ m)
  } VoxelMapConfig;
  
  typedef struct PointToPlane
-@@ -64,6 +75,7 @@ typedef struct PointToPlane
+@@ -64,6 +76,7 @@ typedef struct PointToPlane
    double eigen_value_;
    bool is_valid_;
    float dis_to_plane_;
@@ -158,7 +159,7 @@ index 21afaa3..825ca1f 100644
  } PointToPlane;
  
  typedef struct VoxelPlane
-@@ -125,13 +137,24 @@ struct DS_POINT
+@@ -125,13 +138,24 @@ struct DS_POINT
  };
  
  void calcBodyCov(Eigen::Vector3d &pb, const float range_inc, const float degree_inc, Eigen::Matrix3d &cov);
@@ -184,7 +185,7 @@ index 21afaa3..825ca1f 100644
    VoxelPlane *plane_ptr_;
    int layer_;
    int octo_state_; // 0 is end of tree, 1 is not
-@@ -173,7 +196,8 @@ public:
+@@ -173,7 +197,8 @@ public:
      }
      delete plane_ptr_;
    }
@@ -194,7 +195,7 @@ index 21afaa3..825ca1f 100644
    void init_octo_tree();
    void cut_octo_tree();
    void UpdateOctoTree(const pointWithVar &pv);
-@@ -215,7 +239,17 @@ public:
+@@ -215,7 +240,18 @@ public:
    std::vector<M3D> cross_mat_list_;
    std::vector<M3D> body_cov_list_;
    std::vector<pointWithVar> pv_list_;
@@ -209,6 +210,7 @@ index 21afaa3..825ca1f 100644
 +  long long lvio_kare_ = 0;
    std::vector<PointToPlane> ptpl_list_;
 +  std::string vc_ozet_;             // vc: son güncellemenin özet satırı
++  double vc_yon_[4] = {0, 0, 0, 0};  // vc: [gerçek, işaretli] x [ileri düzeltme m, ileri yöndeki bilgi 1/m²]
  
    VoxelMapManager(VoxelMapConfig &config_setting, std::unordered_map<VOXEL_LOCATION, VoxelOctoTree *> &voxel_map)
        : config_setting_(config_setting), voxel_map_(voxel_map)
@@ -659,7 +661,7 @@ index 2ff8fd0..6559681 100755
      
      compute_jacobian_time += omp_get_wtime() - t1;
 diff --git a/src/voxel_map.cpp b/src/voxel_map.cpp
-index 01923cc..f5f4d27 100644
+index 01923cc..4a0cb50 100644
 --- a/src/voxel_map.cpp
 +++ b/src/voxel_map.cpp
 @@ -11,6 +11,8 @@ which is included as part of this source code package.
@@ -671,7 +673,7 @@ index 01923cc..f5f4d27 100644
  
  void calcBodyCov(Eigen::Vector3d &pb, const float range_inc, const float degree_inc, Eigen::Matrix3d &cov)
  {
-@@ -47,13 +49,22 @@ void loadVoxelConfig(ros::NodeHandle &nh, VoxelMapConfig &voxel_config)
+@@ -47,13 +49,23 @@ void loadVoxelConfig(ros::NodeHandle &nh, VoxelMapConfig &voxel_config)
    nh.param<int>("lio/max_points_num", voxel_config.max_points_num_, 50);
    nh.param<int>("lio/max_iterations", voxel_config.max_iterations_, 5);
  
@@ -682,6 +684,7 @@ index 01923cc..f5f4d27 100644
 +  nh.param<double>("vc/isaretli_cauchy", voxel_config.vc_isaretli_cauchy_, 0.0);
 +  nh.param<bool>("vc/sigma_yogunluk", voxel_config.vc_sigma_yogunluk_, false);
 +  nh.param<bool>("vc/istatistik", voxel_config.vc_istatistik_, false);
++  nh.param<bool>("vc/istatistik_yon", voxel_config.vc_istatistik_yon_, false);
    nh.param<bool>("local_map/map_sliding_en", voxel_config.map_sliding_en, false);
    nh.param<int>("local_map/half_map_size", voxel_config.half_map_size, 100);
    nh.param<double>("local_map/sliding_thresh", voxel_config.sliding_thresh, 8);
@@ -695,7 +698,7 @@ index 01923cc..f5f4d27 100644
    plane->plane_var_ = Eigen::Matrix<double, 6, 6>::Zero();
    plane->covariance_ = Eigen::Matrix3d::Zero();
    plane->center_ = Eigen::Vector3d::Zero();
-@@ -134,6 +145,91 @@ void VoxelOctoTree::init_plane(const std::vector<pointWithVar> &points, VoxelPla
+@@ -134,6 +146,91 @@ void VoxelOctoTree::init_plane(const std::vector<pointWithVar> &points, VoxelPla
    }
  }
  
@@ -787,7 +790,7 @@ index 01923cc..f5f4d27 100644
  void VoxelOctoTree::init_octo_tree()
  {
    if (temp_points_.size() > points_size_threshold_)
-@@ -146,7 +242,7 @@ void VoxelOctoTree::init_octo_tree()
+@@ -146,7 +243,7 @@ void VoxelOctoTree::init_octo_tree()
        if (temp_points_.size() > max_points_num_)
        {
          update_enable_ = false;
@@ -796,7 +799,7 @@ index 01923cc..f5f4d27 100644
          new_points_ = 0;
        }
      }
-@@ -186,6 +282,7 @@ void VoxelOctoTree::cut_octo_tree()
+@@ -186,6 +283,7 @@ void VoxelOctoTree::cut_octo_tree()
      leaves_[leafnum]->temp_points_.push_back(temp_points_[i]);
      leaves_[leafnum]->new_points_++;
    }
@@ -804,7 +807,7 @@ index 01923cc..f5f4d27 100644
    for (uint i = 0; i < 8; i++)
    {
      if (leaves_[i] != nullptr)
-@@ -200,7 +297,7 @@ void VoxelOctoTree::cut_octo_tree()
+@@ -200,7 +298,7 @@ void VoxelOctoTree::cut_octo_tree()
            if (leaves_[i]->temp_points_.size() > leaves_[i]->max_points_num_)
            {
              leaves_[i]->update_enable_ = false;
@@ -813,7 +816,7 @@ index 01923cc..f5f4d27 100644
              new_points_ = 0;
            }
          }
-@@ -240,7 +337,7 @@ void VoxelOctoTree::UpdateOctoTree(const pointWithVar &pv)
+@@ -240,7 +338,7 @@ void VoxelOctoTree::UpdateOctoTree(const pointWithVar &pv)
          if (temp_points_.size() >= max_points_num_)
          {
            update_enable_ = false;
@@ -822,7 +825,7 @@ index 01923cc..f5f4d27 100644
            new_points_ = 0;
          }
        }
-@@ -280,7 +377,7 @@ void VoxelOctoTree::UpdateOctoTree(const pointWithVar &pv)
+@@ -280,7 +378,7 @@ void VoxelOctoTree::UpdateOctoTree(const pointWithVar &pv)
            if (temp_points_.size() > max_points_num_)
            {
              update_enable_ = false;
@@ -831,7 +834,7 @@ index 01923cc..f5f4d27 100644
              new_points_ = 0;
            }
          }
-@@ -346,12 +443,26 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
+@@ -346,12 +444,26 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
    // ekf_time = 0.0;
    // double t0 = omp_get_wtime();
  
@@ -859,7 +862,7 @@ index 01923cc..f5f4d27 100644
      body_cov_list_.push_back(var);
      point_this = extR_ * point_this + extT_;
      M3D point_crossmat;
-@@ -361,6 +472,9 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
+@@ -361,6 +473,9 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
  
    vector<pointWithVar>().swap(pv_list_);
    pv_list_.resize(feats_down_size_);
@@ -869,7 +872,7 @@ index 01923cc..f5f4d27 100644
  
    int rematch_num = 0;
    MD(DIM_STATE, DIM_STATE) G, H_T_H, I_STATE;
-@@ -379,6 +493,15 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
+@@ -379,6 +494,15 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
      for (size_t i = 0; i < feats_down_body_->size(); i++)
      {
        pointWithVar &pv = pv_list_[i];
@@ -885,7 +888,7 @@ index 01923cc..f5f4d27 100644
        pv.point_b << feats_down_body_->points[i].x, feats_down_body_->points[i].y, feats_down_body_->points[i].z;
        pv.point_w << world_lidar->points[i].x, world_lidar->points[i].y, world_lidar->points[i].z;
  
-@@ -448,6 +571,12 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
+@@ -448,6 +572,12 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
  
        R_inv(i) = 1.0 / (0.001 + sigma_l + ptpl_list_[i].normal_.transpose() * var * ptpl_list_[i].normal_);
        // R_inv(i) = 1.0 / (sigma_l + ptpl_list_[i].normal_.transpose() * var * ptpl_list_[i].normal_);
@@ -898,7 +901,31 @@ index 01923cc..f5f4d27 100644
  
        /*** calculate the Measuremnt Jacobian matrix H ***/
        V3D A(point_crossmat * state_.rot_end.transpose() * ptpl_list_[i].normal_);
-@@ -495,6 +624,24 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
+@@ -456,6 +586,23 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
+           ptpl_list_[i].normal_[1] * R_inv(i), ptpl_list_[i].normal_[2] * R_inv(i);
+       meas_vec(i) = -ptpl_list_[i].dis_to_plane_;
+     }
++    if (config_setting_.vc_istatistik_yon_ && iterCount == 0)  // vc: iki nokta sınıfı ayrı ayrı güncelleseydi konum ileri yönde ne kadar oynardı (öngörülen durumda)
++    {
++      Eigen::Matrix<double, 6, 6> A6[2]; Eigen::Matrix<double, 6, 1> b6[2];
++      for (int k = 0; k < 2; k++) { A6[k].setZero(); b6[k].setZero(); }
++      for (int i = 0; i < effct_feat_num_; i++)
++      {
++        const int k = ptpl_list_[i].vc_isaretli_ ? 1 : 0;
++        A6[k] += Hsub_T_R_inv.col(i) * Hsub.row(i); b6[k] += Hsub_T_R_inv.col(i) * meas_vec(i);
++      }
++      const V3D ileri = state_propagat.vel_end.norm() > 0.1 ? V3D(state_propagat.vel_end.normalized()) : V3D(state_propagat.rot_end.col(0));
++      const Eigen::Matrix<double, 6, 6> P6 = state_propagat.cov.block<6, 6>(0, 0).inverse();
++      for (int k = 0; k < 2; k++)
++      {
++        const Eigen::Matrix<double, 6, 1> x6 = (A6[k] + P6).ldlt().solve(b6[k]);
++        vc_yon_[2 * k] = x6.tail<3>().dot(ileri); vc_yon_[2 * k + 1] = ileri.dot(A6[k].block<3, 3>(3, 3) * ileri);
++      }
++    }
+     EKF_stop_flg = false;
+     flg_EKF_converged = false;
+     /*** Iterative Kalman Filter Update ***/
+@@ -495,6 +642,25 @@ void VoxelMapManager::StateEstimation(StatesGroup &state_propagat)
        // VD(DIM_STATE) K_sum  = K.rowwise().sum();
        // VD(DIM_STATE) P_diag = _state.cov.diagonal();
        EKF_stop_flg = true;
@@ -918,12 +945,13 @@ index 01923cc..f5f4d27 100644
 +          os << " " << ni[k] << " " << n[k] << " " << (n[k] ? top[k] / n[k] : 0) << " " << (n[k] ? mut[k] / n[k] : 0) << " " << bil[k];
 +        V3D dp = state_.pos_end - state_propagat.pos_end;
 +        os << " " << dp.norm() << " " << sqrt(state_.cov.block<3, 3>(3, 3).trace()) << " " << sqrt(state_.cov.block<3, 3>(0, 0).trace()) * 57.3;
++        if (config_setting_.vc_istatistik_yon_) for (int k = 0; k < 4; k++) os << " " << vc_yon_[k];
 +        vc_ozet_ = os.str();
 +      }
      }
      if (EKF_stop_flg) break;
    }
-@@ -541,6 +688,8 @@ void VoxelMapManager::BuildVoxelMap()
+@@ -541,6 +707,8 @@ void VoxelMapManager::BuildVoxelMap()
  
    for (size_t i = 0; i < feats_down_world_->size(); i++)
    {
@@ -932,7 +960,7 @@ index 01923cc..f5f4d27 100644
      pointWithVar pv;
      pv.point_w << feats_down_world_->points[i].x, feats_down_world_->points[i].y, feats_down_world_->points[i].z;
      V3D point_this(feats_down_body_->points[i].x, feats_down_body_->points[i].y, feats_down_body_->points[i].z);
-@@ -608,6 +757,7 @@ V3F VoxelMapManager::RGBFromVoxel(const V3D &input_point)
+@@ -608,6 +776,7 @@ V3F VoxelMapManager::RGBFromVoxel(const V3D &input_point)
  
  void VoxelMapManager::UpdateVoxelMap(const std::vector<pointWithVar> &input_points)
  {
@@ -940,7 +968,7 @@ index 01923cc..f5f4d27 100644
    float voxel_size = config_setting_.max_voxel_size_;
    float planer_threshold = config_setting_.planner_threshold_;
    int max_layer = config_setting_.max_layer_;
-@@ -655,12 +805,14 @@ void VoxelMapManager::BuildResidualListOMP(std::vector<pointWithVar> &pv_list, s
+@@ -655,12 +824,14 @@ void VoxelMapManager::BuildResidualListOMP(std::vector<pointWithVar> &pv_list, s
      index[i] = i;
      useful_ptpl[i] = false;
    }
@@ -955,7 +983,7 @@ index 01923cc..f5f4d27 100644
      pointWithVar &pv = pv_list[i];
      float loc_xyz[3];
      for (int j = 0; j < 3; j++)
-@@ -706,7 +858,7 @@ void VoxelMapManager::BuildResidualListOMP(std::vector<pointWithVar> &pv_list, s
+@@ -706,7 +877,7 @@ void VoxelMapManager::BuildResidualListOMP(std::vector<pointWithVar> &pv_list, s
    }
    for (size_t i = 0; i < useful_ptpl.size(); i++)
    {
@@ -964,7 +992,7 @@ index 01923cc..f5f4d27 100644
    }
  }
  
-@@ -968,4 +1120,87 @@ void VoxelMapManager::clearMemOutOfMap(const int& x_max,const int& x_min,const i
+@@ -968,4 +1139,87 @@ void VoxelMapManager::clearMemOutOfMap(const int& x_max,const int& x_min,const i
    }
    std::cout<<RED<<"[DEBUG]: Delete "<<delete_voxel_cout<<" root voxels"<<RESET<<"\n";
    // std::cout<<RED<<"[DEBUG]: Delete "<<delete_voxel_cout<<" voxels using "<<delete_time<<" s"<<RESET<<"\n";
@@ -1053,27 +1081,4 @@ index 01923cc..f5f4d27 100644
 +  e.second = (e.first == lvio_kare_ - 1) ? e.second + 1 : 1;
 +  e.first = lvio_kare_;
 +  return e.second >= 3;
-+}
-diff --git a/src/main_cevrimdisi.cpp b/src/main_cevrimdisi.cpp
-new file mode 100644
-index 0000000..f63f6fb
---- /dev/null
-+++ b/src/main_cevrimdisi.cpp
-@@ -0,0 +1,17 @@
-+// vc: FAST-LIVO2 çevrimdışı koşucu: fastlivo_cevrimdisi <bag> [<bag> ...] (parametreler aynı rosparam'lardan)
-+#include "LIVMapper.h"
-+
-+int main(int argc, char **argv)
-+{
-+  ros::init(argc, argv, "laserMapping");
-+  ros::NodeHandle nh;
-+  image_transport::ImageTransport it(nh);
-+  LIVMapper mapper(nh);
-+  mapper.initializeSubscribersAndPublishers(nh, it);
-+  std::vector<std::string> y;
-+  for (int i = 1; i < argc; i++)
-+    if (std::string(argv[i]).rfind("__", 0) != 0 && std::string(argv[i]).find(":=") == std::string::npos) y.push_back(argv[i]);
-+  mapper.runCevrimdisi(y);
-+  std::cerr << "BITTI" << std::endl;
-+  _exit(0);  // büyük haritanın yıkımını bekleme
 +}

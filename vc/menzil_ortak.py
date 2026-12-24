@@ -122,8 +122,15 @@ class Kare:
         self.san = ~self.olc & np.isfinite(self.kam)                                  # PG noktası: ölçümsüz ve kamera başlangıcı olan hücre
         self.ilk = np.where(self.san, self.kam, self.dolgu)
 
-    def coz(self, M, n, xp=np):
-        x = pg(self.ilk, self.olc, self.G, M, n, xp)
+    def coz(self, M, n, xp=np, ters=False):
+        """ters: süzgeç uzaklık yerine 1/uzaklık üzerinde (düzlem, ışın yönünün 1/uzaklıkta doğrusal fonksiyonudur; uzaklıkta dışbükeydir
+        ve ortalaması fazla uzağa düşer). Girdiler, ölçümlerin geri konması ve kameranın yalnız başlangıçta girmesi aynı."""
+        if ters:
+            with np.errstate(divide="ignore", invalid="ignore"):
+                y = pg(1 / self.ilk, self.olc, np.where(self.olc, 1 / self.G, 0.0), M, n, xp)
+                x = np.where(y > 1 / 200, 1 / y, np.nan)
+        else:
+            x = pg(self.ilk, self.olc, self.G, M, n, xp)
         s = self.san & np.isfinite(x) & (x > 0)
         return x, s, ORG[s] + DIR[s] * t_rho(x)[s, None]                              # uzaklık görüntüsü, hücreler, noktalar
 

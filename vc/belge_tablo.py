@@ -69,6 +69,10 @@ T["menzil"] = tablo("FAST-LIVO2 (PG girdisi, düşey σ)", HEP, [
 T["menzil_gorsel"] = tablo("FAST-LIVO2 (PG: 16 + 10 tarama, 0,48)", ["07", "09"], [
     ("PG görsel takibe verilmez", fl("mo48")), ("PG görsel takibe de verilir", fl("mo48v")),
     ("16 + 10 haritada, PG görsel takibe verilmez", fl("bmo48")), ("16 + 10 haritada, PG görsel takibe de verilir", fl("bmo48v"))])
+T["ters"] = tablo("FAST-LIVO2 (PG: 16 + 10 tarama)", HEP, [
+    ("(düz 16)", fl("k16")), ("uzaklık, 0,16 (kullanılan)", fl("mo16")), ("**1/uzaklık, 0,16**", fl("no16")), ("uzaklık, 0,48", fl("mo48")), ("1/uzaklık, 0,48", fl("no48")),
+    ("(16 + 10 haritada, PG yok)", fl("boz_m2")), ("16 + 10 haritada, uzaklık, 0,16 (kullanılan)", fl("bmo16")), ("**16 + 10 haritada, 1/uzaklık, 0,16**", fl("bno16"))]) + "\n\n" + tablo("LVI-SAM (PG: 16 + 10 tarama)", HEP, [
+    ("(düz 16, yeni)", lv("k16d")), ("uzaklık, 0,16 (kullanılan)", lv("pma")), ("**1/uzaklık, 0,16**", lv("pna"))])
 T["fl_yer"] = tablo("10 taramanın kullanıldığı yer, poz", HEP, [
     ("(düz 16)", fl("k16")), ("harita + güncelleme, EKF", fl("bekf_m0")), ("harita + güncelleme, GT (teşhis)", fl("bgt_m0")), ("harita + güncelleme, kendi pozu", fl("boz_m0")),
     ("yalnız güncelleme, EKF", fl("bekf_m1")), ("yalnız güncelleme, kendi pozu", fl("boz_m1")),
