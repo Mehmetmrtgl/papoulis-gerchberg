@@ -8,7 +8,7 @@ Veri: KITTI 05, 07, 09 (toplam 5453 kare). Odometri: FAST-LIVO2. Doğru kabul ed
 
 - **Doğruluk:** PG'nin ürettiği noktaların ortanca hatası 15–16 cm. Noktaların %55'inin hatası 20 cm'den, %83'ününki 1 m'den küçük. Yakında (10 m'ye kadar) 7–8 cm, 40 m'den uzakta 2–3 m.
 - **Yörüngeler:** Üç dizide de kopma, sıçrama ya da ölçek hatası yok; yol referansla örtüşüyor.
-- **APE neden gerçek 64'ten iyi:** İki koşu aynı bilgiyi kullanmıyor. PG yalnız 16 kanalı kullanınca gerçek 64 kanalı geçemiyor. Algoritma buna stereo kameranın derinliğini ve GPS destekli konumla yerleştirilmiş önceki 9 taramayı ekliyor. 05'te kazanç kameradan, 09'da ön tarafın dolmasından ve GPS destekli konumdan geliyor; 07'de fark yok.
+- **APE neden gerçek 64'ten iyi:** İki koşu aynı bilgiyi kullanmıyor. PG yalnız 16 kanalı kullanınca gerçek 64 kanalı geçemiyor. Algoritma buna stereo kameranın derinliğini ve GPS destekli konumla yerleştirilmiş önceki 9 taramayı ekliyor. 05'te kazanç esas olarak kameradan, 09'da ön tarafın dolmasından ve GPS destekli konumdan geliyor; 07'de fark yok.
 - **PG'nin APE'deki payı:** Aynı hücreler PG'siz, yalnız kamera derinliğiyle dolunca APE üç dizide de aynı ya da daha düşük. PG büyük derinlik hatalarını azaltıyor, APE'yi değil.
 - **Çakışan ölçümler:** Aynı hücreye iki ölçüm düşerse sensöre yakın olan yazılıyor. Kuralı değiştirmek PG'nin ortanca hatasını en çok 0,3 cm oynatıyor.
 - **evo:** Aynı pozlar verilince sonuç birebir aynı; ham çıktılarla en büyük fark 2 cm.
@@ -95,21 +95,21 @@ Hangi bilginin ne kattığını görmek için girdi sabit tutuldu (16 kanal + ö
 <!-- tablo:kontrol -->
 | Yatay APE (m) | KITTI 05 | KITTI 07 | KITTI 09 |
 | --- | --- | --- | --- |
-| 16 kanal, tek tarama | 3,26 (2,97–3,55) | 0,50 (0,48–0,51) | 5,26 (4,98–5,30) |
+| 16 kanal, tek tarama | 3,55 (2,97–3,63) | 0,50 (0,48–0,51) | 5,26 (4,98–5,30) |
 | PG yalnız 16 kanaldan, tek tarama, kamera yok (ayrı yapı) | 3,04 | 0,36 (0,35–0,38) | 4,53 |
-| Gerçek 64 kanal, tek tarama | 2,08 | 0,29 (0,29–0,33) | 3,38 (3,06–3,45) |
-| Gerçek 64 kanal + önceki 9 tarama | 2,04 | 0,37 | 3,01 |
-| 16 kanal + 9 tarama, öndeki boş hücreler boş | 1,86 | 0,39 (0,33–0,50) | 4,22 (3,94–4,62) |
-| … yalnız LiDAR ara değeriyle dolu | 1,78 | 0,44 (0,40–0,48) | 2,84 (2,52–3,12) |
-| … gerçek 64 kanalın ölçümüyle dolu | 1,76 | 0,44 | 1,73 (1,68–2,00) |
-| … yalnız kamera derinliğiyle dolu (PG yok) | 0,87 | 0,24 (0,23–0,26) | 1,88 (1,49–2,12) |
-| … PG + kamera başlangıcıyla dolu (algoritma) | 1,01 | 0,29 (0,23–0,34) | 2,45 (2,07–2,72) |
-| Algoritma, eski taramalar GPS'siz pozla | 1,13 | 0,24 | 3,15 |
+| Gerçek 64 kanal, tek tarama | 2,12 (2,08–2,34) | 0,29 (0,29–0,33) | 3,38 (3,06–3,45) |
+| Gerçek 64 kanal + önceki 9 tarama | 2,04 (1,82–2,27) | 0,37 (0,36–0,38) | 3,15 (3,01–3,25) |
+| 16 kanal + 9 tarama, öndeki boş hücreler boş | 1,86 (1,69–1,89) | 0,39 (0,33–0,50) | 4,22 (3,94–4,62) |
+| … yalnız LiDAR ara değeriyle dolu | 1,89 (1,78–2,02) | 0,44 (0,40–0,48) | 2,84 (2,52–3,12) |
+| … gerçek 64 kanalın ölçümüyle dolu | 1,62 (1,52–1,76) | 0,38 (0,30–0,44) | 1,73 (1,68–2,00) |
+| … yalnız kamera derinliğiyle dolu (PG yok) | 0,80 (0,63–0,87) | 0,24 (0,23–0,26) | 1,88 (1,49–2,12) |
+| … PG + kamera başlangıcıyla dolu (algoritma) | 0,92 (0,70–1,01) | 0,29 (0,23–0,34) | 2,45 (2,07–2,72) |
+| Algoritma, eski taramalar GPS'siz pozla | 1,36 (1,13–1,61) | 0,25 (0,24–0,28) | 3,27 (3,15–3,29) |
 <!-- /tablo -->
 
 ![Kontrol koşuları](kontrol.png)
 
-- **05: kazanç kameradan.** Öndeki boş hücreler gerçek 64 kanalın ölçümüyle dolunca bile APE, boş bırakmaya göre pek değişmiyor. Kamera derinliği girince yarıya iniyor.
+- **05: kazanç esas olarak kameradan.** Öndeki boş hücreler gerçek 64 kanalın ölçümüyle dolunca APE 1,86 m'den 1,62 m'ye, kamera derinliğiyle dolunca 0,80 m'ye iniyor. Eski taramaların GPS destekli konumunun da payı var (GPS'siz 1,36 m).
 - **07: fark yok.** Algoritma ile gerçek 64 kanal arasındaki fark, tekrarlar arasındaki oynamadan küçük.
 - **09: kazanç ön tarafın dolmasından ve GPS destekli konumdan.** Hücreler hangi kaynakla dolarsa dolsun APE belirgin düşüyor; en iyi sonuç gerçek ölçüm ve kamera derinliğiyle, algoritma onlardan biraz kötü. Eski taramalar GPS'siz konumla yerleştirilince kazancın çoğu gidiyor.
 - **PG'nin kendisi APE'yi düşürmüyor.** Aynı hücreler PG'siz, yalnız kamera derinliğiyle dolunca APE üç dizide de aynı ya da daha düşük. PG'nin katkısı büyük derinlik hatalarını azaltmak (bölüm 1, RMSE).

@@ -65,17 +65,17 @@ Yalnız kameranın gördüğü bölgede iki sürüm:
 <!-- tablo:ape -->
 | Yatay APE (m) | KITTI 05 | KITTI 07 | KITTI 09 |
 | --- | --- | --- | --- |
-| 16 kanal | 3,26 (2,97–3,55) | 0,50 (0,48–0,51) | 5,26 (4,98–5,30) |
+| 16 kanal | 3,55 (2,97–3,63) | 0,50 (0,48–0,51) | 5,26 (4,98–5,30) |
 | PG ile dolu 64 kanal (bu sürüm) | 3,04 | 0,36 (0,35–0,38) | 4,53 |
-| Gerçek 64 kanal | 2,08 | 0,29 (0,29–0,33) | 3,38 (3,06–3,45) |
-| Esas yapı (PG yalnız önde + 9 eski tarama) | 1,01 | 0,29 (0,23–0,34) | 2,45 (2,07–2,72) |
+| Gerçek 64 kanal | 2,12 (2,08–2,34) | 0,29 (0,29–0,33) | 3,38 (3,06–3,45) |
+| Esas yapı (PG yalnız önde + 9 eski tarama) | 0,92 (0,70–1,01) | 0,29 (0,23–0,34) | 2,45 (2,07–2,72) |
 
 | 3B APE (m) | KITTI 05 | KITTI 07 | KITTI 09 |
 | --- | --- | --- | --- |
-| 16 kanal | 4,07 (3,55–4,60) | 0,58 (0,55–0,59) | 5,75 (5,48–5,88) |
+| 16 kanal | 4,60 (3,55–4,63) | 0,58 (0,55–0,59) | 5,75 (5,48–5,88) |
 | PG ile dolu 64 kanal (bu sürüm) | 3,62 | 0,71 (0,62–0,74) | 4,66 |
-| Gerçek 64 kanal | 2,77 | 0,46 (0,46–0,48) | 4,05 (3,77–4,10) |
-| Esas yapı (PG yalnız önde + 9 eski tarama) | 1,99 | 0,37 (0,32–0,39) | 2,80 (2,59–2,99) |
+| Gerçek 64 kanal | 2,77 (2,77–2,87) | 0,46 (0,46–0,48) | 4,05 (3,77–4,10) |
+| Esas yapı (PG yalnız önde + 9 eski tarama) | 1,98 (1,81–1,99) | 0,37 (0,32–0,39) | 2,80 (2,59–2,99) |
 <!-- /tablo -->
 
 Parantez içi, taramanın farklı üçte biriyle yapılan tekrarların en küçüğü ve en büyüğü. Bu sürümün yatay APE'si üç dizide de 16 kanal ile gerçek 64 kanalın arasında; 05'teki fark 16 kanalın kendi tekrarlarının içinde kalıyor. 3B APE 07'de 16 kanaldan kötü (0,71 m'ye karşı 0,58 m). 05 ve 09'da bu sürümün tek koşusu var.
