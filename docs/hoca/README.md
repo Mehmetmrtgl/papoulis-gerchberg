@@ -8,7 +8,7 @@ Veri: KITTI 05, 07, 09 (toplam 5453 kare). Odometri: FAST-LIVO2. Doğru kabul ed
 
 - **Doğruluk:** PG'nin ürettiği noktaların ortanca hatası 15–16 cm. Noktaların %55'inin hatası 20 cm'den, %83'ününki 1 m'den küçük. Yakında (10 m'ye kadar) 7–8 cm, 40 m'den uzakta 2–3 m.
 - **Yörüngeler:** Üç dizide de kopma, sıçrama ya da ölçek hatası yok; yol referansla örtüşüyor.
-- **APE neden gerçek 64'ten iyi:** İki koşu aynı bilgiyi kullanmıyor. PG yalnız 16 kanalı kullanınca gerçek 64 kanalı geçemiyor. Algoritma buna stereo kameranın derinliğini ve GPS destekli konumla yerleştirilmiş önceki 9 taramayı ekliyor. 05'te kazanç esas olarak kameradan, 09'da ön tarafın dolmasından ve GPS destekli konumdan geliyor; 07'de fark yok.
+- **APE neden gerçek 64'ten iyi:** İki koşu aynı bilgiyi kullanmıyor. PG yalnız 16 kanalı kullanınca gerçek 64 kanalı geçemiyor. Algoritma buna stereo kameranın derinliğini ve OXTS'nin hızıyla (konumuyla değil) yerleştirilmiş önceki 9 taramayı ekliyor. 05'te kazanç esas olarak kameradan, 09'da ön tarafın dolmasından ve OXTS hızıyla yapılan hizalamadan geliyor; 07'de fark yok.
 - **PG'nin APE'deki payı:** Aynı hücreler PG'siz, yalnız kamera derinliğiyle dolunca APE üç dizide de aynı ya da daha düşük. PG büyük derinlik hatalarını azaltıyor, APE'yi değil.
 - **Çakışan ölçümler:** Aynı hücreye iki ölçüm düşerse sensöre yakın olan yazılıyor. Kuralı değiştirmek PG'nin ortanca hatasını en çok 0,3 cm oynatıyor.
 - **evo:** Aynı pozlar verilince sonuç birebir aynı; ham çıktılarla en büyük fark 2 cm.
@@ -86,7 +86,7 @@ Ardışık pozlar arasında boşluk yok (en çok 0,105 s). Yol uzunluğunun refe
 
 ## 3. APE nasıl gerçek 64 kanaldan iyi çıkıyor?
 
-İki koşu aynı bilgiyi kullanmıyor. Gerçek 64 kanal koşusu tek taramayla çalışıyor. Algoritma 16 kanala iki bilgi daha ekliyor: stereo kameranın derinliği ve GPS destekli konumla yerleştirilmiş önceki 9 tarama.
+İki koşu aynı bilgiyi kullanmıyor. Gerçek 64 kanal koşusu tek taramayla çalışıyor. Algoritma 16 kanala iki bilgi daha ekliyor: stereo kameranın derinliği ve OXTS hızıyla yerleştirilmiş önceki 9 tarama. OXTS'den yalnız ileri hız ve dönüş hızları alınır, GPS konumu alınmaz; hız OXTS'nin GPS ile ataletli ölçümü birleştiren çıktısıdır. Stereo her karede yalnız PG'nin başlangıç değeridir, ama 5 yinelemeden sonra PG noktalarındaki ağırlığı hâlâ %62–64'tür (100 yinelemede %1; `vc/hoca_unut.py`, 12 kare).
 
 PG yalnız 16 kanalı kullandığında sonuç beklendiği gibi: APE gerçek 64 kanaldan kötü (tablonun ikinci satırı).
 
@@ -109,9 +109,9 @@ Hangi bilginin ne kattığını görmek için girdi sabit tutuldu (16 kanal + ö
 
 ![Kontrol koşuları](kontrol.png)
 
-- **05: kazanç esas olarak kameradan.** Öndeki boş hücreler gerçek 64 kanalın ölçümüyle dolunca APE 1,86 m'den 1,62 m'ye, kamera derinliğiyle dolunca 0,80 m'ye iniyor. Eski taramaların GPS destekli konumunun da payı var (GPS'siz 1,36 m).
+- **05: kazanç esas olarak kameradan.** Öndeki boş hücreler gerçek 64 kanalın ölçümüyle dolunca APE 1,86 m'den 1,62 m'ye, kamera derinliğiyle dolunca 0,80 m'ye iniyor. Eski taramaları OXTS hızıyla hizalamanın da payı var (16 kanallı koşunun kendi pozuyla 1,36 m).
 - **07: fark yok.** Algoritma ile gerçek 64 kanal arasındaki fark, tekrarlar arasındaki oynamadan küçük.
-- **09: kazanç ön tarafın dolmasından ve GPS destekli konumdan.** Hücreler hangi kaynakla dolarsa dolsun APE belirgin düşüyor; en iyi sonuç gerçek ölçüm ve kamera derinliğiyle, algoritma onlardan biraz kötü. Eski taramalar GPS'siz konumla yerleştirilince kazancın çoğu gidiyor.
+- **09: kazanç ön tarafın dolmasından ve OXTS hızıyla yapılan hizalamadan.** Hücreler hangi kaynakla dolarsa dolsun APE belirgin düşüyor; en iyi sonuç gerçek ölçüm ve kamera derinliğiyle, algoritma onlardan biraz kötü. Eski taramalar GPS'siz konumla yerleştirilince kazancın çoğu gidiyor.
 - **PG'nin kendisi APE'yi düşürmüyor.** Aynı hücreler PG'siz, yalnız kamera derinliğiyle dolunca APE üç dizide de aynı ya da daha düşük. PG'nin katkısı büyük derinlik hatalarını azaltmak (bölüm 1, RMSE).
 
 APE noktaların doğruluğunu değil, yol boyunca biriken konum hatasını ölçer. 05 ve 09'da bu hatanın neredeyse tamamı yavaş biriken yön kaymasıdır:
