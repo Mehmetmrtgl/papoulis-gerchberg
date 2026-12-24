@@ -90,7 +90,7 @@ Ardışık pozlar arasında boşluk yok (en çok 0,105 s). Yol uzunluğunun refe
 
 PG yalnız 16 kanalı kullandığında sonuç beklendiği gibi: APE gerçek 64 kanaldan kötü (tablonun ikinci satırı).
 
-Hangi bilginin ne kattığını görmek için girdi sabit tutuldu (16 kanal + önceki 9 tarama), yalnız öndeki boş hücrelere konan değer değiştirildi. Parantez içi, taramanın farklı üçte biriyle yapılan tekrarların en küçüğü ve en büyüğü; parantez yoksa tek koşu var.
+Hangi bilginin ne kattığını görmek için girdi sabit tutuldu (16 kanal + önceki 9 tarama), yalnız öndeki boş hücrelere konan değer değiştirildi. Parantez içi, taramanın farklı üçte biriyle yapılan tekrarların en küçüğü ve en büyüğü; parantez yoksa tek koşu var. Bu koşular bağımsız tekrar olduğu için sayılar bölüm 2'dekilerden biraz farklı; 09'da algoritmanın tekrarları (2,07–2,72 m) oradaki tek koşudan (1,93 m) kötü.
 
 <!-- tablo:kontrol -->
 | Yatay APE (m) | KITTI 05 | KITTI 07 | KITTI 09 |
@@ -101,7 +101,7 @@ Hangi bilginin ne kattığını görmek için girdi sabit tutuldu (16 kanal + ö
 | Gerçek 64 kanal + önceki 9 tarama | 2,04 | 0,37 | 3,01 |
 | 16 kanal + 9 tarama, öndeki boş hücreler boş | 1,86 | 0,39 (0,33–0,50) | 4,22 (3,94–4,62) |
 | … yalnız LiDAR ara değeriyle dolu | 1,78 | 0,44 (0,40–0,48) | 2,84 (2,52–3,12) |
-| … gerçek 64 kanalın ölçümüyle dolu | 1,76 | 0,44 | 1,86 (1,73–2,00) |
+| … gerçek 64 kanalın ölçümüyle dolu | 1,76 | 0,44 | 1,73 (1,68–2,00) |
 | … yalnız kamera derinliğiyle dolu (PG yok) | 0,87 | 0,24 (0,23–0,26) | 1,88 (1,49–2,12) |
 | … PG + kamera başlangıcıyla dolu (algoritma) | 1,01 | 0,29 (0,23–0,34) | 2,45 (2,07–2,72) |
 | Algoritma, eski taramalar GPS'siz pozla | 1,13 | 0,24 | 3,15 |
@@ -154,7 +154,7 @@ Kareler her dizide bir kez, rastgele çekildi; sonuca bakılıp değiştirilmedi
 | Bu çakışmalarda eski noktanın yazıldığı (%) | 50 | 49 | 52 |
 <!-- /tablo -->
 
-Kuralın zayıf yanı: eski nokta daha yakınsa şimdiki ölçümün yerine geçebiliyor. Öteki kurallar da denendi (her onuncu kare):
+Kural yalnız PG'nin kullandığı matris için geçerli; odometriye giden nokta bulutunda çakışan iki nokta da kalıyor. Zayıf yanı: eski nokta daha yakınsa şimdiki ölçümün yerine geçebiliyor. Öteki kurallar da denendi (her onuncu kare):
 
 <!-- tablo:kural -->
 | PG'nin hatası: ortanca / RMSE | KITTI 05 | KITTI 07 | KITTI 09 |
