@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Esas yapı (PG yalnız kameranın gördüğü yerde): rastgele karelerde üç matris alt alta: ham 64 kanal, bırakılan 16 kanal (1/4), PG'nin doldurduğu 64 kanal + hata + 3B.
+"""Esas yapı (PG yalnız kameranın gördüğü yerde): rastgele karelerde üç matris alt alta: ham 64 kanal, bırakılan 16 kanal (1/4), PG'nin doldurduğu 64 kanal + hata haritası.
 hoca_kare.py [dizi ...] [--kare no,...]  -> docs/hoca/kareler/<dizi>_<kare>.png, KITTI_<dizi>_5_kare.pdf, kareler.json
 Kareler tek çekilişle seçilir (numpy default_rng(20261224 + dizi), 5 kare, değiştirmesiz); sonuca bakılıp değiştirilmedi. Bulut Codex'in son sürümünün aynısı (hoca_girdi.coz).
 Matrisin satırı LiDAR kanalı (64), sütunu yön; kameranın gördüğü yön aralığı çizilir, kırmızı çizgi kameranın gördüğü bölgenin sınırıdır."""
@@ -12,6 +12,7 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.transforms  # noqa: E402
 import numpy as np  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap, ListedColormap, LogNorm  # noqa: E402
 
@@ -19,15 +20,9 @@ V = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert
 import hoca_girdi as h  # noqa: E402
 import tam64 as t6  # noqa: E402
 
-mo, ko = h.mo, h.ko; CIK = f"{V}/docs/hoca/kareler"; INK, INK2, BOS, KIR = "#191919", "#5f5f5f", "#ececec", "#ec4647"; MAVI, TUR, YES, GRI = "#257de0", "#f47230", "#00a383", "#191919"
+mo, ko = h.mo, h.ko; CIK = f"{V}/docs/hoca/kareler"; INK, INK2, BOS, KIR = "#191919", "#5f5f5f", "#ececec", "#ec4647"
 UZ = ListedColormap(plt.get_cmap("viridis")(np.linspace(0, 0.95, 256))); UZ.set_bad(BOS); UN = LogNorm(3.5, 60); FARK = LinearSegmentedColormap.from_list("f", ["#0e3d7e", "#257de0", "#9dc8f7", "#f2f2f2", "#f6b3b0", "#ec4647", "#8f1d1f"]); FARK.set_bad("white")
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 11, "text.color": INK, "axes.labelcolor": INK2, "xtick.color": INK2, "ytick.color": INK2, "axes.edgecolor": "#bdbdbd"}); V_ = lambda x, n=0: f"{x:.{n}f}".replace(".", ","); BIN = lambda x: f"{x:,}".replace(",", ".")
-
-
-def bakis(X):
-    """Arkadan-yukarıdan sanal bakış: (u, v, derinlik)."""
-    o, hed = np.array([-9.0, 0, 6.5]), np.array([20.0, 0, -1.0]); ile = (hed - o) / np.linalg.norm(hed - o); sag = np.cross(ile, [0, 0, 1.0]); sag /= np.linalg.norm(sag); yuk = np.cross(sag, ile); d = X - o; z = d @ ile
-    return d @ sag / z, d @ yuk / z, z
 
 
 def ciz(is_):
@@ -49,14 +44,7 @@ def ciz(is_):
     y1 = y0 - 4 * yk - 3 * ara
     for x, cm, nm, t_, l, w in ((sol + 0.02, UZ, UN, [4, 6, 10, 20, 40], ["4", "6", "10", "20", "40 m uzaklık"], 0.32), (sol + 0.56, FARK, plt.Normalize(-1, 1), [-1, -.5, 0, .5, 1], ["1 m yakın", "0,5", "0", "0,5", "1 m uzak"], 0.32)):
         ca = fig.add_axes([x, y1 - 0.030, w, 0.0060]); cb = fig.colorbar(plt.cm.ScalarMappable(nm, cm), cax=ca, orientation="horizontal", ticks=t_, extend="both" if cm is FARK else "neither"); cb.outline.set_visible(False); ca.set_xticklabels(l, fontsize=10); ca.minorticks_off(); ca.tick_params(length=0)
-    g3, yb = (gen - 2 * 0.012) / 3, y1 - 0.030 - 0.042 - 0.236; fig.text(sol, yb + 0.236 + 0.006, "Aynı noktalar 3B, aracın arkasından ve yukarıdan (kameranın gördüğü bölge)", fontsize=12.5, color=INK2)
-    for j, (B_, ad) in enumerate((([(yg, MAVI)], "ham 64 kanal"), ([(ya, YES)], "16 kanal"), ([(p, TUR), (ye, GRI), (ya, YES)], ""))):
-        a = fig.add_axes([sol + j * (g3 + 0.012), yb, g3, 0.236]); a.set_facecolor("#fafafa"); a.set_xticks([]); a.set_yticks([]); U = np.concatenate([np.stack(bakis(b), 1) for b, _ in B_]); col = np.concatenate([np.repeat(np.array([matplotlib.colors.to_rgb(z)]), len(b), 0) for b, z in B_])
-        sis = np.clip((U[:, 2] - 12) / 70, 0, 0.62)[:, None]; col = col * (1 - sis) + 0.98 * sis; so = np.argsort(-U[:, 2]); a.scatter(U[so, 0], U[so, 1], c=col[so], s=np.clip(46 / U[so, 2], 0.5, 4), lw=0, rasterized=True); a.set_xlim(-0.52, 0.50); a.set_ylim(-0.30, 0.27)
-        if ad: a.text(0.02, 0.955, ad, transform=a.transAxes, va="top", fontsize=11.5)
-        else:
-            for t_, (z, l) in enumerate(((YES, "bu taramanın 16 kanalı (ölçüm)"), (GRI, "önceki 9 tarama (ölçüm)"), (TUR, "PG (tahmin)"))): a.plot([0.026], [0.945 - 0.062 * t_], "o", ms=6, color=z, transform=a.transAxes); a.text(0.05, 0.945 - 0.062 * t_, l, transform=a.transAxes, va="center", fontsize=10.5)
-    fig.savefig(f"{CIK}/{dz}_{i:04d}.png"); plt.close(fig); return oz
+    fig.savefig(f"{CIK}/{dz}_{i:04d}.png", bbox_inches=matplotlib.transforms.Bbox([[0, 0.28 * 20.0], [17.4, 20.0]])); plt.close(fig); return oz
 
 
 if __name__ == "__main__":
