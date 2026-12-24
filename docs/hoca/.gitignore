@@ -1,0 +1,4 @@
+# Tek tek kare görselleri PDF'lerin içinde; depoya yalnız belgelerde gösterilenler girer (hepsi hoca_kare.py / tam64_kare.py ile yeniden üretilir)
+kareler/*.png
+!kareler/09_0913.png
+tam64/[0-9][0-9]_[0-9][0-9][0-9][0-9].png

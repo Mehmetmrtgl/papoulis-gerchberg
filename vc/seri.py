@@ -39,8 +39,8 @@ def olculen(p):
             continue
         if re.sub(r"_\d\d_f\d+$", "", os.path.basename(d)) == m[1]:
             ayni.append(o["bellek_gb"])
-        elif k[3] == p[3]:
-            benzer.append(1.15 * o["bellek_gb"])
+        elif k[3] == p[3] or (k[3].startswith("h") and p[3].startswith("h") and "hka" not in (k[3], p[3])):      # h* girdileri aynı büyüklükte (16 kanal + 10 tarama + ek noktalar)
+            benzer.append((1.0 if k[3] != p[3] else 1.15) * o["bellek_gb"])
     if ayni or benzer:
         return max(ayni) if ayni else max(benzer)
     oran = []                                                # aynı kol, başka dizi: metre başına bellek
