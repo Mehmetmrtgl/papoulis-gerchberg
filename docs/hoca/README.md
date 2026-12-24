@@ -128,7 +128,7 @@ Tek noktadaki 15 cm'lik hata, her karede binlerce nokta birlikte kullanıldığ�
 
 ## 4. Rastgele 5 kare
 
-Kareler her dizide bir kez, rastgele çekildi; sonuca bakılıp değiştirilmedi. Her sayfada sırayla ham 64 kanal, maskelenmiş 16 kanal (1/4), PG'nin doldurduğu 64 kanal ve hata haritası var.
+Kareler her dizide bir kez, rastgele çekildi; sonuca bakılıp değiştirilmedi. Her sayfada sırayla ham 64 kanal, maskelenmiş 16 kanal (1/4), önceki 9 taramadan kalan noktalar eklenmiş hâli (PG'nin girdisi), PG'nin doldurduğu 64 kanal ve hata haritası var.
 
 - [KITTI 05](kareler/KITTI_05_5_kare.pdf): 203, 1098, 1354, 1977, 2515
 - [KITTI 07](kareler/KITTI_07_5_kare.pdf): 62, 237, 629, 669, 865
