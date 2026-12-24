@@ -64,6 +64,7 @@ for x in ("ekf", "ed", "es", "ef", "eg", "eh"):
 KOL["cdhma"] = ("cdh", 64, f"{AZ} preprocess/kaynak_maske=1026 preprocess/bayrak=1 preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1 preprocess/harita_maske=2")
 KOL["bmo16s"] = ("ms", *KOL["bmo16"][1:])
 KOL["eboz"] = ("e", *KOL["boz_m2"][1:])                                      # mboz'un EKF pozlusu (e bag'indeki eski taramalar, PG yok)
+KOL["ehb_m0"] = ("eh", *KOL["boz_m0"][1:])                                    # 10 taramanın ilk kullanımı (harita + güncelleme, PG yok), düzeltilmiş EKF ile (bekf_m0'ın eşi)
 KOL["b3p"] = ("bp", 64, f"preprocess/kaynak_maske=15 preprocess/bayrak=1 preprocess/harita_maske=14 {M1} {VIO} vc/ayri_voksel=true preprocess/ayri_seyreltme=true preprocess/isaretli_filter_num=1")   # bp'nin 3 taramalı hali
 if __name__ == "__main__":
     s, dz, fz, kl = sys.argv[1:5]

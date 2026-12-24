@@ -74,11 +74,12 @@ T["ters"] = tablo("FAST-LIVO2 (PG: 16 + 10 tarama)", HEP, [
     ("(16 + 10 haritada, PG yok)", fl("boz_m2")), ("16 + 10 haritada, uzaklık, 0,16 (kullanılan)", fl("bmo16")), ("**16 + 10 haritada, 1/uzaklık, 0,16**", fl("bno16"))]) + "\n\n" + tablo("LVI-SAM (PG: 16 + 10 tarama)", HEP, [
     ("(düz 16, yeni)", lv("k16d")), ("uzaklık, 0,16 (kullanılan)", lv("pma")), ("**1/uzaklık, 0,16**", lv("pna"))])
 T["ekf"] = tablo("FAST-LIVO2 (eski taramaların pozu)", HEP, [
-    ("(düz 16)", fl("k16")), ("PG: 16 + 10 tarama, kendi pozu", fl("mo16")), ("**PG: 16 + 10 tarama, EKF**", fl("eo16")),
-    ("(16 + 10 haritada, PG yok, kendi pozu)", fl("boz_m2")), ("(16 + 10 haritada, PG yok, EKF)", fl("eboz")),
-    ("16 + 10 haritada + PG, kendi pozu", fl("bmo16")), ("**16 + 10 haritada + PG, EKF**", fl("beo16")),
-    ("16 + 10 haritada + PG, düşey σ 0,48, kendi pozu", fl("bmo48")), ("16 + 10 haritada + PG, düşey σ 0,48, EKF", fl("beo48")), ("(gerçek 64)", fl("k64"))]) + "\n\n" + \
-    tablo("LVI-SAM (eski taramaların pozu)", HEP, [("(düz 16, yeni)", lv("k16d")), ("PG: 16 + 10 tarama, kendi pozu", lv("pma")), ("**PG: 16 + 10 tarama, EKF**", lv("pea")), ("(gerçek 64)", lv("k64d"))])
+    ("(düz 16)", fl("k16")), ("(16 + 10 haritada, PG yok) kendi pozu", fl("boz_m2")), ("(16 + 10 haritada, PG yok) EKF", fl("eboz")), ("(16 + 10 haritada, PG yok) düzeltilmiş EKF", fl("ehboz")),
+    ("**16 + 10 haritada + PG**, kendi pozu", fl("bmo16")), ("**16 + 10 haritada + PG**, EKF", fl("beo16")), ("**16 + 10 haritada + PG**, düzeltilmiş EKF", fl("beho16")), ("(gerçek 64)", fl("k64"))]) + "\n\n" + \
+    tablo("LVI-SAM (eski taramaların pozu)", HEP, [("(düz 16, yeni)", lv("k16d")), ("PG: 16 + 10 tarama, kendi pozu", lv("pma")), ("PG: 16 + 10 tarama, EKF", lv("pea")), ("PG: 16 + 10 tarama, düzeltilmiş EKF (yana hareketsiz)", lv("pef")), ("(gerçek 64)", lv("k64d"))])
+AZN = [("kendi pozu", "mggv"), ("EKF", "azekf"), ("EKF, eğim + gecikme düzeltilmiş", "azed"), ("aynısı, hız %2 bozuk (denetim)", "azes"), ("EKF, eğim + gecikme + sapma düzeltilmiş", "azef"), ("aynısı, hız %2 bozuk (denetim)", "azeg"), ("EKF, dördü de düzeltilmiş", "azeh")]
+YOG = ["bmo16", "beo16", "bedo16", "beso16", "befo16", "bego16", "beho16"]
+T["ekf_adim"] = "\n".join(["| 09, eski taramaların pozu | az nokta, harita + güncelleme | bütün noktalar, yalnız harita |", "|---|---|---|"] + [f"| {ad} | {hucre(fl(k)('09'))} | {hucre(fl(b)('09'))} |" for (ad, k), b in zip(AZN, YOG)])
 T["fl_yer"] = tablo("10 taramanın kullanıldığı yer, poz", HEP, [
     ("(düz 16)", fl("k16")), ("harita + güncelleme, EKF", fl("bekf_m0")), ("harita + güncelleme, GT (teşhis)", fl("bgt_m0")), ("harita + güncelleme, kendi pozu", fl("boz_m0")),
     ("yalnız güncelleme, EKF", fl("bekf_m1")), ("yalnız güncelleme, kendi pozu", fl("boz_m1")),
