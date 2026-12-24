@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EKF'nin jiroskop sapması doğru mu? ekf_sapma.py <dizi ...>. EKF, OXTS açısal hızından duruşlarda ölçülen sapmayı (oxts_sapma.json) çıkarıyor. Burada EKF'nin gövde çerçevesindeki
+"""EKF'nin jiroskop sapması doğru mu? ekf_sapma.py <dizi ...>. EKF, OXTS açısal hızından duruşlarda ölçülen sapmayı (oxts_sapma.json) çıkarıyor. (O duruşlarda aracın gerçekten dönüp dönmediği: vc/ekf_durus.py.) Burada EKF'nin gövde çerçevesindeki
 küçük dönüşlerine bu sapma geri ekleniyor (aynı filtre, sapma = 0) ve iki hâlin dönme hızı hatası karşılaştırılıyor: düz 16 FAST-LIVO2'ye göre (GT'siz) ve GT'ye göre (denetim)."""
 import json, os, sys
 import numpy as np
